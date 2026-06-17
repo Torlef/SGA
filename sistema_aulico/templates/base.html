@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Sistema de Gestión Áulica{% endblock %} - UNRN</title>
+  <style>
+    :root {
+      --rojo: #8B1A1A;
+      --rojo-claro: #b22222;
+      --gris: #f5f5f5;
+      --borde: #ddd;
+      --texto: #222;
+      --success: #2e7d32;
+      --warning: #e65100;
+      --error: #c62828;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--gris); color: var(--texto); }
+
+    /* NAV */
+    nav {
+      background: var(--rojo);
+      color: white;
+      display: flex;
+      align-items: center;
+      padding: 0 24px;
+      height: 56px;
+      gap: 8px;
+    }
+    nav .brand { font-weight: 700; font-size: 1.1rem; margin-right: 24px; white-space: nowrap; }
+    nav a { color: rgba(255,255,255,0.85); text-decoration: none; padding: 6px 12px;
+             border-radius: 4px; font-size: 0.9rem; transition: background .2s; }
+    nav a:hover, nav a.active { background: rgba(255,255,255,0.2); color: white; }
+
+    /* LAYOUT */
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
+    h1 { font-size: 1.6rem; margin-bottom: 20px; color: var(--rojo); }
+    h2 { font-size: 1.2rem; margin-bottom: 12px; color: #444; }
+
+    /* FLASH */
+    .flash { padding: 10px 16px; border-radius: 6px; margin-bottom: 16px; font-size: 0.9rem; }
+    .flash.success { background: #e8f5e9; border-left: 4px solid var(--success); color: var(--success); }
+    .flash.warning { background: #fff3e0; border-left: 4px solid var(--warning); color: var(--warning); }
+    .flash.error   { background: #ffebee; border-left: 4px solid var(--error);   color: var(--error); }
+
+    /* CARDS */
+    .card { background: white; border-radius: 8px; padding: 20px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.1); margin-bottom: 16px; }
+
+    /* TABLA */
+    table { width: 100%; border-collapse: collapse; background: white;
+            border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    th { background: var(--rojo); color: white; padding: 10px 12px;
+         text-align: left; font-size: 0.85rem; font-weight: 600; }
+    td { padding: 10px 12px; border-bottom: 1px solid var(--borde); font-size: 0.88rem; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #fafafa; }
+
+    /* BOTONES */
+    .btn { display: inline-block; padding: 7px 14px; border-radius: 5px;
+           font-size: 0.85rem; font-weight: 600; cursor: pointer;
+           border: none; text-decoration: none; transition: opacity .2s; }
+    .btn:hover { opacity: 0.85; }
+    .btn-primary { background: var(--rojo); color: white; }
+    .btn-secondary { background: #555; color: white; }
+    .btn-sm { padding: 4px 10px; font-size: 0.8rem; }
+    .btn-warning { background: #e65100; color: white; }
+    .btn-success { background: #2e7d32; color: white; }
+    .btn-danger { background: #c62828; color: white; }
+
+    /* FORM */
+    .form-group { margin-bottom: 14px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #444; }
+    input, select, textarea {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--borde);
+      border-radius: 5px; font-size: 0.9rem; background: white;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none; border-color: var(--rojo-claro); box-shadow: 0 0 0 2px rgba(139,26,26,0.15);
+    }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+
+    /* BADGE */
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 12px;
+             font-size: 0.75rem; font-weight: 600; }
+    .badge-grado    { background: #e3f2fd; color: #1565c0; }
+    .badge-posgrado { background: #f3e5f5; color: #6a1b9a; }
+    .badge-evento   { background: #e8f5e9; color: #2e7d32; }
+    .badge-virtual  { background: #fff8e1; color: #f57f17; }
+    .badge-ok       { background: #e8f5e9; color: #2e7d32; }
+    .badge-libre    { background: #e8f5e9; color: #2e7d32; }
+    .badge-ocupada  { background: #ffebee; color: #c62828; }
+
+    /* STATS */
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+    .stat-card { background: white; border-radius: 8px; padding: 20px;
+                 box-shadow: 0 1px 4px rgba(0,0,0,0.1); text-align: center; }
+    .stat-card .num { font-size: 2.2rem; font-weight: 700; color: var(--rojo); }
+    .stat-card .lbl { font-size: 0.85rem; color: #666; margin-top: 4px; }
+
+    /* FILTROS */
+    .filtros { display: flex; gap: 10px; align-items: flex-end; margin-bottom: 16px;
+               background: white; padding: 14px; border-radius: 8px;
+               box-shadow: 0 1px 4px rgba(0,0,0,0.08); flex-wrap: wrap; }
+    .filtros .form-group { margin-bottom: 0; min-width: 150px; }
+
+    /* OCUPACION GRID */
+    .ocupacion-aula { border: 1px solid var(--borde); border-radius: 8px;
+                      background: white; margin-bottom: 12px; overflow: hidden; }
+    .ocupacion-header { background: #444; color: white; padding: 10px 16px;
+                        display: flex; justify-content: space-between; align-items: center; }
+    .ocupacion-body { padding: 12px 16px; }
+    .franja { display: flex; gap: 12px; align-items: center; padding: 6px 0;
+              border-bottom: 1px solid #f0f0f0; font-size: 0.87rem; }
+    .franja:last-child { border-bottom: none; }
+    .franja .hora { font-weight: 700; color: var(--rojo); min-width: 110px; }
+
+    @keyframes pulse-red {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(198, 40, 40, 0.7); }
+      50% { box-shadow: 0 0 0 10px rgba(198, 40, 40, 0); }
+    }
+    .btn-conflicto-activo {
+      animation: pulse-red 3s infinite;
+    }
+  </style>
+</head>
+<body>
+<nav>
+  <span class="brand">Gestion Aulica</span>
+  <a href="{{ url_for('main.index') }}" {% if request.endpoint == 'main.index' %}class="active"{% endif %}>Inicio</a>
+  <a href="{{ url_for('main.locaciones') }}" {% if 'locacion' in request.endpoint %}class="active"{% endif %}>Locaciones</a>
+  <a href="{{ url_for('main.aulas') }}" {% if 'aula' in request.endpoint and 'asig' not in request.endpoint and 'estado' not in request.endpoint %}class="active"{% endif %}>Aulas</a>
+  <a href="{{ url_for('main.estados_aulas') }}" {% if 'estado' in request.endpoint %}class="active"{% endif %}>Estados</a>
+  <a href="{{ url_for('main.equipamientos') }}" {% if 'equipamiento' in request.endpoint %}class="active"{% endif %}>Equipamientos</a>
+  <a href="{{ url_for('main.asignaciones') }}" {% if 'asignacion' in request.endpoint or 'virtualiz' in request.endpoint %}class="active"{% endif %}>Asignaciones</a>
+  <a href="{{ url_for('main.calendario') }}" {% if request.endpoint == 'main.calendario' %}class="active"{% endif %}>Calendario</a>
+  <a href="{{ url_for('main.importar') }}" {% if 'importar' in request.endpoint %}class="active"{% endif %}>Importar</a>
+  <a href="{{ url_for('main.conflictos') }}" {% if 'conflicto' in request.endpoint or 'reasignar' in request.endpoint %}class="active"{% endif %}>Conflictos</a>
+  <a href="{{ url_for('main.reportes') }}" {% if 'reporte' in request.endpoint %}class="active"{% endif %}>Reportes</a>
+  <a href="{{ url_for('main.exportar_csv') }}" style="margin-left:auto;">Exportar CSV</a>
+</nav>
+
+<div class="container">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}
+      <div class="flash {{ cat }}">{{ msg }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  {% block content %}{% endblock %}
+</div>
+</body>
+</html>

@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Previsualizar Importacion{% endblock %}
+{% block content %}
+<h1>Previsualizar importacion</h1>
+
+<div class="card" style="margin-bottom:20px;">
+  <h2>Resumen</h2>
+  <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:16px; margin-top:12px;">
+    <div class="stat-card">
+      <div class="num">{{ datos.carrera or 'Sin carrera' }}</div>
+      <div class="lbl">Carrera</div>
+    </div>
+    <div class="stat-card">
+      <div class="num">{{ datos.periodo.nombre if datos.periodo else 'Sin periodo' }}</div>
+      <div class="lbl">Periodo</div>
+    </div>
+    <div class="stat-card">
+      <div class="num">{{ datos.materias|length }}</div>
+      <div class="lbl">Materias</div>
+    </div>
+    <div class="stat-card">
+      <div class="num">{{ totalComisiones }}</div>
+      <div class="lbl">Comisiones</div>
+    </div>
+  </div>
+</div>
+
+{% if conflictos %}
+<div class="card" style="margin-bottom:20px; border-left: 4px solid #c62828;">
+  <h2 style="color:#c62828;">Conflictos detectados: {{ conflictos|length }}</h2>
+  <p style="font-size:0.9rem; color:#555; margin-top:8px;">
+    Se detectaron superposiciones horarias. Podras resolverlas despues desde la vista de conflictos.
+  </p>
+</div>
+{% endif %}
+
+{% if virtuales %}
+<div class="card" style="margin-bottom:20px; border-left: 4px solid #1565c0;">
+  <h2 style="color:#1565c0;">Materias virtuales: {{ virtuales }}</h2>
+  <p style="font-size:0.9rem; color:#555; margin-top:8px;">
+    Estas materias se importaran sin aula fisica. Podras cargar el link de Zoom/Meet manualmente despues.
+  </p>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Detalle de materias y comisiones</h2>
+  <table style="margin-top:12px;">
+    <thead>
+      <tr>
+        <th>Codigo</th>
+        <th>Materia</th>
+        <th>Dia</th>
+        <th>Horario</th>
+        <th>Locacion</th>
+        <th>Aula</th>
+        <th>Docente</th>
+        <th>Cupo</th>
+        <th>Estado</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for materia in datos.materias %}
+        {% for comision in materia.comisiones %}
+        <tr>
+          <td>{{ materia.codigoSiu }}</td>
+          <td>
+            <strong>{{ materia.nombre }}</strong><br>
+            <small style="color:#888;">{{ materia.regimen }}</small>
+          </td>
+          <td>{{ dias[comision.dia] }}</td>
+          <td>{{ comision.horaInicio }} - {{ comision.horaFin }}</td>
+          <td>{{ comision.locacion or '—' }}</td>
+          <td>{{ comision.aula or '—' }}</td>
+          <td>{{ comision.docente or '—' }}</td>
+          <td>{{ comision.cupo or '—' }}</td>
+          <td>
+            {% if comision.esVirtual %}
+              <span class="badge badge-virtual">Virtual</span>
+            {% else %}
+              <span class="badge badge-ok">OK</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div style="display:flex; gap:10px; margin-top:20px;">
+  <form method="POST" action="{{ url_for('main.confirmar_importacion') }}">
+    <button type="submit" class="btn btn-primary">Confirmar importacion</button>
+  </form>
+  <a href="{{ url_for('main.importar') }}" class="btn btn-secondary">Cancelar</a>
+</div>
+{% endblock %}

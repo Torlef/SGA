@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Estados de Aulas{% endblock %}
+{% block content %}
+<h1>Estados de aulas por periodo</h1>
+
+<form method="GET" class="filtros">
+  <div class="form-group">
+    <label>Periodo</label>
+    <select name="periodo" onchange="this.form.submit()">
+      <option value="">Seleccionar periodo...</option>
+      {% for periodo in periodos %}
+      <option value="{{ periodo.idPeriodo }}" {{ 'selected' if filtroPeriodo == periodo.idPeriodo }}>{{ periodo.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label>Locacion</label>
+    <select name="locacion" onchange="this.form.submit()">
+      <option value="">Todas</option>
+      {% for loc in locaciones %}
+      <option value="{{ loc.id_locacion }}" {{ 'selected' if filtroLocacion == loc.id_locacion }}>{{ loc.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <a href="{{ url_for('main.estados_aulas') }}" class="btn btn-secondary">Limpiar</a>
+</form>
+
+{% if filtroPeriodo and aulas %}
+<table>
+  <thead>
+    <tr>
+      <th>Aula</th>
+      <th>Locacion</th>
+      <th>Capacidad</th>
+      <th>Estado</th>
+      <th>Asignaciones</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in aulas %}
+    <tr>
+      <td>
+        <strong>{{ item.aula.nombre }}</strong>
+        {% if item.aula.esPosgrado %}<span class="badge" style="background:#f3e5f5;color:#6a1b9a;">Posgrado</span>{% endif %}
+      </td>
+      <td>{{ item.aula.locacion.nombre }}</td>
+      <td>{{ item.aula.capacidad }}</td>
+      <td>
+        {% if item.estado == 'ocupada' %}
+          <span class="badge badge-ocupada">Ocupada</span>
+        {% elif item.estado == 'disponible' %}
+          <span class="badge badge-libre">Disponible</span>
+        {% else %}
+          <span class="badge" style="background:#eee;color:#888;">No asignada</span>
+        {% endif %}
+      </td>
+      <td>
+        {% if item.asignaciones %}
+          {% set dias = {1: "Lun", 2: "Mar", 3: "Mié", 4: "Jue", 5: "Vie", 6: "Sáb", 7: "Dom"} %}
+          {% for asig in item.asignaciones %}
+            <small>{{ dias.get(asig.dia_semana, "?") }} {{ asig.hora_inicio }}-{{ asig.hora_fin }} | {{ asig.materia_codigo or 'Sin codigo' }}</small><br>
+          {% endfor %}
+        {% else %}
+          —
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% elif filtroPeriodo %}
+<div class="card" style="text-align:center; color:#888; padding:40px;">
+  No hay aulas para la locacion seleccionada.
+</div>
+{% else %}
+<div class="card" style="text-align:center; color:#888; padding:40px;">
+  Selecciona un periodo para ver los estados de las aulas.
+</div>
+{% endif %}
+{% endblock %}

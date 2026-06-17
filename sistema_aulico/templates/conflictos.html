@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Conflictos en Horarios{% endblock %}
+{% block content %}
+<h1>Conflictos en Horarios</h1>
+
+<form method="GET" class="filtros">
+  <div class="form-group">
+    <label>Periodo</label>
+    <select name="periodo" onchange="this.form.submit()">
+      <option value="">Todos</option>
+      {% for periodo in periodos %}
+      <option value="{{ periodo.idPeriodo }}" {{ 'selected' if filtroPeriodo == periodo.idPeriodo }}>{{ periodo.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <a href="{{ url_for('main.conflictos') }}" class="btn btn-secondary">Limpiar</a>
+</form>
+
+{% if conflictos %}
+<div class="card" style="border-left: 4px solid #c62828; margin-bottom:20px;">
+  <h2 style="color:#c62828;">Se encontraron {{ conflictos|length }} conflicto(s)</h2>
+</div>
+
+{% for conflicto in conflictos %}
+<div class="card" style="margin-bottom:16px;">
+  <h2 style="color:#c62828;">{{ conflicto.aula.nombre }} - {{ dias[conflicto.dia] }}</h2>
+
+  <div style="display:grid; grid-template-columns: 1fr auto 1fr; gap:16px; margin:16px 0; align-items:start;">
+    <div style="background:#ffebee; padding:12px; border-radius:6px;">
+      <strong>{{ conflicto.asignacionA.materia_codigo or 'Sin codigo' }}</strong><br>
+      <small>{{ conflicto.asignacionA.hora_inicio }} - {{ conflicto.asignacionA.hora_fin }}</small><br>
+      <small style="color:#555;">{{ conflicto.asignacionA.docente_responsable or 'Sin docente' }}</small>
+      <form method="POST" action="{{ url_for('main.reasignar', id=conflicto.asignacionA.id_asignacion) }}" style="margin-top:8px;">
+        <select name="id_aula_nueva" style="font-size:0.85rem; padding:4px;">
+          <option value="">Elegir aula alternativa...</option>
+          {% for alt in alternativas[conflicto.asignacionA.id_asignacion] %}
+          <option value="{{ alt.id_aula }}">{{ alt.nombre }} - {{ alt.locacion_nombre }} (cap. {{ alt.capacidad }})</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-primary" style="margin-left:4px;">Reasignar</button>
+      </form>
+    </div>
+
+    <div style="text-align:center; padding-top:20px;">
+      <strong style="color:#c62828; font-size:1.5rem;">VS</strong>
+    </div>
+
+    <div style="background:#ffebee; padding:12px; border-radius:6px;">
+      <strong>{{ conflicto.asignacionB.materia_codigo or 'Sin codigo' }}</strong><br>
+      <small>{{ conflicto.asignacionB.hora_inicio }} - {{ conflicto.asignacionB.hora_fin }}</small><br>
+      <small style="color:#555;">{{ conflicto.asignacionB.docente_responsable or 'Sin docente' }}</small>
+      <form method="POST" action="{{ url_for('main.reasignar', id=conflicto.asignacionB.id_asignacion) }}" style="margin-top:8px;">
+        <select name="id_aula_nueva" style="font-size:0.85rem; padding:4px;">
+          <option value="">Elegir aula alternativa...</option>
+          {% for alt in alternativas[conflicto.asignacionB.id_asignacion] %}
+          <option value="{{ alt.id_aula }}">{{ alt.nombre }} - {{ alt.locacion_nombre }} (cap. {{ alt.capacidad }})</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-primary" style="margin-left:4px;">Reasignar</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endfor %}
+
+{% else %}
+<div class="card" style="text-align:center; color:#2e7d32; padding:40px;">
+  <strong>No hay conflictos en los horarios{% if filtroPeriodo %} en el periodo seleccionado{% endif %}.</strong>
+</div>
+{% endif %}
+{% endblock %}
