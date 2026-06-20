@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Asignaciones{% endblock %}
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+  <h1 style="margin:0;">Asignaciones</h1>
+  <a href="{{ url_for('main.nueva_asignacion') }}" class="btn btn-primary">Nueva asignacion</a>
+</div>
+
+<form method="GET" class="filtros">
+  <div class="form-group">
+    <label>Locación</label>
+    <select name="locacion" onchange="this.form.submit()">
+      <option value="">Todas</option>
+      {% for loc in locaciones %}
+      <option value="{{ loc.id_locacion }}" {{ 'selected' if filtro_locacion == loc.id_locacion }}>{{ loc.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label>Tipo de uso</label>
+    <select name="tipo" onchange="this.form.submit()">
+      <option value="">Todos</option>
+      <option value="grado" {{ 'selected' if filtro_tipo == 'grado' }}>Grado</option>
+      <option value="posgrado" {{ 'selected' if filtro_tipo == 'posgrado' }}>Posgrado</option>
+      <option value="evento" {{ 'selected' if filtro_tipo == 'evento' }}>Evento</option>
+    </select>
+  </div>
+  <div class="form-group">
+    <label>Día</label>
+    <select name="dia" onchange="this.form.submit()">
+      <option value="">Todos</option>
+      {% for num, nombre in [(1,'Lunes'),(2,'Martes'),(3,'Miércoles'),(4,'Jueves'),(5,'Viernes'),(6,'Sábado'),(7,'Domingo')] %}
+      <option value="{{ num }}" {{ 'selected' if filtro_dia == num }}>{{ nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <a href="{{ url_for('main.asignaciones') }}" class="btn btn-secondary">Limpiar</a>
+</form>
+
+{% if asignaciones %}
+<table>
+  <thead>
+    <tr>
+      <th>Aula / Locación</th>
+      <th>Tipo</th>
+      <th>Materia / Evento</th>
+      <th>Docente</th>
+      <th>Día y Horario</th>
+      <th>Asistentes</th>
+      <th>Estado</th>
+      <th>Acciones</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for a in asignaciones %}
+    <tr>
+      <td>
+        {% if a.aula %}
+          <strong>{{ a.aula.nombre }}</strong><br>
+          <small style="color:#888;">{{ a.aula.locacion.nombre }}</small>
+        {% else %}
+          <span class="badge badge-virtual">Sin aula</span>
+        {% endif %}
+      </td>
+      <td>
+        <span class="badge badge-{{ a.tipo_uso }}">{{ a.tipo_uso | capitalize }}</span>
+        {% if a.prioridad_secretaria %}<br><span class="badge" style="background:#fff3e0;color:#e65100;margin-top:2px;">Sec. Acad.</span>{% endif %}
+      </td>
+      <td>{{ a.materia_codigo or a.evento_codigo or '—' }}</td>
+      <td>{{ a.docente_responsable or '—' }}</td>
+      <td>
+        {{ a.to_dict().dia_nombre }}<br>
+        <small>{{ a.hora_inicio }}–{{ a.hora_fin }}</small>
+      </td>
+      <td>{{ a.cantidad_asistentes }}</td>
+      <td>
+        {% if a.virtualizada %}
+          <span class="badge badge-virtual">Virtual</span>
+          {% if a.linkVirtual %}
+            <br><a href="{{ a.linkVirtual }}" target="_blank" style="font-size:0.8rem;">Link</a>
+          {% endif %}
+          {% if a.fecha_virtualizacion %}<br><small style="color:#888;">{{ a.fecha_virtualizacion }}</small>{% endif %}
+        {% else %}
+          <span class="badge badge-ocupada">Presencial</span>
+        {% endif %}
+      </td>
+      <td style="white-space:nowrap;">
+        <a href="{{ url_for('main.editar_asignacion', id=a.id_asignacion) }}" class="btn btn-secondary btn-sm">Editar</a>
+
+        {% if a.virtualizada %}
+        <form method="POST" action="{{ url_for('main.deshacer_virt', id=a.id_asignacion) }}" style="display:inline;">
+          <button class="btn btn-success btn-sm" title="Deshacer virtualizacion">Presencial</button>
+        </form>
+        {% else %}
+        <form method="POST" action="{{ url_for('main.virtualizar', id=a.id_asignacion) }}" style="display:inline;">
+          <button class="btn btn-warning btn-sm" title="Virtualizar clase">Virtual</button>
+        </form>
+        {% endif %}
+
+        <form method="POST" action="{{ url_for('main.eliminar_asignacion', id=a.id_asignacion) }}"
+              style="display:inline;" onsubmit="return confirm('¿Eliminar esta asignación?')">
+          <button class="btn btn-danger btn-sm">Eliminar</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="card" style="text-align:center; color:#888; padding:40px;">
+  No hay asignaciones que coincidan con los filtros.
+</div>
+{% endif %}
+{% endblock %}

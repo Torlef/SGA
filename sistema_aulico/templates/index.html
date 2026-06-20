@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Inicio{% endblock %}
+{% block content %}
+<h1>Sistema de Gestion Aulica</h1>
+<p style="color:#555; margin-bottom:24px;">UNRN - Sede Andina San Carlos de Bariloche</p>
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="num">{{ total_locaciones }}</div>
+    <div class="lbl">Locaciones registradas</div>
+  </div>
+  <div class="stat-card">
+    <div class="num">{{ total_aulas }}</div>
+    <div class="lbl">Aulas registradas</div>
+  </div>
+  <div class="stat-card">
+    <div class="num">{{ total_asignaciones }}</div>
+    <div class="lbl">Asignaciones activas</div>
+  </div>
+  <div class="stat-card">
+    <div class="num" style="color:#e65100;">{{ total_virtualizadas }}</div>
+    <div class="lbl">Clases virtualizadas</div>
+  </div>
+  <div class="stat-card">
+    <div class="num" style="color:{% if total_conflictos > 0 %}#c62828{% else %}#2e7d32{% endif %};">{{ total_conflictos }}</div>
+    <div class="lbl">Conflictos encontrados</div>
+  </div>
+</div>
+
+<div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px;">
+  <div class="card">
+    <h2>Acceso rapido</h2>
+    <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">
+      <a href="{{ url_for('main.importar') }}" class="btn btn-primary">Importar desde Excel</a>
+      <a href="{{ url_for('main.conflictos') }}" class="btn btn-warning {% if total_conflictos > 0 %}btn-conflicto-activo{% endif %}">Ver conflictos en horarios</a>
+      <a href="{{ url_for('main.nueva_asignacion') }}" class="btn btn-secondary">Nueva asignacion</a>
+      <a href="{{ url_for('main.calendario') }}" class="btn btn-secondary">Ver calendario</a>
+      <a href="{{ url_for('main.estados_aulas') }}" class="btn btn-secondary">Estados de aula</a>
+      <a href="{{ url_for('main.reportes') }}" class="btn btn-secondary">Generar reportes</a>
+      <a href="{{ url_for('main.exportar_csv') }}" class="btn btn-secondary">Exportar datos CSV</a>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Sobre el sistema</h2>
+    <p style="font-size:0.9rem; color:#555; line-height:1.6; margin-top:8px;">
+      Sistema de gestión de aulas con importación automática desde Excel,
+      detección de conflictos en horarios, materias virtuales y generación de reportes.
+    </p>
+    <p style="font-size:0.85rem; color:#888; margin-top:12px;">
+      UNRN Sede Andina INGCOM
+    </p>
+  </div>
+</div>
+{% endblock %}

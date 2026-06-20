@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Locaciones{% endblock %}
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+  <h1 style="margin:0;">Locaciones</h1>
+  <a href="{{ url_for('main.nueva_locacion') }}" class="btn btn-primary">Nueva locacion</a>
+</div>
+
+{% if locaciones %}
+<table>
+  <thead>
+    <tr>
+      <th>Nombre</th>
+      <th>Dirección</th>
+      <th>Preferencia de uso</th>
+      <th>Horarios</th>
+      <th>Aulas</th>
+      <th>Acciones</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for loc in locaciones %}
+    <tr>
+      <td><strong>{{ loc.nombre }}</strong></td>
+      <td>{{ loc.direccion }}</td>
+      <td>{{ loc.preferencia_uso or '—' }}</td>
+      <td style="font-size:0.8rem;">
+        {% for h in loc.horarios %}
+          <div>{{ h.to_dict().dia_nombre }}: {{ h.hora_apertura }}–{{ h.hora_cierre }}</div>
+        {% endfor %}
+      </td>
+      <td>{{ loc.aulas | length }}</td>
+      <td>
+        <a href="{{ url_for('main.editar_locacion', id=loc.id_locacion) }}" class="btn btn-secondary btn-sm">Editar</a>
+        <form method="POST" action="{{ url_for('main.eliminar_locacion', id=loc.id_locacion) }}"
+              style="display:inline;" onsubmit="return confirm('¿Eliminar locación {{ loc.nombre }}?')">
+          <button class="btn btn-danger btn-sm">Eliminar</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="card" style="text-align:center; color:#888; padding:40px;">
+  No hay locaciones registradas. <a href="{{ url_for('main.nueva_locacion') }}">Crear una</a>.
+</div>
+{% endif %}
+{% endblock %}

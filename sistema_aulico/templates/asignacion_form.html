@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Editar' if asignacion else 'Nueva' }} Asignación{% endblock %}
+{% block content %}
+<h1>{{ 'Editar' if asignacion else 'Nueva' }} Asignación</h1>
+
+<div style="display:grid; grid-template-columns: 2fr 1fr; gap:20px;">
+<div class="card">
+  <form method="POST" id="form-asignacion">
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Tipo de uso *</label>
+        <select name="tipo_uso" id="tipo_uso" required onchange="toggleCodigo()">
+          <option value="grado"    {{ 'selected' if asignacion and asignacion.tipo_uso == 'grado' }}>Grado</option>
+          <option value="posgrado" {{ 'selected' if asignacion and asignacion.tipo_uso == 'posgrado' }}>Posgrado</option>
+          <option value="evento"   {{ 'selected' if asignacion and asignacion.tipo_uso == 'evento' }}>Evento / Conferencia</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Docente responsable</label>
+        <input type="text" name="docente_responsable" value="{{ asignacion.docente_responsable if asignacion else '' }}" placeholder="Nombre del docente">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group" id="campo-materia">
+        <label>Código de materia</label>
+        <input type="text" name="materia_codigo" value="{{ asignacion.materia_codigo if asignacion else '' }}" placeholder="Ej: INF301">
+      </div>
+      <div class="form-group" id="campo-evento">
+        <label>Código / descripción del evento</label>
+        <input type="text" name="evento_codigo" value="{{ asignacion.evento_codigo if asignacion else '' }}" placeholder="Ej: CONGRESO2026">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Fecha inicio *</label>
+        <input type="date" name="fecha_inicio" required value="{{ asignacion.fecha_inicio if asignacion else '' }}">
+      </div>
+      <div class="form-group">
+        <label>Fecha fin *</label>
+        <input type="date" name="fecha_fin" required value="{{ asignacion.fecha_fin if asignacion else '' }}">
+      </div>
+    </div>
+
+    <div class="form-row-3">
+      <div class="form-group">
+        <label>Día de la semana *</label>
+        <select name="dia_semana" required id="dia_semana" onchange="buscarSugerencias()">
+          {% for num, nombre in [(1,'Lunes'),(2,'Martes'),(3,'Miércoles'),(4,'Jueves'),(5,'Viernes'),(6,'Sábado'),(7,'Domingo')] %}
+          <option value="{{ num }}" {{ 'selected' if asignacion and asignacion.dia_semana == num }}>{{ nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Hora inicio *</label>
+        <input type="time" name="hora_inicio" required id="hora_inicio" onchange="buscarSugerencias()"
+               value="{{ asignacion.hora_inicio if asignacion else '' }}">
+      </div>
+      <div class="form-group">
+        <label>Hora fin *</label>
+        <input type="time" name="hora_fin" required id="hora_fin" onchange="buscarSugerencias()"
+               value="{{ asignacion.hora_fin if asignacion else '' }}">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Cantidad estimada de asistentes *</label>
+        <input type="number" name="cantidad_asistentes" required min="1" id="cantidad_asistentes"
+               onchange="buscarSugerencias()"
+               value="{{ asignacion.cantidad_asistentes if asignacion else '' }}">
+      </div>
+      <div class="form-group">
+        <label>Aula</label>
+        <select name="id_aula" id="id_aula">
+          <option value="">Sin aula (virtual)</option>
+          {% for a in aulas %}
+          <option value="{{ a.id_aula }}" {{ 'selected' if asignacion and asignacion.id_aula == a.id_aula }}>
+            {{ a.nombre }} – {{ a.locacion.nombre }} (cap. {{ a.capacidad }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Link virtual (Zoom, Meet, etc.)</label>
+      <input type="url" name="linkVirtual" value="{{ asignacion.linkVirtual if asignacion else '' }}" placeholder="https://zoom.us/j/...">
+    </div>
+
+    <div class="form-group" style="display:flex; align-items:center; gap:10px;">
+      <input type="checkbox" name="prioridad_secretaria" id="prio" style="width:auto;"
+             {{ 'checked' if asignacion and asignacion.prioridad_secretaria }}>
+      <label for="prio" style="margin:0;">Autorizacion de Secretaria Academica (prioridad)</label>
+    </div>
+
+    <div style="display:flex; gap:10px; margin-top:16px;">
+      <button type="submit" class="btn btn-primary">{{ 'Guardar cambios' if asignacion else 'Crear asignación' }}</button>
+      <a href="{{ url_for('main.index') }}" class="btn btn-secondary">Cancelar</a>
+    </div>
+  </form>
+</div>
+
+<!-- Panel de sugerencias RF-17 -->
+<div class="card" id="panel-sugerencias">
+  <h2>[SUGERENCIA] Aulas sugeridas</h2>
+  <p style="font-size:0.85rem; color:#888; margin-top:8px;">
+    Completá día, horario y cantidad de asistentes para ver aulas disponibles.
+  </p>
+  <div id="lista-sugerencias" style="margin-top:12px;"></div>
+</div>
+</div>
+
+<script>
+function toggleCodigo() {
+  const tipo = document.getElementById('tipo_uso').value;
+  document.getElementById('campo-materia').style.opacity = tipo === 'evento' ? '0.4' : '1';
+  document.getElementById('campo-evento').style.opacity  = tipo !== 'evento' ? '0.4' : '1';
+}
+toggleCodigo();
+
+function buscarSugerencias() {
+  const dia      = document.getElementById('dia_semana').value;
+  const inicio   = document.getElementById('hora_inicio').value;
+  const fin      = document.getElementById('hora_fin').value;
+  const cantidad = document.getElementById('cantidad_asistentes').value;
+  if (!dia || !inicio || !fin || !cantidad) return;
+
+  const url = `/api/sugerir_aulas?dia=${dia}&hora_inicio=${inicio}&hora_fin=${fin}&cantidad=${cantidad}`;
+  fetch(url)
+    .then(r => r.json())
+    .then(data => {
+      const el = document.getElementById('lista-sugerencias');
+      if (!data.length) {
+        el.innerHTML = '<p style="color:#c62828; font-size:0.87rem;">No hay aulas disponibles para ese horario y cantidad.</p>';
+        return;
+      }
+      el.innerHTML = data.map(a => `
+        <div style="border:1px solid #ddd; border-radius:6px; padding:10px; margin-bottom:8px; cursor:pointer;"
+             onclick="seleccionarAula(${a.id_aula})" title="Seleccionar esta aula">
+          <strong>${a.nombre}</strong> – ${a.locacion_nombre}<br>
+          <small style="color:#555;">Capacidad: ${a.capacidad} personas</small>
+          ${a.equipamientos.map(e => `<span class="badge badge-grado">${e.nombre}</span>`).join(' ')}
+        </div>`).join('');
+    });
+}
+
+function seleccionarAula(id) {
+  document.getElementById('id_aula').value = id;
+  // Resaltar visualmente
+  document.querySelectorAll('#lista-sugerencias > div').forEach(d => d.style.background = '');
+  event.currentTarget.style.background = '#e8f5e9';
+}
+</script>
+{% endblock %}
