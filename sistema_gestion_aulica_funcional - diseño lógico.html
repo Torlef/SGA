@@ -1,0 +1,201 @@
+
+<style>
+#diagram { width: 100%; }
+#diagram svg { width: 100% !important; max-width: 100%; }
+.mermaid-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+.mermaid-tabs button {
+  padding: 6px 14px; border-radius: var(--border-radius-md);
+  border: 1px solid var(--color-border-tertiary);
+  background: var(--color-background-secondary);
+  color: var(--color-text-secondary);
+  font-size: 13px; cursor: pointer; font-family: var(--font-sans);
+  transition: all 0.2s;
+}
+.mermaid-tabs button.active {
+  background: var(--color-background-primary);
+  color: var(--color-text-primary);
+  border-color: var(--color-border-primary);
+  font-weight: 500;
+}
+</style>
+<h2 class="sr-only">Diagrama funcional del Sistema de Gestión Áulica mostrando actores, módulos y entidades</h2>
+<div class="mermaid-tabs">
+  <button class="active" onclick="showDiagram('flow')">Flujo funcional</button>
+  <button onclick="showDiagram('erd')">Modelo de datos</button>
+</div>
+<div id="diagram"></div>
+<script type="module">
+import mermaid from 'https://esm.sh/mermaid@11/dist/mermaid.esm.min.mjs';
+const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+await document.fonts.ready;
+mermaid.initialize({
+  startOnLoad: false,
+  theme: 'base',
+  fontFamily: '"Anthropic Sans", sans-serif',
+  themeVariables: {
+    darkMode: dark,
+    fontSize: '13px',
+    fontFamily: '"Anthropic Sans", sans-serif',
+    lineColor: dark ? '#9c9a92' : '#73726c',
+    textColor: dark ? '#c2c0b6' : '#3d3d3a',
+    primaryColor: dark ? '#3C3489' : '#EEEDFE',
+    primaryTextColor: dark ? '#CECBF6' : '#3C3489',
+    primaryBorderColor: dark ? '#AFA9EC' : '#7F77DD',
+    secondaryColor: dark ? '#085041' : '#E1F5EE',
+    secondaryTextColor: dark ? '#9FE1CB' : '#085041',
+    secondaryBorderColor: dark ? '#5DCAA5' : '#1D9E75',
+    tertiaryColor: dark ? '#712B13' : '#FAECE7',
+    tertiaryTextColor: dark ? '#F5C4B3' : '#712B13',
+    tertiaryBorderColor: dark ? '#F0997B' : '#D85A30',
+  },
+});
+
+const diagrams = {
+  flow: `flowchart TB
+    subgraph Actores
+      A[("👤 Administrador<br/>CRUD completo")]
+      C[("👁 Consultante<br/>Solo lectura")]
+    end
+
+    subgraph Módulos funcionales
+      direction TB
+      M1["RF-01..05<br/>Gestión de locaciones"]
+      M2["RF-06..10<br/>Gestión de aulas"]
+      M3["RF-11..20<br/>Gestión de asignaciones"]
+      M4["RF-21..24<br/>Gestión de virtualización"]
+      M5["RF-25..29<br/>Consulta y visualización"]
+    end
+
+    subgraph Validaciones automáticas
+      V1{{"RN-01: Sin superposición<br/>horaria"}}
+      V2{{"RN-02: Horario de<br/>locación"}}
+      V3{{"RN-03: Capacidad<br/>sugerida"}}
+      V4{{"RF-16: Verificación<br/>equipamiento"}}
+      V5{{"RF-17: Sugerencia<br/>de aulas"}}
+    end
+
+    subgraph Datos
+      D1[("Locación +<br/>Horarios")]
+      D2[("Aula +<br/>Equipamiento")]
+      D3[("Asignación")]
+      D4[("Virtualización")]
+    end
+
+    subgraph Salidas
+      S1["📊 Vista ocupación"]
+      S2["📤 Exportación<br/>CSV / Excel"]
+      S3["📈 Google Data Studio<br/>/ PowerBI"]
+    end
+
+    A -->|gestiona| M1
+    A -->|gestiona| M2
+    A -->|gestiona| M3
+    A -->|gestiona| M4
+    C -->|consulta| M5
+
+    M1 --> D1
+    M2 --> D2
+    M3 --> D3
+    M4 --> D4
+
+    M3 --> V1
+    M3 --> V2
+    M3 --> V3
+    M3 --> V4
+    M3 --> V5
+
+    V1 -.->|verifica contra| D3
+    V2 -.->|verifica contra| D1
+    V3 -.->|compara con| D2
+    V4 -.->|compara con| D2
+    V5 -.->|busca en| D2
+
+    M4 -->|"RN-07: libera aula"| D3
+
+    M5 --> S1
+    M5 --> S2
+    S2 --> S3
+
+    D2 -->|pertenece a| D1
+    D3 -->|asigna| D2`,
+
+  erd: `erDiagram
+    LOCACION ||--o{ HORARIO_LOCACION : tiene
+    LOCACION ||--o{ AULA : contiene
+    AULA ||--o{ AULA_EQUIPAMIENTO : posee
+    EQUIPAMIENTO ||--o{ AULA_EQUIPAMIENTO : "se asigna a"
+    AULA ||--o{ ASIGNACION : recibe
+    AULA ||--o| AULA : "adyacente a"
+
+    LOCACION {
+      int id_locacion PK
+      text nombre
+      text direccion
+      text preferencia_uso
+    }
+    HORARIO_LOCACION {
+      int id_horario PK
+      int id_locacion FK
+      int dia_semana
+      time hora_apertura
+      time hora_cierre
+    }
+    AULA {
+      int id_aula PK
+      text nombre
+      int id_locacion FK
+      int capacidad
+      bool abrible
+      int id_aula_adyacente FK
+    }
+    EQUIPAMIENTO {
+      int id_equipamiento PK
+      text nombre
+    }
+    AULA_EQUIPAMIENTO {
+      int id_aula FK
+      int id_equipamiento FK
+      int cantidad
+    }
+    ASIGNACION {
+      int id_asignacion PK
+      int id_aula FK
+      text tipo_uso
+      text materia_evento
+      text docente_responsable
+      int dia_semana
+      time hora_inicio
+      time hora_fin
+      date fecha_inicio
+      date fecha_fin
+      int cantidad_asistentes
+      bool prioridad_secretaria
+      bool virtualizada
+      date fecha_virtualizacion
+      text requerimiento_equipamiento
+    }`
+};
+
+let currentDiagram = 'flow';
+
+window.showDiagram = async function(type) {
+  currentDiagram = type;
+  document.querySelectorAll('.mermaid-tabs button').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  const container = document.getElementById('diagram');
+  const id = 'mermaid-' + type + '-' + Date.now();
+  try {
+    const { svg } = await mermaid.render(id, diagrams[type]);
+    container.innerHTML = svg;
+    if (type === 'erd') {
+      container.querySelectorAll('.er.entityBox').forEach(el => {
+        if (el.tagName === 'rect') el.setAttribute('rx', '8');
+      });
+    }
+  } catch(e) {
+    container.innerHTML = '<p style="color:var(--color-text-danger)">Error rendering diagram</p>';
+  }
+};
+
+showDiagram('flow');
+</script>
