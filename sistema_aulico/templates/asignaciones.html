@@ -1,21 +1,17 @@
 {% extends "base.html" %}
+{% from "_macros.html" import selector_locacion, controles_paginacion with context %}
 {% block title %}Asignaciones{% endblock %}
 {% block content %}
 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
   <h1 style="margin:0;">Asignaciones</h1>
-  <a href="{{ url_for('main.nueva_asignacion') }}" class="btn btn-primary">Nueva asignacion</a>
+  <div style="display:flex; gap:10px;">
+    <a href="{{ url_for('main.nueva_asignacion_multiple') }}" class="btn btn-secondary">Cargar varias sesiones</a>
+    <a href="{{ url_for('main.nueva_asignacion') }}" class="btn btn-primary">Nueva asignación</a>
+  </div>
 </div>
 
 <form method="GET" class="filtros">
-  <div class="form-group">
-    <label>Locación</label>
-    <select name="locacion" onchange="this.form.submit()">
-      <option value="">Todas</option>
-      {% for loc in locaciones %}
-      <option value="{{ loc.id_locacion }}" {{ 'selected' if filtro_locacion == loc.id_locacion }}>{{ loc.nombre }}</option>
-      {% endfor %}
-    </select>
-  </div>
+  {{ selector_locacion(locaciones, filtro_locacion) }}
   <div class="form-group">
     <label>Tipo de uso</label>
     <select name="tipo" onchange="this.form.submit()">
@@ -34,6 +30,17 @@
       {% endfor %}
     </select>
   </div>
+  <div class="form-group">
+    <label>Buscar</label>
+    <input type="text" name="q" value="{{ filtro_q or '' }}" placeholder="Materia, evento o docente">
+  </div>
+  <div class="form-group" style="display:flex; align-items:end;">
+    <label style="display:flex; align-items:center; gap:8px;">
+      <input type="checkbox" name="sin_aula" value="1" {{ 'checked' if filtro_sin_aula }} onchange="this.form.submit()">
+      Solo sin aula
+    </label>
+  </div>
+  <button type="submit" class="btn btn-secondary">Filtrar</button>
   <a href="{{ url_for('main.asignaciones') }}" class="btn btn-secondary">Limpiar</a>
 </form>
 
@@ -71,13 +78,23 @@
       <td>
         {{ a.to_dict().dia_nombre }}<br>
         <small>{{ a.hora_inicio }}–{{ a.hora_fin }}</small>
+        {% if a.frecuencia_semanas and a.frecuencia_semanas > 1 %}
+        <br><small style="color:#888;">Cada {{ a.frecuencia_semanas }} semanas</small>
+        {% endif %}
       </td>
       <td>{{ a.cantidad_asistentes }}</td>
       <td>
-        {% if a.virtualizada %}
+        {% if a.modalidad == 'hibrida' %}
+          <span class="badge" style="background:#ede7f6;color:#4527a0;">Híbrida</span>
+          {% if a.linkVirtual %}
+            <br><a href="{{ a.linkVirtual }}" target="_blank" style="font-size:0.8rem;">Link</a>
+          {% endif %}
+        {% elif a.virtualizada %}
           <span class="badge badge-virtual">Virtual</span>
           {% if a.linkVirtual %}
             <br><a href="{{ a.linkVirtual }}" target="_blank" style="font-size:0.8rem;">Link</a>
+          {% else %}
+            <br><span class="badge" style="background:#fff3e0;color:#e65100;">Sin link</span>
           {% endif %}
           {% if a.fecha_virtualizacion %}<br><small style="color:#888;">{{ a.fecha_virtualizacion }}</small>{% endif %}
         {% else %}
@@ -111,4 +128,5 @@
   No hay asignaciones que coincidan con los filtros.
 </div>
 {% endif %}
+{{ controles_paginacion(paginacion) }}
 {% endblock %}

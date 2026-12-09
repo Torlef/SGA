@@ -32,10 +32,7 @@
       <td>{{ loc.aulas | length }}</td>
       <td>
         <a href="{{ url_for('main.editar_locacion', id=loc.id_locacion) }}" class="btn btn-secondary btn-sm">Editar</a>
-        <form method="POST" action="{{ url_for('main.eliminar_locacion', id=loc.id_locacion) }}"
-              style="display:inline;" onsubmit="return confirm('¿Eliminar locación {{ loc.nombre }}?')">
-          <button class="btn btn-danger btn-sm">Eliminar</button>
-        </form>
+        <a href="{{ url_for('main.eliminar_locacion', id=loc.id_locacion) }}" class="btn btn-danger btn-sm">Eliminar</a>
       </td>
     </tr>
     {% endfor %}

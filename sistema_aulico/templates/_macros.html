@@ -1,0 +1,37 @@
+{% macro selector_locacion(locaciones, seleccionada, etiqueta="Locación") %}
+<div class="form-group">
+  <label>{{ etiqueta }}</label>
+  <select name="locacion" onchange="this.form.submit()">
+    <option value="">Todas</option>
+    {% for loc in locaciones %}
+    <option value="{{ loc.id_locacion }}" {{ 'selected' if seleccionada == loc.id_locacion }}>{{ loc.nombre }}</option>
+    {% endfor %}
+  </select>
+</div>
+{% endmacro %}
+
+{% macro selector_periodo(periodos, seleccionado, etiqueta="Periodo", placeholder="Todos") %}
+<div class="form-group">
+  <label>{{ etiqueta }}</label>
+  <select name="periodo" onchange="this.form.submit()">
+    <option value="">{{ placeholder }}</option>
+    {% for periodo in periodos %}
+    <option value="{{ periodo.idPeriodo }}" {{ 'selected' if seleccionado == periodo.idPeriodo }}>{{ periodo.nombre }}</option>
+    {% endfor %}
+  </select>
+</div>
+{% endmacro %}
+
+{% macro controles_paginacion(pagina) %}
+{% if pagina.pages > 1 %}
+<div class="filtros" style="justify-content:center; align-items:center;">
+  {% if pagina.has_prev %}
+  <a href="{{ url_pagina(pagina.prev_num) }}" class="btn btn-secondary btn-sm">Anterior</a>
+  {% endif %}
+  <span style="font-size:0.85rem;">Página {{ pagina.page }} de {{ pagina.pages }}</span>
+  {% if pagina.has_next %}
+  <a href="{{ url_pagina(pagina.next_num) }}" class="btn btn-secondary btn-sm">Siguiente</a>
+  {% endif %}
+</div>
+{% endif %}
+{% endmacro %}

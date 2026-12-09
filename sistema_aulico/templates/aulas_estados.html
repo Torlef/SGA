@@ -1,27 +1,12 @@
 {% extends "base.html" %}
+{% from "_macros.html" import selector_locacion, selector_periodo %}
 {% block title %}Estados de Aulas{% endblock %}
 {% block content %}
 <h1>Estados de aulas por periodo</h1>
 
 <form method="GET" class="filtros">
-  <div class="form-group">
-    <label>Periodo</label>
-    <select name="periodo" onchange="this.form.submit()">
-      <option value="">Seleccionar periodo...</option>
-      {% for periodo in periodos %}
-      <option value="{{ periodo.idPeriodo }}" {{ 'selected' if filtroPeriodo == periodo.idPeriodo }}>{{ periodo.nombre }}</option>
-      {% endfor %}
-    </select>
-  </div>
-  <div class="form-group">
-    <label>Locacion</label>
-    <select name="locacion" onchange="this.form.submit()">
-      <option value="">Todas</option>
-      {% for loc in locaciones %}
-      <option value="{{ loc.id_locacion }}" {{ 'selected' if filtroLocacion == loc.id_locacion }}>{{ loc.nombre }}</option>
-      {% endfor %}
-    </select>
-  </div>
+  {{ selector_periodo(periodos, filtroPeriodo, placeholder="Seleccionar periodo...") }}
+  {{ selector_locacion(locaciones, filtroLocacion, etiqueta="Locacion") }}
   <a href="{{ url_for('main.estados_aulas') }}" class="btn btn-secondary">Limpiar</a>
 </form>
 

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Materias en Sin carrera{% endblock %}
+{% block content %}
+<h1>Materias en “Sin carrera”</h1>
+<p style="color:#666; margin-bottom:16px;">
+  Movelas a una carrera real. Si la carrera destino ya tiene una materia con
+  el mismo código o nombre, se fusionan y se conservan las asignaciones y los
+  docentes.
+</p>
+
+{% if not materias %}
+<div class="card" style="text-align:center; color:#2e7d32; padding:40px;">
+  No hay materias en “Sin carrera”.
+</div>
+{% else %}
+<form method="POST" action="{{ url_for('main.reasignar_materias_carrera') }}">
+  <div class="card">
+    <table>
+      <thead>
+        <tr>
+          <th><input type="checkbox" id="seleccionar-todas"></th>
+          <th>Código</th>
+          <th>Materia</th>
+          <th>Asignaciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for materia in materias %}
+        <tr>
+          <td><input type="checkbox" name="ids" value="{{ materia.idMateria }}" class="materia-check"></td>
+          <td>{{ materia.codigoSiu or '—' }}</td>
+          <td>
+            <strong>{{ materia.nombre }}</strong><br>
+            <small style="color:#888;">{{ materia.regimen }}{% if materia.cupo %} · cupo {{ materia.cupo }}{% endif %}</small>
+          </td>
+          <td>{{ conteos.get(materia.idMateria, 0) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div style="display:flex; gap:10px; margin-top:20px; align-items:flex-end; flex-wrap:wrap;">
+    <div class="form-group" style="min-width:320px; margin-bottom:10px;">
+      <label>Carrera destino</label>
+      <select name="idCarreraDestino" required>
+        <option value="">Seleccioná una carrera</option>
+        {% for carrera in carreras %}
+        <option value="{{ carrera.idCarrera }}">{{ carrera.nombre }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Previsualizar reasignación</button>
+    <a href="{{ url_for('main.materias') }}" class="btn btn-secondary">Volver</a>
+  </div>
+</form>
+
+<script>
+  document.getElementById('seleccionar-todas').addEventListener('change', function (evento) {
+    document.querySelectorAll('.materia-check').forEach(function (check) {
+      check.checked = evento.target.checked;
+    });
+  });
+</script>
+{% endif %}
+{% endblock %}

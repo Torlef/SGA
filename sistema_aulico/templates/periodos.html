@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Períodos{% endblock %}
+{% block content %}
+<h1>Períodos</h1>
+
+<div class="card" style="margin-bottom:20px;">
+  <h2 style="margin-top:0;">Nuevo período</h2>
+  <form method="POST" action="{{ url_for('main.nuevo_periodo') }}">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Nombre *</label>
+        <input type="text" name="nombre" required placeholder="Ej: 2° cuatrimestre 2026">
+      </div>
+      <div class="form-group">
+        <label>Año *</label>
+        <input type="number" name="anio" required min="2000" max="2100">
+      </div>
+      <div class="form-group">
+        <label>Cuatrimestre *</label>
+        <select name="cuatrimestre" required>
+          <option value="1">1</option>
+          <option value="2">2</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Fecha inicio *</label>
+        <input type="date" name="fecha_inicio" required>
+      </div>
+      <div class="form-group">
+        <label>Fecha fin *</label>
+        <input type="date" name="fecha_fin" required>
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary">Crear período</button>
+  </form>
+</div>
+
+{% if periodos %}
+{% for periodo in periodos %}
+<form id="form-periodo-{{ periodo.idPeriodo }}" method="POST" action="{{ url_for('main.editar_periodo', id=periodo.idPeriodo) }}"></form>
+{% endfor %}
+<table>
+  <thead>
+    <tr>
+      <th>Período</th>
+      <th>Año</th>
+      <th>Cuatrimestre</th>
+      <th>Fecha inicio</th>
+      <th>Fecha fin</th>
+      <th>Acciones</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for periodo in periodos %}
+    <tr>
+      <td><input form="form-periodo-{{ periodo.idPeriodo }}" type="text" name="nombre" value="{{ periodo.nombre }}" required style="width:100%;"></td>
+      <td><input form="form-periodo-{{ periodo.idPeriodo }}" type="number" name="anio" value="{{ periodo.anio }}" required min="2000" max="2100" style="width:90px;"></td>
+      <td>
+        <select form="form-periodo-{{ periodo.idPeriodo }}" name="cuatrimestre">
+          <option value="1" {{ 'selected' if periodo.cuatrimestre == 1 }}>1</option>
+          <option value="2" {{ 'selected' if periodo.cuatrimestre == 2 }}>2</option>
+        </select>
+      </td>
+      <td><input form="form-periodo-{{ periodo.idPeriodo }}" type="date" name="fecha_inicio" value="{{ periodo.fecha_inicio or '' }}" required></td>
+      <td><input form="form-periodo-{{ periodo.idPeriodo }}" type="date" name="fecha_fin" value="{{ periodo.fecha_fin or '' }}" required></td>
+      <td><button form="form-periodo-{{ periodo.idPeriodo }}" type="submit" class="btn btn-secondary btn-sm">Guardar</button></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="card" style="text-align:center; color:#888; padding:40px;">
+  No hay períodos registrados.
+</div>
+{% endif %}
+{% endblock %}

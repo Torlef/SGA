@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Diagnóstico de datos{% endblock %}
+{% block content %}
+<h1>Diagnóstico de datos</h1>
+<p style="color:#666; margin-bottom:16px;">
+  Revisión de inconsistencias que pueden afectar reportes, calendario o validaciones.
+</p>
+
+<div class="stats-grid" style="grid-template-columns:repeat(3, 1fr);">
+  <div class="stat-card">
+    <div class="num" style="color:{{ '#c62828' if horarios_duplicados else '#2e7d32' }};">{{ horarios_duplicados|length }}</div>
+    <div class="lbl">Horarios duplicados</div>
+  </div>
+  <div class="stat-card">
+    <div class="num" style="color:{{ '#c62828' if aulas_duplicadas else '#2e7d32' }};">{{ aulas_duplicadas|length }}</div>
+    <div class="lbl">Aulas duplicadas</div>
+  </div>
+  <div class="stat-card">
+    <div class="num" style="color:{{ '#c62828' if materias_sin_color else '#2e7d32' }};">{{ materias_sin_color|length }}</div>
+    <div class="lbl">Materias sin color válido</div>
+  </div>
+  <div class="stat-card">
+    <div class="num" style="color:{{ '#c62828' if asignaciones_sin_periodo else '#2e7d32' }};">{{ asignaciones_sin_periodo|length }}</div>
+    <div class="lbl">Asignaciones sin período</div>
+  </div>
+  <div class="stat-card">
+    <div class="num" style="color:{{ '#c62828' if asignaciones_invalidas else '#2e7d32' }};">{{ asignaciones_invalidas|length }}</div>
+    <div class="lbl">Asignaciones con fechas/día inválidos</div>
+  </div>
+  <div class="stat-card">
+    <div class="num" style="color:{{ '#c62828' if sin_aula_presencial else '#2e7d32' }};">{{ sin_aula_presencial|length }}</div>
+    <div class="lbl">Presenciales sin aula</div>
+  </div>
+  <div class="stat-card">
+    <div class="num" style="color:{{ '#c62828' if docentes_sin_disponibilidad else '#2e7d32' }};">{{ docentes_sin_disponibilidad|length }}</div>
+    <div class="lbl">Docentes activos sin disponibilidad</div>
+  </div>
+  <div class="stat-card">
+    <div class="num" style="color:{{ '#c62828' if virtuales_sin_link else '#2e7d32' }};">{{ virtuales_sin_link|length }}</div>
+    <div class="lbl">Virtuales sin link</div>
+  </div>
+</div>
+
+{% if horarios_duplicados %}
+<div class="card">
+  <h2>Horarios duplicados por locación y día</h2>
+  <table>
+    <thead><tr><th>Locación</th><th>Día</th><th>Cantidad</th><th>Acción</th></tr></thead>
+    <tbody>
+      {% for fila in horarios_duplicados %}
+      <tr>
+        <td>{{ fila.locacion.nombre if fila.locacion else fila.id_locacion }}</td>
+        <td>{{ dias.get(fila.dia_semana, fila.dia_semana) }}</td>
+        <td>{{ fila.cantidad }}</td>
+        <td>
+          <a class="btn btn-secondary btn-sm"
+             href="{{ url_for('main.resolver_horarios_duplicados', locacion=fila.id_locacion, dia=fila.dia_semana) }}">Resolver</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if aulas_duplicadas %}
+<div class="card">
+  <h2>Aulas con el mismo nombre en la misma locación</h2>
+  <table>
+    <thead><tr><th>Locación</th><th>Aula</th><th>Cantidad</th><th>Acción</th></tr></thead>
+    <tbody>
+      {% for fila in aulas_duplicadas %}
+      <tr>
+        <td>{{ fila.locacion.nombre if fila.locacion else fila.id_locacion }}</td>
+        <td>{{ fila.nombre }}</td>
+        <td>{{ fila.cantidad }}</td>
+        <td>
+          <a class="btn btn-secondary btn-sm"
+             href="{{ url_for('main.resolver_aulas_duplicadas', locacion=fila.id_locacion, nombre=fila.nombre) }}">Resolver</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if materias_sin_color %}
+<div class="card">
+  <h2>Materias sin color hexadecimal válido</h2>
+  <ul style="margin-left:20px;">
+    {% for materia in materias_sin_color %}
+    <li>{{ materia.codigoSiu or 'S/C' }} - {{ materia.nombre }} ({{ materia.color or 'sin color' }})</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if asignaciones_sin_periodo or asignaciones_invalidas or sin_aula_presencial %}
+<div class="card">
+  <h2>Asignaciones a revisar</h2>
+  <table>
+    <thead><tr><th>ID</th><th>Materia/Evento</th><th>Problema</th></tr></thead>
+    <tbody>
+      {% for asignacion in asignaciones_sin_periodo %}
+      <tr><td>{{ asignacion.id_asignacion }}</td><td>{{ asignacion.materia_codigo or asignacion.evento_codigo or '—' }}</td><td>Sin período</td></tr>
+      {% endfor %}
+      {% for asignacion in asignaciones_invalidas %}
+      <tr><td>{{ asignacion.id_asignacion }}</td><td>{{ asignacion.materia_codigo or asignacion.evento_codigo or '—' }}</td><td>Día fuera de rango o fechas invertidas</td></tr>
+      {% endfor %}
+      {% for asignacion in sin_aula_presencial %}
+      <tr><td>{{ asignacion.id_asignacion }}</td><td>{{ asignacion.materia_codigo or asignacion.evento_codigo or '—' }}</td><td>Presencial sin aula</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if docentes_sin_disponibilidad %}
+<div class="card">
+  <h2>Docentes activos sin disponibilidad cargada</h2>
+  <ul style="margin-left:20px;">
+    {% for docente in docentes_sin_disponibilidad %}
+    <li>{{ docente.nombre }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if virtuales_sin_link %}
+<div class="card">
+  <h2>Clases virtuales sin link</h2>
+  <p style="font-size:0.9rem; color:#555; margin-top:8px;">
+    No bloquean el sistema. Cargá el link de Zoom/Meet desde la edición de cada asignación.
+  </p>
+  <table>
+    <thead><tr><th>ID</th><th>Materia/Evento</th><th>Día</th><th>Horario</th></tr></thead>
+    <tbody>
+      {% for asignacion in virtuales_sin_link %}
+      <tr>
+        <td>{{ asignacion.id_asignacion }}</td>
+        <td>{{ asignacion.materia_codigo or asignacion.evento_codigo or '—' }}</td>
+        <td>{{ dias.get(asignacion.dia_semana, asignacion.dia_semana) }}</td>
+        <td>{{ asignacion.hora_inicio }} - {{ asignacion.hora_fin }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if not (horarios_duplicados or aulas_duplicadas or materias_sin_color or asignaciones_sin_periodo or asignaciones_invalidas or sin_aula_presencial or docentes_sin_disponibilidad or virtuales_sin_link) %}
+<div class="card" style="text-align:center; color:#2e7d32; padding:40px;">
+  No se encontraron inconsistencias.
+</div>
+{% endif %}
+{% endblock %}

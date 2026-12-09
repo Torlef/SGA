@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Editar' if materia else 'Nueva' }} Materia{% endblock %}
+{% block content %}
+<h1>{{ 'Editar' if materia else 'Nueva' }} Materia</h1>
+
+<div class="card" style="max-width:720px;">
+  <form method="POST">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Código SIU *</label>
+        <input type="text" name="codigoSiu" required value="{{ materia.codigoSiu if materia else '' }}">
+      </div>
+      <div class="form-group">
+        <label>Nombre *</label>
+        <input type="text" name="nombre" required value="{{ materia.nombre if materia else '' }}">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Carrera *</label>
+        <select name="idCarrera" required>
+          <option value="">Seleccionar carrera...</option>
+          {% for carrera in carreras %}
+          <option value="{{ carrera.idCarrera }}" {{ 'selected' if materia and materia.idCarrera == carrera.idCarrera }}>{{ carrera.nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Régimen</label>
+        <select name="regimen">
+          <option value="cuatrimestral" {{ 'selected' if materia and materia.regimen == 'cuatrimestral' }}>Cuatrimestral</option>
+          <option value="anual" {{ 'selected' if materia and materia.regimen == 'anual' }}>Anual</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Cupo de alumnos</label>
+      <input type="number" name="cupo" min="1" max="{{ cupo_maximo }}" value="{{ materia.cupo if materia and materia.cupo else '' }}" placeholder="Opcional, entre 1 y {{ cupo_maximo }}">
+    </div>
+
+    <div class="form-group">
+      <label>Modalidad de la materia *</label>
+      <select name="modalidad" required>
+        <option value="">Seleccionar modalidad...</option>
+        <option value="presencial" {{ 'selected' if materia and materia.modalidad == 'presencial' }}>Presencial</option>
+        <option value="virtual" {{ 'selected' if materia and materia.modalidad == 'virtual' }}>Virtual</option>
+        <option value="hibrida" {{ 'selected' if materia and materia.modalidad == 'hibrida' }}>Híbrida</option>
+      </select>
+      <small style="color:#888;">Es el valor por defecto de la materia. Cada clase puede declarar su propia modalidad.</small>
+    </div>
+
+    <div class="form-group">
+      <label>Docentes asignados</label>
+      <select name="docentes" multiple size="10">
+        {% for docente in docentes %}
+        <option value="{{ docente.id_docente }}" {{ 'selected' if materia and docente in materia.docentes }}>{{ docente.nombre }}{% if docente.legajo %} (legajo {{ docente.legajo }}){% endif %}</option>
+        {% endfor %}
+      </select>
+      <small style="color:#888;">Mantené Ctrl para seleccionar varios.</small>
+    </div>
+
+    <div style="display:flex; gap:10px;">
+      <button type="submit" class="btn btn-primary">{{ 'Guardar cambios' if materia else 'Crear materia' }}</button>
+      <a href="{{ url_for('main.materias') }}" class="btn btn-secondary">Cancelar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import selector_locacion %}
 {% block title %}Aulas{% endblock %}
 {% block content %}
 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
@@ -7,15 +8,7 @@
 </div>
 
 <form method="GET" class="filtros">
-  <div class="form-group">
-    <label>Locación</label>
-    <select name="locacion" onchange="this.form.submit()">
-      <option value="">Todas</option>
-      {% for loc in locaciones %}
-      <option value="{{ loc.id_locacion }}" {{ 'selected' if filtro_locacion == loc.id_locacion }}>{{ loc.nombre }}</option>
-      {% endfor %}
-    </select>
-  </div>
+  {{ selector_locacion(locaciones, filtro_locacion) }}
   <div class="form-group">
     <label>Capacidad mínima</label>
     <input type="number" name="capacidad_min" value="{{ filtro_capacidad or '' }}" placeholder="Ej: 30" style="width:120px;">
@@ -58,10 +51,7 @@
       </td>
       <td>
         <a href="{{ url_for('main.editar_aula', id=aula.id_aula) }}" class="btn btn-secondary btn-sm">Editar</a>
-        <form method="POST" action="{{ url_for('main.eliminar_aula', id=aula.id_aula) }}" style="display:inline;"
-              onsubmit="return confirm('¿Eliminar aula {{ aula.nombre }}?')">
-          <button class="btn btn-danger btn-sm">Eliminar</button>
-        </form>
+        <a href="{{ url_for('main.eliminar_aula', id=aula.id_aula) }}" class="btn btn-danger btn-sm">Eliminar</a>
       </td>
     </tr>
     {% endfor %}
