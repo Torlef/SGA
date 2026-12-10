@@ -72,11 +72,10 @@ sistema_aulico/
 │   ├── registro.py             # Logging rotativo
 │   └── colores.py              # Colores de materias y calendario
 ├── data/
-│   ├── modelos.py              # Modelos SQLAlchemy (17 modelos)
+│   ├── modelos.py              # Modelos SQLAlchemy (16 modelos)
 │   ├── respaldos.py            # Servicio de copia, purga y auditoria
 │   └── migrations/             # Migraciones Alembic
 ├── modulos/
-│   ├── autenticacion/          # Login, CSRF, roles, perfil y usuarios
 │   ├── espacios/               # Locaciones, aulas, equipamientos y estados
 │   ├── academico/              # Carreras, materias, docentes y periodos
 │   ├── programacion/           # Asignaciones, conflictos, calendario e importacion
@@ -86,13 +85,12 @@ sistema_aulico/
 │   ├── base.html               # Template base con CSS y JS embebido
 │   ├── _macros.html            # Macros compartidas
 │   ├── error.html              # Paginas de error HTTP
-│   ├── auth/                   # Login, perfil y usuarios
 │   ├── spaces/                 # Locaciones, aulas y equipamientos
 │   ├── academic/               # Docentes, materias, carreras y periodos
 │   ├── scheduling/             # Asignaciones, calendario, importacion y diagnostico
 │   ├── reporting/              # Reportes
 │   └── admin/                  # Panel y respaldos
-├── static/                     # Logo oficial UNRN
+├── static/                     # Logo oficial UNRN y FullCalendar local
 ├── tests/                      # Suite pytest
 ├── herramientas/               # Calidad, complejidad y nombres
 └── reportes/                   # Reportes Excel generados
@@ -116,9 +114,9 @@ sistema_aulico/
 | RF-18 / RN-04 | Prioridad de Secretaría Académica (flag) | (hecho) |
 | RF-19 / RN-08 | Aulas abribles (adyacente y adyacente 2, capacidad sumada) | (hecho) |
 | RF-21 a RF-23 | Virtualización y reversión de clases | (hecho) |
-| RF-25 a RF-27 | Calendario mensual interactivo (FullCalendar.js) | (hecho) |
+| RF-25 a RF-27 | Calendario mensual interactivo con FullCalendar local (sin conexión) | (hecho) |
 | RF-28 | Exportación a CSV | (hecho) |
-| RF-29 | Acceso diferenciado con roles (dirección, secretaría, docente) | (hecho) |
+| RF-29 | Acceso directo sin inicio de sesión ni cuentas de usuario | (hecho) |
 | RNF-09 | Persistencia en SQLite | (hecho) |
 | Importación Excel | Parser flexible, carrera seleccionable y opción "Sin carrera" | (hecho) |
 | Detección de conflictos | Panel con conflictos en horarios (visible sin filtro) | (hecho) |
@@ -134,13 +132,24 @@ sistema_aulico/
 | Clases virtuales | Se marcan por asignación; no ocupan disponibilidad física y van a hoja "Virtuales" | (hecho) |
 | Aulas combinadas | Hasta dos aulas adyacentes se desactivan mientras se usa la combinada | (hecho) |
 | Eliminación segura | Vista de alcance y doble confirmación para locaciones y aulas | (hecho) |
-| Seguridad | CSRF, login, roles, rate limiting, cookies `HttpOnly`/`SameSite`, cabeceras y límite de subida de 10 MB | (hecho) |
-| Perfil | Cada usuario cambia su propia contraseña desde `/perfil` | (hecho) |
+| Seguridad | CSRF, cookies `HttpOnly`/`SameSite`, cabeceras y límite de subida de 10 MB | (hecho) |
 | Errores | Páginas propias para 400, 403, 404, 413 y 500 | (hecho) |
 | Operación | Waitress fuera de `--debug`, log rotativo `sga.log` y SQLite en WAL con claves foráneas | (hecho) |
 | Migraciones | Alembic con revisión inicial y migraciones incrementales | (hecho) |
 | Diagnóstico | Horarios/aulas duplicadas, colores, períodos y docentes sin disponibilidad | (hecho) |
 | Respaldos | Copia antes de borrar, al iniciar cada 24 h, restauración desde `/backups` y auditoría | (hecho) |
+
+---
+
+## Funcionamiento sin conexión
+
+El calendario y los assets funcionan sin internet:
+
+- FullCalendar y su locale español se sirven desde `static/vendor/fullcalendar/`.
+- No se usan CDNs, fuentes externas ni APIs externas.
+- La CSP solo permite recursos locales.
+- `sga.spec` empaqueta la carpeta `static/`; el ZIP debe conservar
+  `static/vendor/fullcalendar/`.
 
 ---
 
@@ -165,7 +174,7 @@ El sistema crea automáticamente: Carrera, Periodo, Locaciones, Aulas, Materias 
 
 ## Calendario mensual
 
-El calendario muestra todas las asignaciones en una vista mensual interactiva. Permite exportar las asignaciones filtradas a `.ics` para importarlas en Google Calendar u Outlook, y ofrece una vista imprimible. La barra superior permite elegir tema automático, claro, oscuro o alto contraste.
+El calendario muestra todas las asignaciones en una vista mensual interactiva. Permite exportar las asignaciones filtradas a `.ics` para importarlas en Google Calendar u Outlook, y ofrece una vista imprimible. La barra superior permite alternar entre tema claro (por defecto) y oscuro con un interruptor deslizante de sol y luna.
 
 ### Funcionalidades
 - Vista mensual y semanal con navegación entre meses
