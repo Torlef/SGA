@@ -14,14 +14,16 @@ branch_labels = None
 depends_on = None
 
 
-def upgrade():
+def upgrade() -> None:
+    """Aplica los cambios de esquema de esta revision."""
     with op.batch_alter_table("asignacion", schema=None) as batch_op:
         batch_op.drop_column("requerimiento_equipamiento")
         batch_op.drop_column("comisionNumero")
         batch_op.drop_column("observaciones")
 
 
-def downgrade():
+def downgrade() -> None:
+    """Revierte los cambios de esquema de esta revision."""
     with op.batch_alter_table("asignacion", schema=None) as batch_op:
         batch_op.add_column(
             sa.Column("requerimiento_equipamiento", sa.Text(), nullable=True)

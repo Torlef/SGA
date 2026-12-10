@@ -16,7 +16,7 @@ if config.config_file_name is not None:
 target_metadata = db.metadata
 
 
-def _url():
+def _url() -> str:
     """Retorna la URL de la base, priorizando la configuracion de Alembic."""
     url_config = config.get_main_option("sqlalchemy.url")
     url_entorno = os.environ.get("SGA_ALEMBIC_URL")
@@ -25,7 +25,7 @@ def _url():
     return url_config
 
 
-def run_migrations_offline():
+def run_migrations_offline() -> None:
     """Ejecuta las migraciones en modo offline."""
     context.configure(
         url=_url(),
@@ -39,7 +39,7 @@ def run_migrations_offline():
         context.run_migrations()
 
 
-def run_migrations_online():
+def run_migrations_online() -> None:
     """Ejecuta las migraciones en modo online."""
     config.set_main_option("sqlalchemy.url", _url())
     connectable = engine_from_config(
