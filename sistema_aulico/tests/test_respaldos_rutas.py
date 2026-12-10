@@ -9,7 +9,7 @@ def test_crear_backup_exige_confirmacion(client):
 
 
 def test_crear_backup_con_confirmacion(client, monkeypatch):
-    from routes import respaldos
+    from modulos.admin import respaldos
 
     monkeypatch.setattr(
         respaldos, "_crear_respaldo", lambda *args, **kwargs: "respaldo.db"
@@ -26,7 +26,7 @@ def test_crear_backup_con_confirmacion(client, monkeypatch):
 
 
 def test_crear_backup_fallido_muestra_error(client, monkeypatch):
-    from routes import respaldos
+    from modulos.admin import respaldos
 
     monkeypatch.setattr(
         respaldos, "_crear_respaldo", lambda *args, **kwargs: None
@@ -53,7 +53,7 @@ def test_restaurar_backup_exige_confirmacion(client):
 
 
 def test_restaurar_backup_con_confirmacion(client, monkeypatch):
-    from routes import respaldos
+    from modulos.admin import respaldos
 
     monkeypatch.setattr(
         respaldos,
@@ -72,7 +72,7 @@ def test_restaurar_backup_con_confirmacion(client, monkeypatch):
 
 
 def test_restaurar_backup_fallido_muestra_error(client, monkeypatch):
-    from routes import respaldos
+    from modulos.admin import respaldos
 
     monkeypatch.setattr(
         respaldos,
@@ -91,9 +91,11 @@ def test_restaurar_backup_fallido_muestra_error(client, monkeypatch):
 
 
 def test_restaurar_nombre_invalido(client, monkeypatch, tmp_path):
-    from routes import respaldos
+    from data import respaldos as servicio_respaldos
 
-    monkeypatch.setattr(respaldos, "get_data_path", lambda: str(tmp_path))
+    monkeypatch.setattr(
+        servicio_respaldos, "get_data_path", lambda: str(tmp_path)
+    )
 
     response = client.post(
         "/backups/nombre-invalido/restaurar",
@@ -106,9 +108,11 @@ def test_restaurar_nombre_invalido(client, monkeypatch, tmp_path):
 
 
 def test_restaurar_respaldo_inexistente(client, monkeypatch, tmp_path):
-    from routes import respaldos
+    from data import respaldos as servicio_respaldos
 
-    monkeypatch.setattr(respaldos, "get_data_path", lambda: str(tmp_path))
+    monkeypatch.setattr(
+        servicio_respaldos, "get_data_path", lambda: str(tmp_path)
+    )
 
     response = client.post(
         "/backups/backup_inexistente.db/restaurar",

@@ -5,6 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{% block title %}Sistema de Gestión Áulica{% endblock %} - UNRN</title>
+  <script>
+  (function () {
+    var guardado = "auto";
+    try {
+      guardado = localStorage.getItem("sga-tema") || "auto";
+    } catch (error) {
+      guardado = "auto";
+    }
+    var oscuro = window.matchMedia
+      && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var tema = guardado === "auto" ? (oscuro ? "dark" : "light") : guardado;
+    document.documentElement.setAttribute("data-theme", tema);
+    document.documentElement.setAttribute("data-tema-seleccionado", guardado);
+  })();
+  </script>
   <style>
     :root {
       --rojo: #8B1A1A;
@@ -12,32 +27,363 @@
       --gris: #f5f5f5;
       --borde: #ddd;
       --texto: #222;
+      --texto-suave: #666;
+      --superficie: #ffffff;
+      --superficie-alt: #fafafa;
+      --hover: #fafafa;
       --success: #2e7d32;
       --warning: #e65100;
       --error: #c62828;
+      --sombra: 0 1px 4px rgba(0,0,0,0.1);
+    }
+    [data-theme="dark"] {
+      --rojo: #e07a7a;
+      --rojo-claro: #f08a8a;
+      --gris: #121212;
+      --borde: #3a3a3a;
+      --texto: #e8e8e8;
+      --texto-suave: #b7b7b7;
+      --superficie: #1c1c1c;
+      --superficie-alt: #242424;
+      --hover: #262626;
+      --success: #81c784;
+      --warning: #ffb74d;
+      --error: #ef9a9a;
+      --sombra: 0 1px 8px rgba(0,0,0,0.45);
+      color-scheme: dark;
+    }
+    [data-theme="contraste"] {
+      --rojo: #ffd400;
+      --rojo-claro: #ffea00;
+      --gris: #000000;
+      --borde: #ffffff;
+      --texto: #ffffff;
+      --texto-suave: #e0e0e0;
+      --superficie: #000000;
+      --superficie-alt: #111111;
+      --hover: #222222;
+      --success: #00ff66;
+      --warning: #ffcc00;
+      --error: #ff5555;
+      --sombra: 0 0 0 1px #ffffff;
+      color-scheme: dark;
+    }
+    [data-theme="contraste"] .btn,
+    [data-theme="contraste"] .card,
+    [data-theme="contraste"] .filtros,
+    [data-theme="contraste"] table,
+    [data-theme="contraste"] input,
+    [data-theme="contraste"] select,
+    [data-theme="contraste"] textarea {
+      border: 1px solid #ffffff;
+    }
+    [data-theme="contraste"] .btn-primary {
+      background: #ffd400;
+      color: #000000;
+    }
+    [data-theme="contraste"] a {
+      color: #ffea00;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--gris); color: var(--texto); }
+    .card, .topbar, .stat-card, .filtros, table, .modal-card, .check-list,
+    .ocupacion-aula, .horario-dia, .horario-bloque, .dia-virtual-opcion {
+      background-color: var(--superficie);
+      color: var(--texto);
+    }
+    .card, .stat-card, .filtros, .modal-card, .check-list, .ocupacion-aula {
+      box-shadow: var(--sombra);
+    }
+    input, select, textarea {
+      background-color: var(--superficie);
+      color: var(--texto);
+    }
+    .texto-suave, small { color: var(--texto-suave); }
+    [data-theme="dark"] .flash.success { background: #17381a; color: #a5d6a7; }
+    [data-theme="dark"] .flash.warning { background: #3d2a10; color: #ffcc80; }
+    [data-theme="dark"] .flash.error { background: #3d1515; color: #ef9a9a; }
+    [data-theme="contraste"] .flash.success,
+    [data-theme="contraste"] .flash.warning,
+    [data-theme="contraste"] .flash.error {
+      background: #000000;
+      color: #ffffff;
+      border-left: 4px solid #ffffff;
+    }
 
-    /* NAV */
-    nav {
-      background: var(--rojo);
+    /* ESTRUCTURA */
+    body { min-height: 100vh; }
+    .app-shell { display: flex; min-height: 100vh; }
+
+    /* SIDEBAR */
+    .sidebar {
+      width: 264px;
+      flex: 0 0 264px;
+      background: linear-gradient(180deg, #7f1515 0%, #5e0f0f 100%);
       color: white;
       display: flex;
-      align-items: center;
-      padding: 0 24px;
-      height: 56px;
-      gap: 8px;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      box-shadow: 2px 0 12px rgba(0,0,0,0.15);
+      z-index: 40;
     }
-    nav .brand { font-weight: 700; font-size: 1.1rem; margin-right: 24px; white-space: nowrap; }
-    nav a { color: rgba(255,255,255,0.85); text-decoration: none; padding: 6px 12px;
-             border-radius: 4px; font-size: 0.9rem; transition: background .2s; }
-    nav a:hover, nav a.active { background: rgba(255,255,255,0.2); color: white; }
+    .sidebar-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 18px 18px 14px;
+      text-decoration: none;
+      color: white;
+      border-bottom: 1px solid rgba(255,255,255,0.15);
+    }
+    .sidebar-brand .logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.16);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 0.9rem;
+      letter-spacing: 0.5px;
+    }
+    .sidebar-brand .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+    .sidebar-brand .brand-text strong { font-size: 0.98rem; }
+    .sidebar-brand .brand-text small { color: rgba(255,255,255,0.7); font-size: 0.72rem; }
+    .sidebar-nav { padding: 12px 10px; flex: 1; }
+    .sidebar-link, .sidebar-group-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: none;
+      background: none;
+      color: rgba(255,255,255,0.88);
+      text-decoration: none;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: background .18s, color .18s;
+    }
+    .sidebar-link:hover, .sidebar-group-btn:hover,
+    .sidebar-link.active, .sidebar-group.activo > .sidebar-group-btn {
+      background: rgba(255,255,255,0.16);
+      color: white;
+    }
+    .sidebar-link .icon, .sidebar-group-btn .icon {
+      width: 18px;
+      height: 18px;
+      flex: 0 0 18px;
+      opacity: 0.9;
+    }
+    .sidebar-group-btn .caret {
+      margin-left: auto;
+      width: 0;
+      height: 0;
+      border-left: 4px solid transparent;
+      border-right: 4px solid transparent;
+      border-top: 5px solid currentColor;
+      transition: transform .25s ease;
+    }
+    .sidebar-group.abierto > .sidebar-group-btn .caret { transform: rotate(180deg); }
+    .sidebar-submenu {
+      max-height: 0;
+      overflow: hidden;
+      opacity: 0;
+      transition: max-height .45s ease, opacity .32s ease;
+      margin-left: 16px;
+      padding-left: 10px;
+      border-left: 1px solid rgba(255,255,255,0.18);
+    }
+    .sidebar-group.abierto > .sidebar-submenu {
+      max-height: 460px;
+      opacity: 1;
+    }
+    .sidebar-submenu a {
+      display: block;
+      position: relative;
+      padding: 8px 12px;
+      border-radius: 7px;
+      color: rgba(255,255,255,0.78);
+      text-decoration: none;
+      font-size: 0.84rem;
+      transition: background .16s, color .16s;
+    }
+    .sidebar-submenu a::before {
+      content: "";
+      position: absolute;
+      left: -14px;
+      top: 50%;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.32);
+      transform: translateY(-50%);
+      transition: background .16s, box-shadow .16s;
+    }
+    .sidebar-submenu a:hover, .sidebar-submenu a.active {
+      background: rgba(255,255,255,0.14);
+      color: white;
+    }
+    .sidebar-submenu a:hover::before {
+      background: rgba(255,255,255,0.75);
+    }
+    .sidebar-submenu a.active::before {
+      background: #ffd7a8;
+      box-shadow: 0 0 0 3px rgba(255,215,168,0.22);
+    }
+    .sidebar-footer {
+      border-top: 1px solid rgba(255,255,255,0.15);
+      padding: 12px 10px 16px;
+    }
+    .sidebar-copy {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255,255,255,0.12);
+      text-align: center;
+      font-size: 0.7rem;
+      color: rgba(255,255,255,0.55);
+      line-height: 1.4;
+    }
+    .sidebar-user {
+      padding: 8px 12px 10px;
+      font-size: 0.78rem;
+      color: rgba(255,255,255,0.72);
+    }
+    .sidebar-user strong { display: block; color: white; font-size: 0.84rem; }
+    .sidebar-footer .sidebar-link { font-size: 0.84rem; }
+
+    /* CONTENIDO */
+    .main-area { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: var(--superficie);
+      border-bottom: 1px solid var(--borde);
+      padding: 8px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; }
+    .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+    .theme-picker {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--texto-suave);
+    }
+    .theme-picker select {
+      width: auto;
+      min-width: 130px;
+      padding: 5px 8px;
+      font-size: 0.78rem;
+    }
+    .topbar-title { font-weight: 700; color: var(--rojo); }
+    .unrn-logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--rojo);
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      text-decoration: none;
+    }
+    .unrn-logo img { height: 35px; width: 125px; display: block; }
+    .sidebar-toggle {
+      display: none;
+      border: 1px solid var(--borde);
+      background: var(--superficie);
+      border-radius: 8px;
+      padding: 7px 12px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.85rem;
+    }
+    .sidebar-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 35;
+    }
+    @media (max-width: 900px) {
+      .sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        transform: translateX(-100%);
+        transition: transform .25s ease;
+        width: 280px;
+        flex-basis: 280px;
+      }
+      .sidebar.abierto { transform: translateX(0); }
+      .sidebar-overlay.visible { display: block; }
+      .sidebar-toggle { display: inline-block; }
+      .container { padding-top: 20px; }
+    }
+    @media (max-width: 700px) {
+      .unrn-logo img { height: 29px; width: 103px; }
+    }
+    .skip-link {
+      position: absolute;
+      left: -999px;
+      top: 8px;
+      background: var(--superficie);
+      color: var(--rojo);
+      padding: 8px 12px;
+      border-radius: 6px;
+      z-index: 100;
+    }
+    .skip-link:focus { left: 8px; }
+    a:focus-visible, button:focus-visible, input:focus-visible,
+    select:focus-visible, textarea:focus-visible {
+      outline: 3px solid #ffb3b3;
+      outline-offset: 2px;
+    }
 
     /* LAYOUT */
-    .container { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
+    .container { max-width: 1240px; width: 100%; margin: 0 auto; padding: 28px 20px 48px; }
     h1 { font-size: 1.6rem; margin-bottom: 20px; color: var(--rojo); }
-    h2 { font-size: 1.2rem; margin-bottom: 12px; color: #444; }
+    h2 { font-size: 1.2rem; margin-bottom: 12px; color: var(--texto); }
+
+    /* MODAL */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-overlay.visible { display: flex; }
+    .modal-card {
+      background: var(--superficie);
+      border-radius: 12px;
+      max-width: 460px;
+      width: 100%;
+      padding: 24px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+    .modal-card h2 { margin-bottom: 8px; color: var(--rojo); }
+    .modal-card p { color: var(--texto); font-size: 0.92rem; line-height: 1.5; }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 22px;
+    }
 
     /* FLASH */
     .flash { padding: 10px 16px; border-radius: 6px; margin-bottom: 16px; font-size: 0.9rem; }
@@ -46,17 +392,19 @@
     .flash.error   { background: #ffebee; border-left: 4px solid var(--error);   color: var(--error); }
 
     /* CARDS */
-    .card { background: white; border-radius: 8px; padding: 20px;
+    .card { background: var(--superficie); border-radius: 8px; padding: 20px;
             box-shadow: 0 1px 4px rgba(0,0,0,0.1); margin-bottom: 16px; }
 
     /* TABLA */
-    table { width: 100%; border-collapse: collapse; background: white;
+    table { width: 100%; border-collapse: collapse; background: var(--superficie);
             border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
     th { background: var(--rojo); color: white; padding: 10px 12px;
          text-align: left; font-size: 0.85rem; font-weight: 600; }
+    th a { color: white; text-decoration: none; }
+    th a:hover { text-decoration: underline; }
     td { padding: 10px 12px; border-bottom: 1px solid var(--borde); font-size: 0.88rem; }
     tr:last-child td { border-bottom: none; }
-    tr:hover td { background: #fafafa; }
+    tr:hover td { background: var(--hover); }
 
     /* BOTONES */
     .btn { display: inline-block; padding: 7px 14px; border-radius: 5px;
@@ -72,16 +420,114 @@
 
     /* FORM */
     .form-group { margin-bottom: 14px; }
-    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #444; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: var(--texto); }
     input, select, textarea {
       width: 100%; padding: 8px 10px; border: 1px solid var(--borde);
-      border-radius: 5px; font-size: 0.9rem; background: white;
+      border-radius: 5px; font-size: 0.9rem; background: var(--superficie);
     }
     input:focus, select:focus, textarea:focus {
       outline: none; border-color: var(--rojo-claro); box-shadow: 0 0 0 2px rgba(139,26,26,0.15);
     }
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+    .check-list {
+      max-height: 190px;
+      overflow-y: auto;
+      border: 1px solid var(--borde);
+      border-radius: 6px;
+      padding: 8px 10px;
+      background: var(--superficie);
+    }
+    .check-list label {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-weight: 400;
+      margin: 4px 0;
+      font-size: 0.84rem;
+      color: #333;
+    }
+    .check-list input[type="checkbox"] { width: auto; margin-top: 2px; }
+    .toggle {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      font-weight: 400;
+    }
+    .toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .toggle .switch {
+      width: 42px;
+      height: 24px;
+      border-radius: 999px;
+      background: #c9c9c9;
+      position: relative;
+      flex: 0 0 42px;
+      transition: background .2s ease;
+    }
+    .toggle .switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--superficie);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+      transition: transform .2s ease;
+    }
+    .toggle input:checked + .switch { background: var(--rojo); }
+    .toggle input:checked + .switch::after { transform: translateX(18px); }
+    .toggle .toggle-text { display: flex; flex-direction: column; line-height: 1.2; }
+    .toggle .toggle-text strong { font-size: 0.85rem; color: #333; }
+    .toggle .toggle-text small { font-size: 0.72rem; color: var(--texto-suave); font-weight: 400; }
+    .dias-virtuales-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .dia-virtual-opcion {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      padding: 8px 10px;
+      border: 1px solid var(--borde);
+      border-radius: 8px;
+      background: var(--superficie-alt);
+      font-weight: 600;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: border-color .18s, background .18s, opacity .18s;
+    }
+    .dia-virtual-opcion input { width: auto; }
+    .dia-virtual-opcion .estado-dia {
+      margin-left: auto;
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: #e8f5e9;
+      color: #2e7d32;
+    }
+    .dia-virtual-opcion:has(input:checked) {
+      border-color: #f0b429;
+      background: #fff8e1;
+    }
+    .dia-virtual-opcion:has(input:checked) .estado-dia {
+      background: #fff3e0;
+      color: #e65100;
+    }
+    .dia-virtual-opcion.dia-inactivo {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .dia-virtual-opcion.dia-inactivo .estado-dia {
+      background: #eee;
+      color: #888;
+    }
 
     /* BADGE */
     .badge { display: inline-block; padding: 2px 8px; border-radius: 12px;
@@ -98,20 +544,20 @@
 
     /* STATS */
     .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
-    .stat-card { background: white; border-radius: 8px; padding: 20px;
+    .stat-card { background: var(--superficie); border-radius: 8px; padding: 20px;
                  box-shadow: 0 1px 4px rgba(0,0,0,0.1); text-align: center; }
     .stat-card .num { font-size: 2.2rem; font-weight: 700; color: var(--rojo); }
-    .stat-card .lbl { font-size: 0.85rem; color: #666; margin-top: 4px; }
+    .stat-card .lbl { font-size: 0.85rem; color: var(--texto-suave); margin-top: 4px; }
 
     /* FILTROS */
     .filtros { display: flex; gap: 10px; align-items: flex-end; margin-bottom: 16px;
-               background: white; padding: 14px; border-radius: 8px;
+               background: var(--superficie); padding: 14px; border-radius: 8px;
                box-shadow: 0 1px 4px rgba(0,0,0,0.08); flex-wrap: wrap; }
     .filtros .form-group { margin-bottom: 0; min-width: 150px; }
 
     /* OCUPACION GRID */
     .ocupacion-aula { border: 1px solid var(--borde); border-radius: 8px;
-                      background: white; margin-bottom: 12px; overflow: hidden; }
+                      background: var(--superficie); margin-bottom: 12px; overflow: hidden; }
     .ocupacion-header { background: #444; color: white; padding: 10px 16px;
                         display: flex; justify-content: space-between; align-items: center; }
     .ocupacion-body { padding: 12px 16px; }
@@ -119,6 +565,66 @@
               border-bottom: 1px solid #f0f0f0; font-size: 0.87rem; }
     .franja:last-child { border-bottom: none; }
     .franja .hora { font-weight: 700; color: var(--rojo); min-width: 110px; }
+
+    /* HORARIO SEMANAL */
+    .horario-semana {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(110px, 1fr));
+      gap: 8px;
+      min-width: 780px;
+    }
+    .horario-dia {
+      border: 1px solid var(--borde);
+      border-radius: 8px;
+      background: var(--superficie-alt);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .horario-dia-titulo {
+      font-weight: 700;
+      font-size: 0.82rem;
+      color: var(--rojo);
+      text-align: center;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--borde);
+    }
+    .horario-bloque {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: var(--superficie);
+      border-left: 3px solid var(--rojo);
+      font-size: 0.78rem;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+    .horario-bloque strong { font-size: 0.78rem; }
+    .horario-bloque small { color: #777; font-size: 0.7rem; }
+    .horario-hora { color: var(--rojo); font-weight: 700; font-size: 0.74rem; }
+    .sin-clases { color: #aaa; font-size: 0.75rem; text-align: center; padding: 6px 0; }
+    @media (max-width: 700px) {
+      .modal-card { max-width: 100% !important; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+    @media print {
+      .sidebar, .topbar, .filtros, .flash-region, .btn, #modalDetalle {
+        display: none !important;
+      }
+      .app-shell { display: block; }
+      .container { max-width: 100%; padding: 0; }
+      .card { box-shadow: none; }
+      body { background: #ffffff; color: #000000; }
+    }
 
     @keyframes pulse-red {
       0%, 100% { box-shadow: 0 0 0 0 rgba(198, 40, 40, 0.7); }
@@ -130,47 +636,316 @@
   </style>
 </head>
 <body>
-<nav>
-  {% set endpoint = request.endpoint or '' %}
-  <span class="brand">Gestion Aulica</span>
-  <a href="{{ url_for('main.index') }}" {% if endpoint == 'main.index' %}class="active"{% endif %}>Inicio</a>
-  <a href="{{ url_for('main.locaciones') }}" {% if 'locacion' in endpoint %}class="active"{% endif %}>Locaciones</a>
-  <a href="{{ url_for('main.aulas') }}" {% if 'aula' in endpoint and 'asig' not in endpoint and 'estado' not in endpoint %}class="active"{% endif %}>Aulas</a>
-  <a href="{{ url_for('main.estados_aulas') }}" {% if 'estado' in endpoint %}class="active"{% endif %}>Estados</a>
-  <a href="{{ url_for('main.equipamientos') }}" {% if 'equipamiento' in endpoint %}class="active"{% endif %}>Equipamientos</a>
-  <a href="{{ url_for('main.docentes') }}" {% if 'docente' in endpoint %}class="active"{% endif %}>Docentes</a>
-  <a href="{{ url_for('main.materias') }}" {% if 'materia' in endpoint %}class="active"{% endif %}>Materias</a>
-  <a href="{{ url_for('main.periodos') }}" {% if 'periodo' in endpoint %}class="active"{% endif %}>Períodos</a>
-  <a href="{{ url_for('main.asignaciones') }}" {% if 'asignacion' in endpoint or 'virtualiz' in endpoint %}class="active"{% endif %}>Asignaciones</a>
-  <a href="{{ url_for('main.calendario') }}" {% if endpoint == 'main.calendario' %}class="active"{% endif %}>Calendario</a>
-  <a href="{{ url_for('main.importar') }}" {% if 'importar' in endpoint %}class="active"{% endif %}>Importar</a>
-  <a href="{{ url_for('main.conflictos') }}" {% if 'conflicto' in endpoint or 'reasignar' in endpoint %}class="active"{% endif %}>Conflictos</a>
-  <a href="{{ url_for('main.reportes') }}" {% if 'reporte' in endpoint %}class="active"{% endif %}>Reportes</a>
-  <a href="{{ url_for('main.diagnostico') }}" {% if 'diagnostico' in endpoint %}class="active"{% endif %}>Diagnóstico</a>
-  {% if current_user and current_user.rol == 'direccion' %}
-  <a href="{{ url_for('main.usuarios') }}" {% if 'usuario' in endpoint %}class="active"{% endif %}>Usuarios</a>
-  <a href="{{ url_for('main.backups') }}" {% if 'backup' in endpoint %}class="active"{% endif %}>Respaldos</a>
-  {% endif %}
-  <a href="{{ url_for('main.exportar_csv') }}">Exportar CSV</a>
-  {% if current_user %}
-  <span style="margin-left:auto; font-size:0.85rem;">{{ current_user.nombre }} ({{ current_user.rol }}) |
-    <a href="{{ url_for('main.perfil') }}">Perfil</a> |
-    <a href="{{ url_for('main.logout') }}">Salir</a>
-  </span>
-  {% else %}
-  <a href="{{ url_for('main.login') }}" style="margin-left:auto;">Iniciar sesión</a>
-  {% endif %}
-</nav>
+<a class="skip-link" href="#contenido">Saltar al contenido</a>
+{% set endpoint = request.endpoint or '' %}
+{% set grupo_espacios = 'locacion' in endpoint or 'aula' in endpoint or 'estado' in endpoint or 'equipamiento' in endpoint %}
+{% set grupo_academico = 'docente' in endpoint or 'materia' in endpoint or 'carrera' in endpoint or 'periodo' in endpoint %}
+{% set grupo_programacion = 'asignacion' in endpoint or 'virtualiz' in endpoint or endpoint == 'main.calendario' or 'importar' in endpoint or 'conflicto' in endpoint or 'reasignar' in endpoint or 'reporte' in endpoint or 'diagnostico' in endpoint or 'csv' in endpoint %}
+{% set grupo_admin = 'usuario' in endpoint or 'backup' in endpoint %}
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <a class="sidebar-brand" href="{{ url_for('main.index') }}">
+      <span class="logo">GA</span>
+      <span class="brand-text">
+        <strong>Gestión Áulica</strong>
+        <small>UNRN · Sede Andina</small>
+      </span>
+    </a>
 
-<div class="container">
-  {% with messages = get_flashed_messages(with_categories=true) %}
-    {% for cat, msg in messages %}
-      <div class="flash {{ cat }}">{{ msg }}</div>
-    {% endfor %}
-  {% endwith %}
+    <nav class="sidebar-nav" aria-label="Menú principal">
+      <a class="sidebar-link {% if endpoint == 'main.index' %}active{% endif %}"
+         href="{{ url_for('main.index') }}">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+        Inicio
+      </a>
 
-  {% block content %}{% endblock %}
+      <div class="sidebar-group {% if grupo_espacios %}activo abierto{% endif %}">
+        <button type="button" class="sidebar-group-btn"
+                aria-expanded="{{ 'true' if grupo_espacios else 'false' }}"
+                aria-controls="grupoEspacios">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 21V5l8-3 8 3v16"/><path d="M9 21v-6h6v6"/></svg>
+          Espacios
+          <span class="caret"></span>
+        </button>
+        <div class="sidebar-submenu" id="grupoEspacios">
+          <a href="{{ url_for('main.locaciones') }}" {% if 'locacion' in endpoint %}class="active"{% endif %}>Locaciones</a>
+          <a href="{{ url_for('main.aulas') }}" {% if 'aula' in endpoint and 'estado' not in endpoint %}class="active"{% endif %}>Aulas</a>
+          <a href="{{ url_for('main.estados_aulas') }}" {% if 'estado' in endpoint %}class="active"{% endif %}>Estados de aulas</a>
+          <a href="{{ url_for('main.equipamientos') }}" {% if 'equipamiento' in endpoint %}class="active"{% endif %}>Equipamientos</a>
+        </div>
+      </div>
+
+      <div class="sidebar-group {% if grupo_academico %}activo abierto{% endif %}">
+        <button type="button" class="sidebar-group-btn"
+                aria-expanded="{{ 'true' if grupo_academico else 'false' }}"
+                aria-controls="grupoAcademico">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
+          Académico
+          <span class="caret"></span>
+        </button>
+        <div class="sidebar-submenu" id="grupoAcademico">
+          <a href="{{ url_for('main.docentes') }}" {% if 'docente' in endpoint %}class="active"{% endif %}>Docentes</a>
+          <a href="{{ url_for('main.materias') }}" {% if 'materia' in endpoint %}class="active"{% endif %}>Materias</a>
+          <a href="{{ url_for('main.carreras') }}" {% if 'carrera' in endpoint %}class="active"{% endif %}>Carreras</a>
+          <a href="{{ url_for('main.periodos') }}" {% if 'periodo' in endpoint %}class="active"{% endif %}>Períodos</a>
+        </div>
+      </div>
+
+      <div class="sidebar-group {% if grupo_programacion %}activo abierto{% endif %}">
+        <button type="button" class="sidebar-group-btn"
+                aria-expanded="{{ 'true' if grupo_programacion else 'false' }}"
+                aria-controls="grupoProgramacion">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>
+          Programación
+          <span class="caret"></span>
+        </button>
+        <div class="sidebar-submenu" id="grupoProgramacion">
+          <a href="{{ url_for('main.asignaciones') }}" {% if 'asignacion' in endpoint or 'virtualiz' in endpoint %}class="active"{% endif %}>Asignaciones</a>
+          <a href="{{ url_for('main.calendario') }}" {% if endpoint == 'main.calendario' %}class="active"{% endif %}>Calendario</a>
+          <a href="{{ url_for('main.importar') }}" {% if 'importar' in endpoint %}class="active"{% endif %}>Importar Excel</a>
+          <a href="{{ url_for('main.conflictos') }}" {% if 'conflicto' in endpoint or 'reasignar' in endpoint %}class="active"{% endif %}>Conflictos</a>
+          <a href="{{ url_for('main.reportes') }}" {% if 'reporte' in endpoint %}class="active"{% endif %}>Reportes</a>
+          <a href="{{ url_for('main.diagnostico') }}" {% if 'diagnostico' in endpoint %}class="active"{% endif %}>Diagnóstico</a>
+          <a href="{{ url_for('main.exportar_csv') }}">Exportar CSV</a>
+        </div>
+      </div>
+
+      {% if current_user and current_user.rol == 'direccion' %}
+      <div class="sidebar-group {% if grupo_admin %}activo abierto{% endif %}">
+        <button type="button" class="sidebar-group-btn"
+                aria-expanded="{{ 'true' if grupo_admin else 'false' }}"
+                aria-controls="grupoAdmin">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg>
+          Administración
+          <span class="caret"></span>
+        </button>
+        <div class="sidebar-submenu" id="grupoAdmin">
+          <a href="{{ url_for('main.usuarios') }}" {% if 'usuario' in endpoint %}class="active"{% endif %}>Usuarios</a>
+          <a href="{{ url_for('main.backups') }}" {% if 'backup' in endpoint %}class="active"{% endif %}>Respaldos</a>
+        </div>
+      </div>
+      {% endif %}
+    </nav>
+
+    <div class="sidebar-footer">
+      {% if current_user %}
+      <div class="sidebar-user">
+        <strong>{{ current_user.nombre }}</strong>
+        {{ current_user.rol|capitalize }}
+      </div>
+      <a class="sidebar-link" href="{{ url_for('main.perfil') }}">Perfil</a>
+      <a class="sidebar-link" href="{{ url_for('main.logout') }}">Salir</a>
+      {% else %}
+      <a class="sidebar-link" href="{{ url_for('main.login') }}">Iniciar sesión</a>
+      {% endif %}
+      <div class="sidebar-copy">
+        &copy; 2026 UNRN<br>
+        Sede Andina · Sistema de Gestión Áulica
+      </div>
+    </div>
+  </aside>
+
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <div class="main-area">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="sidebar-toggle" id="sidebarToggle"
+                aria-controls="sidebar" aria-expanded="false">Menú</button>
+        <span class="topbar-title">Gestión Áulica</span>
+      </div>
+      <div class="topbar-right">
+        <label class="theme-picker" for="selectorTema">
+          <span>Tema</span>
+          <select id="selectorTema" aria-label="Tema de la interfaz">
+            <option value="auto">Automático</option>
+            <option value="light">Claro</option>
+            <option value="dark">Oscuro</option>
+            <option value="contraste">Alto contraste</option>
+          </select>
+        </label>
+        <a class="unrn-logo" href="https://www.unrn.edu.ar" target="_blank"
+           rel="noopener" title="Universidad Nacional de Río Negro">
+          <img src="{{ url_for('static', filename='unrn-logo.svg') }}"
+               alt="UNRN - Universidad Nacional de Río Negro">
+        </a>
+      </div>
+    </header>
+
+    <main class="container" id="contenido">
+      <div class="flash-region" role="status" aria-live="polite">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% for cat, msg in messages %}
+            <div class="flash {{ cat }}">{{ msg }}</div>
+          {% endfor %}
+        {% endwith %}
+      </div>
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
 </div>
+
+<div class="modal-overlay" id="modalConfirmacion" role="dialog"
+     aria-modal="true" aria-labelledby="modalTitulo"
+     aria-describedby="modalMensaje">
+  <div class="modal-card">
+    <h2 id="modalTitulo">Confirmar acción</h2>
+    <p id="modalMensaje"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" id="modalCancelar">
+        Cancelar
+      </button>
+      <button type="button" class="btn btn-danger" id="modalAceptar">
+        Confirmar
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var modal = document.getElementById("modalConfirmacion");
+  if (!modal) return;
+  var mensaje = document.getElementById("modalMensaje");
+  var aceptar = document.getElementById("modalAceptar");
+  var cancelar = document.getElementById("modalCancelar");
+  var pendiente = null;
+  var esFormulario = false;
+
+  function cerrarModal() {
+    modal.classList.remove("visible");
+    pendiente = null;
+    esFormulario = false;
+  }
+
+  function abrirModal(texto, elemento, formulario) {
+    mensaje.textContent = texto;
+    pendiente = elemento;
+    esFormulario = formulario;
+    modal.classList.add("visible");
+    aceptar.focus();
+  }
+
+  document.addEventListener("submit", function (evento) {
+    var form = evento.target;
+    if (!form.dataset || !form.dataset.confirm) return;
+    if (form.dataset.confirmado === "1") return;
+    evento.preventDefault();
+    abrirModal(form.dataset.confirm, form, true);
+  });
+
+  document.addEventListener("click", function (evento) {
+    var elemento = evento.target.closest("[data-confirm]");
+    if (!elemento || elemento.tagName === "FORM") return;
+    if (elemento.dataset.confirmado === "1") return;
+    evento.preventDefault();
+    abrirModal(elemento.dataset.confirm, elemento, false);
+  });
+
+  aceptar.addEventListener("click", function () {
+    if (!pendiente) return;
+    if (esFormulario) {
+      pendiente.dataset.confirmado = "1";
+      if (pendiente.requestSubmit) pendiente.requestSubmit();
+      else pendiente.submit();
+    } else {
+      pendiente.dataset.confirmado = "1";
+      pendiente.click();
+    }
+    cerrarModal();
+  });
+
+  cancelar.addEventListener("click", cerrarModal);
+  modal.addEventListener("click", function (evento) {
+    if (evento.target === modal) cerrarModal();
+  });
+  document.addEventListener("keydown", function (evento) {
+    if (evento.key === "Escape") cerrarModal();
+  });
+})();
+</script>
+<script>
+(function () {
+  var sidebar = document.getElementById("sidebar");
+  var toggle = document.getElementById("sidebarToggle");
+  var overlay = document.getElementById("sidebarOverlay");
+
+  function cerrarSidebar() {
+    if (!sidebar) return;
+    sidebar.classList.remove("abierto");
+    if (overlay) overlay.classList.remove("visible");
+    if (toggle) toggle.setAttribute("aria-expanded", "false");
+  }
+
+  if (toggle && sidebar) {
+    toggle.addEventListener("click", function () {
+      var abierto = sidebar.classList.toggle("abierto");
+      if (overlay) overlay.classList.toggle("visible", abierto);
+      toggle.setAttribute("aria-expanded", abierto ? "true" : "false");
+    });
+  }
+
+  if (overlay) {
+    overlay.addEventListener("click", cerrarSidebar);
+  }
+
+  var botones = document.querySelectorAll(".sidebar-group-btn");
+  for (var i = 0; i < botones.length; i++) {
+    botones[i].addEventListener("click", function () {
+      var grupo = this.parentElement;
+      var abierto = grupo.classList.toggle("abierto");
+      this.setAttribute("aria-expanded", abierto ? "true" : "false");
+      var otros = document.querySelectorAll(".sidebar-group");
+      for (var j = 0; j < otros.length; j++) {
+        if (otros[j] !== grupo) {
+          otros[j].classList.remove("abierto");
+          var otroBoton = otros[j].querySelector(".sidebar-group-btn");
+          if (otroBoton) otroBoton.setAttribute("aria-expanded", "false");
+        }
+      }
+    });
+  }
+
+  var enlaces = document.querySelectorAll(
+    ".sidebar-submenu a, .sidebar-brand"
+  );
+  for (var j = 0; j < enlaces.length; j++) {
+    enlaces[j].addEventListener("click", cerrarSidebar);
+  }
+
+  function cerrarGruposConAnimacion() {
+    var grupos = document.querySelectorAll(".sidebar-group.abierto");
+    for (var k = 0; k < grupos.length; k++) {
+      grupos[k].classList.remove("abierto");
+      var botonGrupo = grupos[k].querySelector(".sidebar-group-btn");
+      if (botonGrupo) botonGrupo.setAttribute("aria-expanded", "false");
+    }
+  }
+
+  var enlacesFooter = document.querySelectorAll(".sidebar-footer a");
+  for (var l = 0; l < enlacesFooter.length; l++) {
+    enlacesFooter[l].addEventListener("click", function (evento) {
+      if (evento.ctrlKey || evento.metaKey || evento.shiftKey) return;
+      var destino = this.getAttribute("href");
+      if (!destino || destino.charAt(0) === "#") {
+        cerrarSidebar();
+        return;
+      }
+      evento.preventDefault();
+      cerrarGruposConAnimacion();
+      cerrarSidebar();
+      window.setTimeout(function () {
+        window.location.href = destino;
+      }, 240);
+    });
+  }
+
+  document.addEventListener("keydown", function (evento) {
+    if (evento.key === "Escape") cerrarSidebar();
+  });
+})();
+</script>
 <script>
 (function () {
   var meta = document.querySelector('meta[name="csrf-token"]');
@@ -203,6 +978,47 @@
       opciones.headers = headers;
       return fetchOriginal(url, opciones);
     };
+  }
+})();
+</script>
+<script>
+(function () {
+  var selector = document.getElementById("selectorTema");
+  if (!selector) return;
+
+  function temaEfectivo(valor) {
+    if (valor !== "auto") return valor;
+    var oscuro = window.matchMedia
+      && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    return oscuro ? "dark" : "light";
+  }
+
+  function aplicarTema(valor) {
+    document.documentElement.setAttribute("data-theme", temaEfectivo(valor));
+    document.documentElement.setAttribute("data-tema-seleccionado", valor);
+  }
+
+  selector.value =
+    document.documentElement.getAttribute("data-tema-seleccionado") || "auto";
+
+  selector.addEventListener("change", function () {
+    try {
+      localStorage.setItem("sga-tema", this.value);
+    } catch (error) {
+    }
+    aplicarTema(this.value);
+  });
+
+  if (window.matchMedia) {
+    var consulta = window.matchMedia("(prefers-color-scheme: dark)");
+    var alCambiar = function () {
+      if (selector.value === "auto") aplicarTema("auto");
+    };
+    if (consulta.addEventListener) {
+      consulta.addEventListener("change", alCambiar);
+    } else if (consulta.addListener) {
+      consulta.addListener(alCambiar);
+    }
   }
 })();
 </script>

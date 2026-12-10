@@ -1,6 +1,6 @@
 """Tests de edicion y validacion de las rutas CRUD principales."""
 
-from models.database import (
+from data.modelos import (
     Aula,
     AulaEquipamiento,
     HorarioLocacion,

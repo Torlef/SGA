@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from models.database import (
+from data.modelos import (
     Asignacion,
     Carrera,
     Docente,

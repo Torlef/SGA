@@ -1,0 +1,108 @@
+"""Utilidades de formularios compartidas por las rutas del SGA."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Any
+
+from flask import request
+
+
+def _entero_opcional(valor: Any) -> int | None:
+    """Convierte un valor a entero o -1 si es invalido.
+
+    Args:
+        valor: Valor a convertir.
+
+    Returns:
+        int | None: Entero, None si esta vacio o -1 si es invalido.
+    """
+    if valor in (None, ""):
+        return None
+    try:
+        return int(valor)
+    except (TypeError, ValueError):
+        return -1
+
+
+def _texto_opcional(campo: str) -> str | None:
+    """Lee un campo de texto del formulario y lo devuelve limpio.
+
+    Args:
+        campo: Nombre del campo en ``request.form``.
+
+    Returns:
+        str | None: Texto sin espacios, o ``None`` si queda vacio.
+    """
+    return request.form.get(campo, "").strip() or None
+
+
+def _entero_formulario(campo: str) -> int | None:
+    """Lee un campo entero opcional del formulario.
+
+    Args:
+        campo: Nombre del campo en ``request.form``.
+
+    Returns:
+        int | None: Entero convertido, o ``None`` si el campo esta vacio.
+    """
+    valor = request.form.get(campo)
+    return int(valor) if valor else None
+
+
+def _fecha_formulario(campo: str) -> date:
+    """Convierte un campo de fecha del formulario.
+
+    Args:
+        campo: Nombre del campo en ``request.form``.
+
+    Returns:
+        date: Fecha parseada con formato ``YYYY-MM-DD``.
+    """
+    return datetime.strptime(request.form[campo], "%Y-%m-%d").date()
+
+
+def _fecha_opcional(campo: str) -> date | None:
+    """Convierte un campo de fecha opcional.
+
+    Args:
+        campo: Nombre del campo en ``request.form``.
+
+    Returns:
+        date | None: Fecha parseada, o None si falta o es invalida.
+    """
+    valor = request.form.get(campo, "").strip()
+    if not valor:
+        return None
+    try:
+        return datetime.strptime(valor, "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+def _link_virtual_valido(link: str | None) -> bool:
+    """Indica si un link virtual usa un esquema http o https.
+
+    Args:
+        link: URL opcional cargada en el formulario.
+
+    Returns:
+        bool: True si el link esta vacio o es http/https.
+    """
+    if not link:
+        return True
+    return link.startswith("http://") or link.startswith("https://")
+
+
+def _ids_formulario(campo: str) -> list[int]:
+    """Obtiene los IDs numericos seleccionados en un campo multiple.
+
+    Args:
+        campo: Nombre del campo del formulario.
+
+    Returns:
+        list: IDs validos como enteros.
+    """
+    return [
+        int(valor) for valor in request.form.getlist(campo) if valor.isdigit()
+    ]

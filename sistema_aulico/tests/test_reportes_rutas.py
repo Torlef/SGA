@@ -4,7 +4,7 @@ import os
 
 from openpyxl import Workbook
 
-from models.database import Reporte, db
+from data.modelos import Reporte, db
 
 
 class TestGenerarReporte:
@@ -19,7 +19,7 @@ class TestGenerarReporte:
         seed_data,
         carrera_materia_periodo,
     ):
-        from routes import reportes as rutas
+        from modulos.reportes import rutas
 
         monkeypatch.setattr(rutas, "get_data_path", lambda: str(tmp_path))
         periodo = carrera_materia_periodo["periodo"]
@@ -42,7 +42,7 @@ class TestGenerarReporte:
     def test_sin_periodo_muestra_error(
         self, client, seed_data, tmp_path, monkeypatch
     ):
-        from routes import reportes as rutas
+        from modulos.reportes import rutas
 
         monkeypatch.setattr(rutas, "get_data_path", lambda: str(tmp_path))
         locacion = seed_data["locaciones"][0]
@@ -60,7 +60,7 @@ class TestGenerarReporte:
     def test_sin_locaciones_muestra_error(
         self, client, seed_data, tmp_path, monkeypatch
     ):
-        from routes import reportes as rutas
+        from modulos.reportes import rutas
 
         monkeypatch.setattr(rutas, "get_data_path", lambda: str(tmp_path))
 
@@ -82,7 +82,7 @@ class TestGenerarReporte:
         seed_data,
         carrera_materia_periodo,
     ):
-        from routes import reportes as rutas
+        from modulos.reportes import rutas
 
         monkeypatch.setattr(rutas, "get_data_path", lambda: str(tmp_path))
         periodo = carrera_materia_periodo["periodo"]

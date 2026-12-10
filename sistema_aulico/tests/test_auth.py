@@ -1,6 +1,6 @@
 """Tests de autenticacion y roles."""
 
-from models.database import AuditoriaBackup, Usuario, db
+from data.modelos import AuditoriaBackup, Usuario, db
 
 
 def crear_usuario(nombre, password, rol, activo=True):
@@ -62,7 +62,7 @@ def test_login_incorrecto_rechazado(app, client):
 
 
 def test_rate_limit_bloquea_intentos_repetidos(app, client):
-    from routes.autenticacion import INTENTOS_LOGIN
+    from modulos.autenticacion.rutas import INTENTOS_LOGIN
 
     crear_usuario("rate_limit_test", "clave-segura", "direccion")
     app.config["LOGIN_MAX_INTENTOS"] = 3

@@ -1,0 +1,336 @@
+{% extends "base.html" %}
+{% block title %}Varias sesiones{% endblock %}
+{% block content %}
+{% set v = valores %}
+{% set tipo_uso_actual = v.get('tipo_uso', 'grado') if v else 'grado' %}
+{% set materia_actual = v.get('materia_codigo', '') if v else '' %}
+{% set id_periodo_actual = v.get('idPeriodo', '') if v else '' %}
+{% set asistentes_actual = v.get('cantidad_asistentes', '') if v else '' %}
+{% set id_docente_actual = v.get('id_docente', '') if v else '' %}
+{% set docente_responsable_actual = v.get('docente_responsable', '') if v else '' %}
+{% set id_auxiliar_actual = v.get('id_auxiliar', '') if v else '' %}
+{% set auxiliar_actual = v.get('auxiliar', '') if v else '' %}
+{% set cupo_actual = v.get('cupo', '') if v else '' %}
+{% set promociona_actual = v.get('promociona', '') if v else '' %}
+{% set nota_actual = v.get('nota', '') if v else '' %}
+{% set tipo_comision_actual = v.get('tipoComision', '') if v else '' %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+  <h1 style="margin:0;">Cargar varias sesiones</h1>
+  <a href="{{ url_for('main.asignaciones') }}" class="btn btn-secondary">Volver</a>
+</div>
+
+<div class="card">
+  <form method="POST" id="form-sesiones">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Tipo de uso *</label>
+        <select name="tipo_uso" required>
+          <option value="grado" {{ 'selected' if tipo_uso_actual == 'grado' }}>Grado</option>
+          <option value="posgrado" {{ 'selected' if tipo_uso_actual == 'posgrado' }}>Posgrado</option>
+          <option value="evento" {{ 'selected' if tipo_uso_actual == 'evento' }}>Evento / Conferencia</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Código de materia</label>
+        <input type="text" name="materia_codigo" list="materias-disponibles"
+               autocomplete="off" oninput="sugerirModalidadMateria()"
+               value="{{ materia_actual or '' }}" placeholder="Ej: INF301">
+        <small id="materia-modalidad" style="color:#888;"></small>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Período *</label>
+        <select name="idPeriodo" id="idPeriodo" required onchange="autocompletarFechasSesiones()">
+          <option value="">Seleccionar período...</option>
+          {% for periodo in periodos %}
+          <option value="{{ periodo.idPeriodo }}"
+                  data-inicio="{{ periodo.inicio }}"
+                  data-fin="{{ periodo.fin }}"
+                  {{ 'selected' if id_periodo_actual|string == periodo.idPeriodo|string }}>
+            {{ periodo.nombre }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Cantidad estimada de asistentes *</label>
+        <input type="number" name="cantidad_asistentes" min="1" max="{{ cupo_maximo }}" required value="{{ asistentes_actual or '' }}">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Docente responsable</label>
+        <select name="id_docente" id="id_docente" onchange="toggleDocenteLibre()">
+          <option value="">Otro / no registrado</option>
+          {% for d in docentes %}
+          <option value="{{ d.id_docente }}" {{ 'selected' if id_docente_actual|string == d.id_docente|string }}>{{ d.nombre }}{% if not d.activo %} (inactivo){% endif %}</option>
+          {% endfor %}
+        </select>
+        <small style="color:#888;">Elegí un docente registrado para validar su disponibilidad.</small>
+      </div>
+      <div class="form-group" id="docente-libre-wrap">
+        <label>Nombre del docente no registrado</label>
+        <input type="text" name="docente_responsable" id="docente_responsable"
+               value="{{ docente_responsable_actual or '' }}" placeholder="Nombre del docente">
+      </div>
+    </div>
+
+    <div class="form-row-3">
+      <div class="form-group">
+        <label>Cupo</label>
+        <input type="number" name="cupo" min="1" max="{{ cupo_maximo }}" value="{{ cupo_actual or '' }}" placeholder="Opcional">
+      </div>
+      <div class="form-group">
+        <label>Auxiliar</label>
+        <select name="id_auxiliar" id="id_auxiliar" onchange="toggleAuxiliarLibre()">
+          <option value="">Otro / no registrado</option>
+          {% for d in docentes %}
+          <option value="{{ d.id_docente }}" {{ 'selected' if id_auxiliar_actual|string == d.id_docente|string }}>{{ d.nombre }}{% if not d.activo %} (inactivo){% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Promociona</label>
+        <select name="promociona" id="promociona" onchange="toggleNotaPromocion()">
+          <option value="">Sin especificar</option>
+          <option value="SI" {{ 'selected' if promociona_actual == 'SI' }}>Sí</option>
+          <option value="NO" {{ 'selected' if promociona_actual == 'NO' }}>No</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-row-3">
+      <div class="form-group">
+        <label>Tipo de comisión</label>
+        <select name="tipoComision">
+          <option value="">Sin especificar</option>
+          <option value="Teórico" {{ 'selected' if tipo_comision_actual == 'Teórico' }}>Teórico</option>
+          <option value="Práctico" {{ 'selected' if tipo_comision_actual == 'Práctico' }}>Práctico</option>
+          <option value="T-P" {{ 'selected' if tipo_comision_actual == 'T-P' }}>Teórico-Práctico</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Nota de promoción</label>
+        <input type="text" name="nota" id="nota" value="{{ nota_actual or '' }}" placeholder="Ej: 7">
+      </div>
+      <div class="form-group" style="display:flex; align-items:end;">
+        <label style="display:flex; align-items:center; gap:8px;">
+          <input type="checkbox" name="prioridad_secretaria"> Prioridad Secretaría
+        </label>
+      </div>
+    </div>
+
+    <div class="form-group" id="auxiliar-libre-wrap">
+      <label>Nombre del auxiliar no registrado</label>
+      <input type="text" name="auxiliar" id="auxiliar"
+             value="{{ auxiliar_actual or '' }}" placeholder="Nombre del auxiliar">
+    </div>
+
+    <h2 style="margin:24px 0 12px;">Sesiones</h2>
+    <p style="color:#666; margin-top:0; font-size:0.9rem;">
+      Podés combinar días, horarios, fechas y modalidades. Una materia híbrida puede
+      tener sesiones presenciales y virtuales. La frecuencia permite repetir cada
+      1, 2, 3 o 4 semanas.
+    </p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Día *</th>
+          <th>Inicio *</th>
+          <th>Fin *</th>
+          <th>Modalidad *</th>
+          <th>Aula</th>
+          <th>Frecuencia</th>
+          <th>Desde *</th>
+          <th>Hasta *</th>
+          <th>Link virtual</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="filas-sesiones">
+        {% set filas = sesiones if sesiones else [{}] %}
+        {% for sesion in filas %}
+        <tr class="fila-sesion">
+          <td>
+            <select name="dia_semana[]" required>
+              {% for num, nombre in [(1,'Lun'),(2,'Mar'),(3,'Mié'),(4,'Jue'),(5,'Vie'),(6,'Sáb'),(7,'Dom')] %}
+              <option value="{{ num }}" {{ 'selected' if sesion.get('dia_semana') == num }}>{{ nombre }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td><input type="time" name="hora_inicio[]" required value="{{ sesion.get('hora_inicio', '') }}"></td>
+          <td><input type="time" name="hora_fin[]" required value="{{ sesion.get('hora_fin', '') }}"></td>
+          <td>
+            <select name="modalidad[]" required>
+              {% for valor, etiqueta in [('presencial','Presencial'),('virtual','Virtual'),('hibrida','Híbrida')] %}
+              <option value="{{ valor }}" {{ 'selected' if sesion.get('modalidad', 'presencial') == valor }}>{{ etiqueta }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td>
+            <select name="id_aula[]">
+              <option value="">Sin aula</option>
+              {% for a in aulas %}
+              <option value="{{ a.id_aula }}" {{ 'selected' if sesion.get('id_aula') == a.id_aula }}>{{ a.nombre }} – {{ a.locacion.nombre }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td>
+            <select name="frecuencia_semanas[]">
+              {% for valor, etiqueta in [(1,'Semanal'),(2,'Bisemanal'),(3,'Trisemanal'),(4,'Cada 4')] %}
+              <option value="{{ valor }}" {{ 'selected' if (sesion.get('frecuencia_semanas') or 1) == valor }}>{{ etiqueta }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td><input type="date" name="fecha_inicio[]" required value="{{ sesion.get('fecha_inicio', '') }}"></td>
+          <td><input type="date" name="fecha_fin[]" required value="{{ sesion.get('fecha_fin', '') }}"></td>
+          <td><input type="url" name="linkVirtual[]" placeholder="https://..." value="{{ sesion.get('linkVirtual', '') }}"></td>
+          <td><button type="button" class="btn btn-danger btn-sm" onclick="quitarSesion(this)">Quitar</button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div style="display:flex; gap:10px; margin-top:16px;">
+      <button type="button" class="btn btn-secondary" onclick="agregarSesion()">Agregar sesión</button>
+      <button type="submit" class="btn btn-primary">Crear sesiones</button>
+      <a href="{{ url_for('main.asignaciones') }}" class="btn btn-secondary">Cancelar</a>
+    </div>
+  </form>
+</div>
+
+<template id="plantilla-sesion">
+  <tr class="fila-sesion">
+    <td>
+      <select name="dia_semana[]" required>
+        {% for num, nombre in [(1,'Lun'),(2,'Mar'),(3,'Mié'),(4,'Jue'),(5,'Vie'),(6,'Sáb'),(7,'Dom')] %}
+        <option value="{{ num }}">{{ nombre }}</option>
+        {% endfor %}
+      </select>
+    </td>
+    <td><input type="time" name="hora_inicio[]" required></td>
+    <td><input type="time" name="hora_fin[]" required></td>
+    <td>
+      <select name="modalidad[]" required>
+        <option value="presencial">Presencial</option>
+        <option value="virtual">Virtual</option>
+        <option value="hibrida">Híbrida</option>
+      </select>
+    </td>
+    <td>
+      <select name="id_aula[]">
+        <option value="">Sin aula</option>
+        {% for a in aulas %}
+        <option value="{{ a.id_aula }}">{{ a.nombre }} – {{ a.locacion.nombre }}</option>
+        {% endfor %}
+      </select>
+    </td>
+    <td>
+      <select name="frecuencia_semanas[]">
+        <option value="1">Semanal</option>
+        <option value="2">Bisemanal</option>
+        <option value="3">Trisemanal</option>
+        <option value="4">Cada 4</option>
+      </select>
+    </td>
+    <td><input type="date" name="fecha_inicio[]" required></td>
+    <td><input type="date" name="fecha_fin[]" required></td>
+    <td><input type="url" name="linkVirtual[]" placeholder="https://..."></td>
+    <td><button type="button" class="btn btn-danger btn-sm" onclick="quitarSesion(this)">Quitar</button></td>
+  </tr>
+</template>
+
+<datalist id="materias-disponibles">
+  {% for materia in materias %}
+  {% if materia.codigoSiu %}
+  <option value="{{ materia.codigoSiu }}" data-modalidad="{{ materia.modalidad }}">{{ materia.nombre }}{% if materia.carrera %} — {{ materia.carrera.nombre }}{% endif %}</option>
+  {% endif %}
+  {% endfor %}
+</datalist>
+
+<script>
+function agregarSesion() {
+  var plantilla = document.getElementById('plantilla-sesion');
+  var fila = plantilla.content.firstElementChild.cloneNode(true);
+  document.getElementById('filas-sesiones').appendChild(fila);
+  autocompletarFechasSesiones();
+}
+
+function quitarSesion(boton) {
+  var filas = document.querySelectorAll('#filas-sesiones .fila-sesion');
+  if (filas.length <= 1) return;
+  boton.closest('.fila-sesion').remove();
+}
+
+function autocompletarFechasSesiones() {
+  var select = document.getElementById('idPeriodo');
+  var opcion = select.options[select.selectedIndex];
+  if (!opcion || !opcion.dataset.inicio) return;
+  document.querySelectorAll('#filas-sesiones .fila-sesion').forEach(function(fila) {
+    var inicio = fila.querySelector('input[name="fecha_inicio[]"]');
+    var fin = fila.querySelector('input[name="fecha_fin[]"]');
+    if (inicio && !inicio.value) inicio.value = opcion.dataset.inicio;
+    if (fin && !fin.value) fin.value = opcion.dataset.fin;
+  });
+}
+
+function sugerirModalidadMateria() {
+  var codigo = document.querySelector('[name="materia_codigo"]').value.trim().toLowerCase();
+  var info = document.getElementById('materia-modalidad');
+  var etiquetas = {presencial: 'Presencial', virtual: 'Virtual', hibrida: 'Híbrida'};
+  var opcion = Array.from(document.querySelectorAll('#materias-disponibles option'))
+    .find(function(item) { return item.value.toLowerCase() === codigo; });
+  if (!opcion) {
+    info.textContent = '';
+    return;
+  }
+  var modalidad = opcion.dataset.modalidad || '';
+  info.textContent = modalidad
+    ? 'Modalidad declarada de la materia: ' + (etiquetas[modalidad] || modalidad)
+    : '';
+}
+
+function toggleDocenteLibre() {
+  var select = document.getElementById('id_docente');
+  var wrap = document.getElementById('docente-libre-wrap');
+  var texto = document.getElementById('docente_responsable');
+  var libre = !select.value;
+  wrap.style.display = libre ? 'block' : 'none';
+  texto.disabled = !libre;
+  if (!libre) texto.value = '';
+  var auxiliar = document.getElementById('id_auxiliar');
+  Array.from(auxiliar.options).forEach(function (opcion) {
+    opcion.disabled = !!select.value && opcion.value === select.value;
+  });
+  if (select.value && auxiliar.value === select.value) {
+    auxiliar.value = '';
+    toggleAuxiliarLibre();
+  }
+}
+
+function toggleAuxiliarLibre() {
+  var select = document.getElementById('id_auxiliar');
+  var wrap = document.getElementById('auxiliar-libre-wrap');
+  var texto = document.getElementById('auxiliar');
+  var libre = !select.value;
+  wrap.style.display = libre ? 'block' : 'none';
+  texto.disabled = !libre;
+  if (!libre) texto.value = '';
+}
+
+function toggleNotaPromocion() {
+  var promociona = document.getElementById('promociona').value;
+  var nota = document.getElementById('nota');
+  nota.disabled = promociona !== 'SI';
+  if (promociona !== 'SI') nota.value = '';
+}
+
+toggleDocenteLibre();
+toggleAuxiliarLibre();
+toggleNotaPromocion();
+</script>
+{% endblock %}

@@ -17,7 +17,7 @@ def main() -> None:
     """Crea la aplicación, siembra datos y levanta el servidor."""
     sys.path.insert(0, str(SGA_DIR))
     import app as app_module
-    from routes import importacion
+    from modulos.programacion import importacion
 
     directorio = tempfile.mkdtemp(prefix="sga_e2e_")
     app_module.get_data_path = lambda: directorio
@@ -27,7 +27,7 @@ def main() -> None:
     flask_app.config["AUTH_ENABLED"] = False
 
     with flask_app.app_context():
-        from models.database import Aula, Locacion, Periodo, db
+        from data.modelos import Aula, Locacion, Periodo, db
 
         anio = date.today().year
         if not Periodo.query.filter_by(nombre="Período E2E").first():

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Equipamientos{% endblock %}
+{% block content %}
+{% set dir_id = 'desc' if filtro_orden == 'id' and filtro_dir == 'asc' else 'asc' %}
+{% set dir_nombre = 'desc' if filtro_orden == 'nombre' and filtro_dir == 'asc' else 'asc' %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+  <h1 style="margin:0;">Catálogo de Equipamientos</h1>
+</div>
+
+<div style="display:grid; grid-template-columns: 1fr 2fr; gap:20px;">
+  <div class="card">
+    <h2>Agregar equipamiento</h2>
+    <form method="POST" action="{{ url_for('main.nuevo_equipamiento') }}" style="margin-top:12px;">
+      <div class="form-group">
+        <label>Nombre *</label>
+        <input type="text" name="nombre" required placeholder="Ej: Proyector, PC, Pizarrón">
+      </div>
+      <button type="submit" class="btn btn-primary">Agregar</button>
+    </form>
+  </div>
+
+  <div>
+    {% if equipamientos %}
+    <table>
+      <thead>
+        <tr>
+          <th>
+            <a href="{{ url_for('main.equipamientos', orden='id', dir=dir_id) }}">
+              #{% if filtro_orden == 'id' %} {{ '↑' if filtro_dir == 'asc' else '↓' }}{% endif %}
+            </a>
+          </th>
+          <th>
+            <a href="{{ url_for('main.equipamientos', orden='nombre', dir=dir_nombre) }}">
+              Nombre{% if filtro_orden == 'nombre' %} {{ '↑' if filtro_dir == 'asc' else '↓' }}{% endif %}
+            </a>
+          </th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for eq in equipamientos %}
+        <tr>
+          <td>{{ eq.id_equipamiento }}</td>
+          <td>{{ eq.nombre }}</td>
+          <td>
+            <form method="POST" action="{{ url_for('main.eliminar_equipamiento', id=eq.id_equipamiento) }}"
+                  style="display:inline;" data-confirm="¿Eliminar {{ eq.nombre }}?">
+              <button class="btn btn-danger btn-sm">Eliminar</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="card" style="text-align:center; color:#888; padding:40px;">
+      No hay equipamientos registrados.
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

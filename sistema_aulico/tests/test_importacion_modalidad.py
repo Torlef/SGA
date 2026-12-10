@@ -4,7 +4,7 @@ import os
 
 from openpyxl import Workbook, load_workbook
 
-from models.database import Asignacion, Locacion, Materia
+from data.modelos import Asignacion, Locacion, Materia
 
 
 def _crear_planilla(tmp_path, filas):
@@ -100,7 +100,7 @@ FILAS = [
 
 
 def test_preview_muestra_selectores_y_avisos(client, monkeypatch, tmp_path):
-    from routes import importacion as rutas
+    from modulos.programacion import importacion as rutas
 
     monkeypatch.setattr(rutas, "get_data_path", lambda: str(tmp_path))
     response = _subir(client, _crear_planilla(tmp_path, FILAS))
@@ -163,7 +163,7 @@ def _assert_materias_importadas():
 def test_confirmar_respeta_modalidad_locacion_y_link(
     client, monkeypatch, tmp_path
 ):
-    from routes import importacion as rutas
+    from modulos.programacion import importacion as rutas
 
     monkeypatch.setattr(rutas, "get_data_path", lambda: str(tmp_path))
     _subir(client, _crear_planilla(tmp_path, FILAS))
@@ -197,7 +197,7 @@ def test_confirmar_respeta_modalidad_locacion_y_link(
 def test_virtual_sin_link_importa_con_advertencia(
     client, monkeypatch, tmp_path
 ):
-    from routes import importacion as rutas
+    from modulos.programacion import importacion as rutas
 
     monkeypatch.setattr(rutas, "get_data_path", lambda: str(tmp_path))
     _subir(client, _crear_planilla(tmp_path, [FILAS[2]]))
@@ -222,10 +222,10 @@ def test_virtual_sin_link_importa_con_advertencia(
 
 
 def test_vincula_docente_por_legajo(client, monkeypatch, tmp_path):
-    from models.database import Docente, db
+    from data.modelos import Docente, db
 
     monkeypatch.setattr(
-        "routes.importacion.get_data_path", lambda: str(tmp_path)
+        "modulos.programacion.importacion.get_data_path", lambda: str(tmp_path)
     )
     docente = Docente(nombre="Nombre Distinto", legajo="L-1", activo=True)
     db.session.add(docente)
@@ -247,7 +247,7 @@ def test_vincula_docente_por_legajo(client, monkeypatch, tmp_path):
 
 
 def test_confirmar_sin_datos_muestra_error(client, monkeypatch, tmp_path):
-    from routes import importacion as rutas
+    from modulos.programacion import importacion as rutas
 
     monkeypatch.setattr(rutas, "get_data_path", lambda: str(tmp_path))
 
@@ -258,10 +258,10 @@ def test_confirmar_sin_datos_muestra_error(client, monkeypatch, tmp_path):
 
 
 def test_selecciona_carrera_existente_por_id(client, monkeypatch, tmp_path):
-    from models.database import Carrera, db
+    from data.modelos import Carrera, db
 
     monkeypatch.setattr(
-        "routes.importacion.get_data_path", lambda: str(tmp_path)
+        "modulos.programacion.importacion.get_data_path", lambda: str(tmp_path)
     )
     carrera = Carrera(nombre="Carrera Elegida", codigo="CE")
     db.session.add(carrera)
@@ -289,7 +289,7 @@ def test_selecciona_carrera_existente_por_id(client, monkeypatch, tmp_path):
 
 
 def test_sin_carrera_detectada_muestra_error(client, monkeypatch, tmp_path):
-    from routes import importacion as rutas
+    from modulos.programacion import importacion as rutas
 
     monkeypatch.setattr(rutas, "get_data_path", lambda: str(tmp_path))
     ruta = _crear_planilla(tmp_path, [FILAS[0]])
@@ -314,7 +314,7 @@ def test_sin_carrera_detectada_muestra_error(client, monkeypatch, tmp_path):
 
 
 def test_reimportar_no_duplica_asignaciones(client, monkeypatch, tmp_path):
-    from routes import importacion as rutas
+    from modulos.programacion import importacion as rutas
 
     monkeypatch.setattr(rutas, "get_data_path", lambda: str(tmp_path))
     ruta = _crear_planilla(tmp_path, [FILAS[0]])
@@ -337,8 +337,8 @@ def test_reimportar_no_duplica_asignaciones(client, monkeypatch, tmp_path):
 def test_locacion_importada_crea_horarios_default(
     client, monkeypatch, tmp_path
 ):
-    from models.database import HorarioLocacion
-    from routes import importacion as rutas
+    from data.modelos import HorarioLocacion
+    from modulos.programacion import importacion as rutas
 
     monkeypatch.setattr(rutas, "get_data_path", lambda: str(tmp_path))
     _subir(client, _crear_planilla(tmp_path, [FILAS[0]]))

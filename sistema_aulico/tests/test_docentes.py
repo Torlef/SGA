@@ -9,7 +9,7 @@ from datetime import date
 
 from sqlalchemy import text
 
-from models.database import (
+from data.modelos import (
     Asignacion,
     Aula,
     DisponibilidadDocente,
@@ -17,7 +17,7 @@ from models.database import (
     DocenteHorarioPreferido,
     db,
 )
-from services.logica import (
+from modulos.programacion.logica import (
     detectar_conflictos_periodo,
     sugerir_horarios,
     validar_asignacion,

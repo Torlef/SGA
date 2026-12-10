@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+{% from "_macros.html" import selector_locacion, controles_paginacion with context %}
+{% block title %}Asignaciones{% endblock %}
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+  <h1 style="margin:0;">Asignaciones</h1>
+  <div style="display:flex; gap:10px;">
+    <a href="{{ url_for('main.nueva_asignacion_multiple') }}" class="btn btn-secondary">Cargar varias sesiones</a>
+    <a href="{{ url_for('main.nueva_asignacion') }}" class="btn btn-primary">Nueva asignación</a>
+  </div>
+</div>
+
+<form method="GET" class="filtros">
+  {{ selector_locacion(locaciones, filtro_locacion) }}
+  <div class="form-group">
+    <label>Tipo de uso</label>
+    <select name="tipo" onchange="this.form.submit()">
+      <option value="">Todos</option>
+      <option value="grado" {{ 'selected' if filtro_tipo == 'grado' }}>Grado</option>
+      <option value="posgrado" {{ 'selected' if filtro_tipo == 'posgrado' }}>Posgrado</option>
+      <option value="evento" {{ 'selected' if filtro_tipo == 'evento' }}>Evento</option>
+    </select>
+  </div>
+  <div class="form-group">
+    <label>Día</label>
+    <select name="dia" onchange="this.form.submit()">
+      <option value="">Todos</option>
+      {% for num, nombre in [(1,'Lunes'),(2,'Martes'),(3,'Miércoles'),(4,'Jueves'),(5,'Viernes'),(6,'Sábado'),(7,'Domingo')] %}
+      <option value="{{ num }}" {{ 'selected' if filtro_dia == num }}>{{ nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label>Carrera</label>
+    <select name="carrera" onchange="this.form.submit()">
+      <option value="">Todas</option>
+      {% for carrera in carreras %}
+      <option value="{{ carrera.idCarrera }}" {{ 'selected' if filtro_carrera == carrera.idCarrera }}>{{ carrera.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label>Docente</label>
+    <select name="docente" onchange="this.form.submit()">
+      <option value="">Todos</option>
+      {% for docente in docentes %}
+      <option value="{{ docente.id_docente }}" {{ 'selected' if filtro_docente == docente.id_docente }}>{{ docente.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label>Modalidad</label>
+    <select name="modalidad" onchange="this.form.submit()">
+      <option value="">Todas</option>
+      <option value="presencial" {{ 'selected' if filtro_modalidad == 'presencial' }}>Presencial</option>
+      <option value="virtual" {{ 'selected' if filtro_modalidad == 'virtual' }}>Virtual</option>
+      <option value="hibrida" {{ 'selected' if filtro_modalidad == 'hibrida' }}>Híbrida</option>
+    </select>
+  </div>
+  <div class="form-group">
+    <label>Período</label>
+    <select name="periodo" onchange="this.form.submit()">
+      <option value="">Todos</option>
+      {% for periodo in periodos %}
+      <option value="{{ periodo.idPeriodo }}" {{ 'selected' if filtro_periodo == periodo.idPeriodo }}>{{ periodo.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label>Ordenar por</label>
+    <select name="orden" onchange="this.form.submit()">
+      <option value="dia" {{ 'selected' if filtro_orden == 'dia' }}>Día y horario</option>
+      <option value="materia" {{ 'selected' if filtro_orden == 'materia' }}>Materia</option>
+      <option value="docente" {{ 'selected' if filtro_orden == 'docente' }}>Docente</option>
+      <option value="aula" {{ 'selected' if filtro_orden == 'aula' }}>Aula</option>
+      <option value="carrera" {{ 'selected' if filtro_orden == 'carrera' }}>Carrera</option>
+    </select>
+  </div>
+  <div class="form-group">
+    <label>Sentido</label>
+    <select name="dir" onchange="this.form.submit()">
+      <option value="asc" {{ 'selected' if filtro_dir == 'asc' }}>Ascendente</option>
+      <option value="desc" {{ 'selected' if filtro_dir == 'desc' }}>Descendente</option>
+    </select>
+  </div>
+  <div class="form-group">
+    <label>Buscar</label>
+    <input type="text" name="q" value="{{ filtro_q or '' }}" placeholder="Materia, evento o docente">
+  </div>
+  <div class="form-group" style="min-width:240px;">
+    <label class="toggle" title="Muestra solo clases sin aula asignada">
+      <input type="checkbox" name="sin_aula" value="1" {{ 'checked' if filtro_sin_aula }} onchange="this.form.submit()">
+      <span class="switch"></span>
+      <span class="toggle-text">
+        <strong>Solo sin aula</strong>
+        <small>Virtuales o sin espacio asignado</small>
+      </span>
+    </label>
+  </div>
+  <button type="submit" class="btn btn-secondary">Filtrar</button>
+  <a href="{{ url_for('main.asignaciones') }}" class="btn btn-secondary">Limpiar</a>
+</form>
+
+<form id="formMasivo" method="POST" action="{{ url_for('main.asignaciones_masivas') }}"
+      class="filtros" style="align-items:flex-end;"
+      data-confirm="¿Aplicar la acción a las asignaciones seleccionadas?">
+  <div class="form-group">
+    <label>Acción masiva</label>
+    <select name="accion" id="accionMasiva">
+      <option value="mover">Mover a aula</option>
+      <option value="modalidad">Cambiar modalidad</option>
+      <option value="eliminar">Eliminar</option>
+    </select>
+  </div>
+  <div class="form-group">
+    <label>Aula destino</label>
+    <select name="id_aula">
+      <option value="">Elegir aula...</option>
+      {% for aula in aulas %}
+      <option value="{{ aula.id_aula }}">{{ aula.nombre }} - {{ aula.locacion.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label>Modalidad</label>
+    <select name="modalidad" disabled>
+      <option value="presencial">Presencial</option>
+      <option value="virtual">Virtual</option>
+      <option value="hibrida">Híbrida</option>
+    </select>
+  </div>
+  <button type="submit" class="btn btn-warning">
+    Aplicar a seleccionadas
+  </button>
+</form>
+
+{% if asignaciones %}
+<table>
+  <thead>
+    <tr>
+      <th style="width:32px;">
+        <input type="checkbox" id="seleccionarTodas" title="Seleccionar todas" style="width:auto;">
+      </th>
+      <th>Aula / Locación</th>
+      <th>Tipo</th>
+      <th>Materia / Evento</th>
+      <th>Docente</th>
+      <th>Día y Horario</th>
+      <th>Asistentes</th>
+      <th>Estado</th>
+      <th>Acciones</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for a in asignaciones %}
+    <tr>
+      <td>
+        <input type="checkbox" name="ids" value="{{ a.id_asignacion }}"
+               form="formMasivo" style="width:auto;">
+      </td>
+      <td>
+        {% if a.aula %}
+          <strong>{{ a.aula.nombre }}</strong><br>
+          <small style="color:#888;">{{ a.aula.locacion.nombre }}</small>
+        {% else %}
+          <span class="badge badge-virtual">Sin aula</span>
+        {% endif %}
+      </td>
+      <td>
+        <span class="badge badge-{{ a.tipo_uso }}">{{ a.tipo_uso | capitalize }}</span>
+        {% if a.prioridad_secretaria %}<br><span class="badge" style="background:#fff3e0;color:#e65100;margin-top:2px;">Sec. Acad.</span>{% endif %}
+      </td>
+      <td>{{ a.materia_codigo or a.evento_codigo or '—' }}</td>
+      <td>{{ a.docente.nombre if a.docente else (a.docente_responsable or '—') }}</td>
+      <td>
+        {{ a.to_dict().dia_nombre }}<br>
+        <small>{{ a.hora_inicio }}–{{ a.hora_fin }}</small>
+        {% if a.frecuencia_semanas and a.frecuencia_semanas > 1 %}
+        <br><small style="color:#888;">Cada {{ a.frecuencia_semanas }} semanas</small>
+        {% endif %}
+      </td>
+      <td>{{ a.cantidad_asistentes }}</td>
+      <td>
+        {% if a.modalidad == 'hibrida' %}
+          <span class="badge" style="background:#ede7f6;color:#4527a0;">Híbrida</span>
+          {% if a.dias_virtuales %}
+            {% set nombres_dias = {1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb', 7: 'Dom'} %}
+            <br><small style="color:#4527a0;">Virtual: {% for dia in a.dias_virtuales.split(',') %}{{ nombres_dias.get(dia|int, dia) }}{% if not loop.last %}, {% endif %}{% endfor %}</small>
+          {% endif %}
+          {% if a.linkVirtual %}
+            <br><a href="{{ a.linkVirtual }}" target="_blank" style="font-size:0.8rem;">Link</a>
+          {% endif %}
+        {% elif a.virtualizada %}
+          <span class="badge badge-virtual">Virtual</span>
+          {% if a.linkVirtual %}
+            <br><a href="{{ a.linkVirtual }}" target="_blank" style="font-size:0.8rem;">Link</a>
+          {% else %}
+            <br><span class="badge" style="background:#fff3e0;color:#e65100;">Sin link</span>
+          {% endif %}
+          {% if a.fecha_virtualizacion %}<br><small style="color:#888;">{{ a.fecha_virtualizacion }}</small>{% endif %}
+        {% else %}
+          <span class="badge badge-ocupada">Presencial</span>
+        {% endif %}
+      </td>
+      <td style="white-space:nowrap;">
+        <a href="{{ url_for('main.editar_asignacion', id=a.id_asignacion) }}" class="btn btn-secondary btn-sm">Editar</a>
+
+        {% if a.virtualizada %}
+        <form method="POST" action="{{ url_for('main.deshacer_virt', id=a.id_asignacion) }}" style="display:inline;">
+          <button class="btn btn-success btn-sm" title="Deshacer virtualizacion">Presencial</button>
+        </form>
+        {% else %}
+        <form method="POST" action="{{ url_for('main.virtualizar', id=a.id_asignacion) }}" style="display:inline;">
+          <button class="btn btn-warning btn-sm" title="Virtualizar clase">Virtual</button>
+        </form>
+        {% endif %}
+
+        <form method="POST" action="{{ url_for('main.eliminar_asignacion', id=a.id_asignacion) }}"
+              style="display:inline;" data-confirm="¿Eliminar esta asignación?">
+          <button class="btn btn-danger btn-sm">Eliminar</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="card" style="text-align:center; color:#888; padding:40px;">
+  No hay asignaciones que coincidan con los filtros.
+</div>
+{% endif %}
+{{ controles_paginacion(paginacion) }}
+<script>
+(function () {
+  var todas = document.getElementById("seleccionarTodas");
+  if (todas) {
+    todas.addEventListener("change", function () {
+      var checks = document.querySelectorAll('input[name="ids"]');
+      for (var i = 0; i < checks.length; i++) {
+        checks[i].checked = todas.checked;
+      }
+    });
+  }
+
+  var accion = document.getElementById("accionMasiva");
+  var form = document.getElementById("formMasivo");
+  if (!accion || !form) return;
+  var aula = form.querySelector('select[name="id_aula"]');
+  var modalidad = form.querySelector('select[name="modalidad"]');
+
+  function actualizar() {
+    if (aula) aula.disabled = accion.value !== "mover";
+    if (modalidad) modalidad.disabled = accion.value !== "modalidad";
+  }
+
+  actualizar();
+  accion.addEventListener("change", actualizar);
+})();
+</script>
+{% endblock %}

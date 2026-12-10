@@ -19,7 +19,7 @@ Cubre la creacion y serializacion to_dict() de los 16 modelos:
     - Reporte
 """
 
-from models.database import (
+from data.modelos import (
     AsignacionEquipamientoRequerido,
     AuditoriaBackup,
     Aula,

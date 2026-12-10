@@ -1,6 +1,6 @@
 """Tests de las rutas de accion sobre asignaciones existentes."""
 
-from models.database import Asignacion, Aula, db
+from data.modelos import Asignacion, Aula, db
 
 
 def _crear_aula_alternativa(aula):

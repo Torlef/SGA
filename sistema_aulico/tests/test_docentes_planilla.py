@@ -4,7 +4,7 @@ import io
 
 from openpyxl import Workbook, load_workbook
 
-from models.database import Carrera, Docente, Materia, db
+from data.modelos import Carrera, Docente, Materia, db
 
 
 def _crear_datos():

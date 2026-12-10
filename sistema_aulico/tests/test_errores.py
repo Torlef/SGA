@@ -2,7 +2,7 @@
 
 import io
 
-from models.database import Usuario, db
+from data.modelos import Usuario, db
 
 
 def _crear_usuario(nombre, password, rol):

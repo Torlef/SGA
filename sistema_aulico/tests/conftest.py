@@ -18,7 +18,7 @@ from datetime import date
 
 from flask import Flask
 
-from models.database import (
+from data.modelos import (
     Asignacion,
     Aula,
     AulaEquipamiento,
@@ -49,7 +49,7 @@ def app():
 
     db.init_app(app)
 
-    from routes import bp
+    from modulos import bp
 
     app.register_blueprint(bp)
 

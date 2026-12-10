@@ -4,7 +4,7 @@ from datetime import date
 
 from sqlalchemy import text
 
-from models.database import (
+from data.modelos import (
     Asignacion,
     Aula,
     HorarioLocacion,

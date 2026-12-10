@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}Previsualizar Importación{% endblock %}
+{% block content %}
+<h1>Previsualizar importación</h1>
+
+<div class="card" style="margin-bottom:20px;">
+  <h2>Resumen</h2>
+  <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap:16px; margin-top:12px;">
+    <div class="stat-card">
+      <div class="num">{{ datos.carrera or 'Sin carrera' }}</div>
+      <div class="lbl">Carrera</div>
+    </div>
+    <div class="stat-card">
+      <div class="num">{{ datos.periodo.nombre if datos.periodo else 'Sin período' }}</div>
+      <div class="lbl">Período</div>
+    </div>
+    <div class="stat-card">
+      <div class="num">{{ datos.materias|length }}</div>
+      <div class="lbl">Materias</div>
+    </div>
+    <div class="stat-card">
+      <div class="num">{{ totalComisiones }}</div>
+      <div class="lbl">Comisiones</div>
+    </div>
+    <div class="stat-card">
+      <div class="num">{{ virtuales }}</div>
+      <div class="lbl">Virtuales</div>
+    </div>
+    <div class="stat-card">
+      <div class="num">{{ hibridas }}</div>
+      <div class="lbl">Híbridas</div>
+    </div>
+  </div>
+</div>
+
+{% if conflictos %}
+<div class="card" style="margin-bottom:20px; border-left: 4px solid #c62828;">
+  <h2 style="color:#c62828;">Conflictos detectados: {{ conflictos|length }}</h2>
+  <p style="font-size:0.9rem; color:#555; margin-top:8px;">
+    Se detectaron superposiciones horarias. Podés confirmar igual y resolverlas
+    después, o activar el bloqueo para no importar hasta resolverlas.
+  </p>
+  <ul style="margin:8px 0 0 20px; color:#555; font-size:0.9rem;">
+    {% for conflicto in conflictos %}
+    <li>{{ conflicto.mensaje }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if sin_locacion or sin_link or docentes_faltantes %}
+<div class="card" style="margin-bottom:20px; border-left: 4px solid #e65100;">
+  <h2 style="color:#e65100;">Revisión antes de confirmar</h2>
+  <ul style="margin:8px 0 0 20px; color:#555; font-size:0.9rem;">
+    {% if sin_link %}
+    <li>{{ sin_link }} clase(s) virtual(es) sin link. Se importan igual; podés cargar el link acá o después desde la edición de la asignación.</li>
+    {% endif %}
+    {% if sin_locacion %}
+    <li>{{ sin_locacion }} clase(s) sin locación. Elegí una en la tabla o completala después desde la edición de la asignación.</li>
+    {% endif %}
+    {% if docentes_faltantes %}
+    <li>
+      Docentes no registrados: {{ docentes_faltantes|join(', ') }}.
+      Se vinculan solo si ya existen; podés crearlos desde
+      <a href="{{ url_for('main.docentes') }}">Docentes</a>.
+    </li>
+    {% endif %}
+  </ul>
+</div>
+{% endif %}
+
+<form method="POST" action="{{ url_for('main.confirmar_importacion') }}">
+  <div class="card">
+    <h2>Detalle de materias y comisiones</h2>
+    <table style="margin-top:12px;">
+      <thead>
+        <tr>
+          <th>Código</th>
+          <th>Materia</th>
+          <th>Día</th>
+          <th>Horario</th>
+          <th>Modalidad</th>
+          <th>Locación</th>
+          <th>Aula</th>
+          <th>Docente</th>
+          <th>Cupo</th>
+          <th>Link</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for comision in comisiones %}
+          <tr>
+            <td>{{ comision.codigo }}</td>
+            <td>
+              <strong>{{ comision.materia }}</strong><br>
+              <small style="color:#888;">{{ comision.regimen }}</small>
+            </td>
+            <td>{{ dias[comision.dia] }}</td>
+            <td>{{ comision.horaInicio }} - {{ comision.horaFin }}</td>
+            <td>
+              <select name="modalidad_{{ comision.indice }}" class="modalidad-select" data-indice="{{ comision.indice }}">
+                <option value="presencial" {{ 'selected' if comision.modalidad == 'presencial' }}>Presencial</option>
+                <option value="virtual" {{ 'selected' if comision.modalidad == 'virtual' }}>Virtual</option>
+                <option value="hibrida" {{ 'selected' if comision.modalidad == 'hibrida' }}>Híbrida</option>
+              </select>
+            </td>
+            <td>
+              <select name="locacion_{{ comision.indice }}" class="locacion-select" data-indice="{{ comision.indice }}">
+                <option value="">—</option>
+                {% for locacion in locaciones %}
+                <option value="{{ locacion }}" {{ 'selected' if comision.locacion == locacion }}>{{ locacion }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td>{{ comision.aula or '—' }}</td>
+            <td>
+              {{ comision.docente or '—' }}
+              {% if comision.legajo %}<br><small style="color:#888;">Legajo {{ comision.legajo }}</small>{% endif %}
+              {% if comision.docente and comision.docente in docentes_faltantes %}
+              <br><small style="color:#e65100;">No registrado</small>
+              {% endif %}
+            </td>
+            <td>{{ comision.cupo or '—' }}</td>
+            <td>
+              <input type="text" name="link_{{ comision.indice }}" class="link-input" data-indice="{{ comision.indice }}"
+                     value="{{ comision.linkVirtual or '' }}" placeholder="https://..."
+                     style="width:180px;">
+            </td>
+            <td>
+              {% if comision.modalidad == 'virtual' and not comision.linkVirtual %}
+                <span class="badge" style="background:#fff3e0; color:#e65100;">Falta link</span>
+              {% elif comision.modalidad != 'virtual' and not comision.locacion %}
+                <span class="badge" style="background:#fff3e0; color:#e65100;">Falta locación</span>
+              {% elif comision.modalidad == 'virtual' %}
+                <span class="badge badge-virtual">Virtual</span>
+              {% elif comision.modalidad == 'hibrida' %}
+                <span class="badge" style="background:#ede7f6; color:#4527a0;">Híbrida</span>
+              {% else %}
+                <span class="badge badge-ok">OK</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div style="display:flex; gap:10px; margin-top:20px; align-items:flex-end; flex-wrap:wrap;">
+    <div class="form-group" style="min-width:320px; margin-bottom:10px;">
+      <label>Carrera para la importación</label>
+      <select name="idCarrera" required>
+        {% if datos.carrera %}
+        <option value="">Usar la detectada: {{ datos.carrera }}</option>
+        {% endif %}
+        {% for carrera in carreras %}
+        <option value="{{ carrera.idCarrera }}">{{ carrera.nombre }}</option>
+        {% endfor %}
+        <option value="sin" {{ 'selected' if not datos.carrera }}>Sin carrera / Sin asignar</option>
+      </select>
+    </div>
+    <div class="form-group" style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+      <input type="checkbox" name="bloquear_conflictos" id="bloquearConflictos"
+             value="si" style="width:auto;" {% if conflictos %}checked{% endif %}>
+      <label for="bloquearConflictos" style="margin:0;">
+        Bloquear la importación si hay conflictos
+      </label>
+    </div>
+    <button type="submit" class="btn btn-primary">Confirmar importación</button>
+    <a href="{{ url_for('main.importar') }}" class="btn btn-secondary">Cancelar</a>
+  </div>
+</form>
+
+<script>
+  function actualizarFila(indice) {
+    const modalidad = document.querySelector('.modalidad-select[data-indice="' + indice + '"]');
+    const locacion = document.querySelector('.locacion-select[data-indice="' + indice + '"]');
+    const link = document.querySelector('.link-input[data-indice="' + indice + '"]');
+    if (!modalidad || !locacion || !link) return;
+    const esVirtual = modalidad.value === 'virtual';
+    locacion.disabled = esVirtual;
+    if (esVirtual) {
+      locacion.value = '';
+    }
+    link.placeholder = esVirtual ? 'https://... (recomendado)' : 'https://... (opcional)';
+  }
+
+  document.querySelectorAll('.modalidad-select').forEach(function (select) {
+    actualizarFila(select.dataset.indice);
+    select.addEventListener('change', function () {
+      actualizarFila(select.dataset.indice);
+    });
+  });
+</script>
+{% endblock %}

@@ -13,13 +13,13 @@ import webbrowser
 
 from flask import Flask
 
-from models.database import configurar_sqlite, db
-from paths import get_base_path, get_data_path
-from routes import bp
-from routes.comun import LIMITE_SUBIDA_MB
-from services.horarios import agregar_horarios_default
-from services.registro import configurar_logging, obtener_logger
-from services.seguridad import configurar_cookies, registrar_cabeceras
+from core.constantes import LIMITE_SUBIDA_MB
+from core.paths import get_base_path, get_data_path
+from core.registro import configurar_logging, obtener_logger
+from core.seguridad import configurar_cookies, registrar_cabeceras
+from data.modelos import configurar_sqlite, db
+from modulos import bp
+from modulos.espacios.horarios import agregar_horarios_default
 
 LOGGER = obtener_logger()
 LIMITE_SUBIDA_BYTES = LIMITE_SUBIDA_MB * 1024 * 1024
@@ -136,7 +136,7 @@ def _run_migrations(db_path: str) -> None:
     basePath = get_base_path()
     config = Config(os.path.join(basePath, "alembic.ini"))
     config.set_main_option(
-        "script_location", os.path.join(basePath, "migrations")
+        "script_location", os.path.join(basePath, "data", "migrations")
     )
     config.set_main_option("sqlalchemy.url", f"sqlite:///{db_path}")
 
@@ -156,8 +156,8 @@ def _normalizar_colores_materias() -> None:
     Las versiones anteriores podian guardar colores en formato HSL. Este
     paso los recalcula una vez al iniciar la aplicacion.
     """
-    from models.database import Materia
-    from services.colores import normalizar_color
+    from core.colores import normalizar_color
+    from data.modelos import Materia
 
     cambiados = 0
     for materia in Materia.query.all():
@@ -179,7 +179,7 @@ def _seed_admin() -> None:
     La contrasena se toma de ``SGA_ADMIN_PASSWORD`` o se genera una
     aleatoria y se registra una sola vez al crear el usuario.
     """
-    from models.database import Usuario
+    from data.modelos import Usuario
 
     if Usuario.query.count() > 0:
         return
@@ -210,7 +210,7 @@ def _advertir_duplicados() -> None:
     """
     from sqlalchemy import func
 
-    from models.database import Aula, HorarioLocacion
+    from data.modelos import Aula, HorarioLocacion
 
     horarios = (
         db.session.query(
@@ -243,7 +243,7 @@ def _seed_data() -> None:
     Crea equipamientos base, locaciones con sus horarios de apertura y
     cierre. No crea aulas, estas se cargan via importacion de Excel.
     """
-    from models.database import Equipamiento, Locacion
+    from data.modelos import Equipamiento, Locacion
 
     if Locacion.query.count() > 0:
         return
@@ -285,7 +285,7 @@ def _seed_data() -> None:
 
 def _respaldar_al_iniciar() -> None:
     """Crea un respaldo automatico si el ultimo tiene mas de 24 horas."""
-    from routes.respaldos import respaldar_al_iniciar
+    from data.respaldos import respaldar_al_iniciar
 
     try:
         ruta = respaldar_al_iniciar()

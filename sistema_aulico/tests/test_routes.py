@@ -15,7 +15,7 @@ Cubre las rutas principales del sistema:
 
 from datetime import date
 
-from models.database import Asignacion, Locacion, db
+from data.modelos import Asignacion, Locacion, db
 
 
 class TestDashboard:

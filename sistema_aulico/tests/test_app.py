@@ -29,7 +29,7 @@ def test_create_app_configura_auth_csrf_y_secret(tmp_path, monkeypatch):
 
 
 def test_create_app_crea_el_usuario_inicial(tmp_path, monkeypatch):
-    from models.database import Usuario
+    from data.modelos import Usuario
 
     aplicacion = _crear_aplicacion(tmp_path, monkeypatch)
 
@@ -42,7 +42,7 @@ def test_create_app_crea_el_usuario_inicial(tmp_path, monkeypatch):
 
 def test_create_app_crea_seeds_idempotentes(tmp_path, monkeypatch):
     import app as app_module
-    from models.database import Equipamiento, HorarioLocacion, Locacion
+    from data.modelos import Equipamiento, HorarioLocacion, Locacion
 
     aplicacion = _crear_aplicacion(tmp_path, monkeypatch)
 
@@ -96,7 +96,7 @@ def test_create_app_usa_cookies_secure_con_https(tmp_path, monkeypatch):
 
 
 def test_create_app_crea_respaldo_automatico(tmp_path, monkeypatch):
-    from routes.respaldos import respaldar_al_iniciar
+    from modulos.admin.respaldos import respaldar_al_iniciar
 
     aplicacion = _crear_aplicacion(tmp_path, monkeypatch)
     directorio = os.path.join(str(tmp_path), "backups")
@@ -123,7 +123,7 @@ def test_create_app_genera_log_de_arranque(tmp_path, monkeypatch):
 def test_configurar_logging_usa_archivo_rotativo(tmp_path):
     from logging.handlers import RotatingFileHandler
 
-    from services.registro import configurar_logging
+    from core.registro import configurar_logging
 
     logger = configurar_logging(str(tmp_path))
 
@@ -136,7 +136,7 @@ def test_configurar_logging_usa_archivo_rotativo(tmp_path):
 def test_configurar_logging_respeta_el_nivel(tmp_path, monkeypatch):
     import logging
 
-    from services.registro import configurar_logging
+    from core.registro import configurar_logging
 
     monkeypatch.setenv("SGA_LOG_LEVEL", "ERROR")
 
@@ -148,7 +148,7 @@ def test_configurar_logging_respeta_el_nivel(tmp_path, monkeypatch):
 def test_configurar_sqlite_activa_wal_y_claves_foraneas(tmp_path):
     from sqlalchemy import create_engine, text
 
-    from models.database import ESPERA_SQLITE_MS, configurar_sqlite
+    from data.modelos import ESPERA_SQLITE_MS, configurar_sqlite
 
     engine = create_engine(f"sqlite:///{tmp_path / 'pragma.db'}")
     configurar_sqlite(engine)
@@ -197,3 +197,80 @@ def test_iniciar_servidor_debug_usa_flask(monkeypatch):
 
     assert llamada["debug"] is True
     assert llamada["port"] == 5051
+
+
+def _migrar_base(ruta, revision):
+    """Aplica migraciones hasta una revision sobre un archivo SQLite."""
+    from alembic import command
+    from alembic.config import Config
+
+    config = Config(str(RAIZ / "alembic.ini"))
+    config.set_main_option("script_location", str(RAIZ / "data" / "migrations"))
+    config.set_main_option("sqlalchemy.url", f"sqlite:///{ruta}")
+    command.upgrade(config, revision)
+
+
+def _columnas_asignacion(ruta):
+    """Devuelve las columnas actuales de la tabla asignacion."""
+    import sqlite3
+
+    conexion = sqlite3.connect(ruta)
+    try:
+        columnas = conexion.execute("PRAGMA table_info(asignacion)")
+        return [fila[1] for fila in columnas]
+    finally:
+        conexion.close()
+
+
+def test_create_app_migra_una_base_en_la_revision_inicial(
+    tmp_path, monkeypatch
+):
+    import sqlite3
+
+    from app import REVISION_INICIAL
+
+    ruta = tmp_path / "gestion_aulica.db"
+    _migrar_base(ruta, REVISION_INICIAL)
+
+    conexion = sqlite3.connect(ruta)
+    conexion.execute(
+        "INSERT INTO locacion (nombre, direccion) VALUES ('Legacy', 'Calle 1')"
+    )
+    conexion.commit()
+    conexion.close()
+
+    aplicacion = _crear_aplicacion(tmp_path, monkeypatch)
+
+    with aplicacion.app_context():
+        from data.modelos import Locacion
+
+        assert Locacion.query.filter_by(nombre="Legacy").count() == 1
+
+    assert "id_docente" in _columnas_asignacion(ruta)
+
+
+def test_create_app_estampa_una_base_sin_alembic_version(tmp_path, monkeypatch):
+    import sqlite3
+
+    from app import REVISION_INICIAL
+
+    ruta = tmp_path / "gestion_aulica.db"
+    _migrar_base(ruta, REVISION_INICIAL)
+
+    conexion = sqlite3.connect(ruta)
+    conexion.execute("DROP TABLE alembic_version")
+    conexion.execute(
+        "INSERT INTO locacion (nombre, direccion) "
+        "VALUES ('Sin version', 'Calle 2')"
+    )
+    conexion.commit()
+    conexion.close()
+
+    aplicacion = _crear_aplicacion(tmp_path, monkeypatch)
+
+    with aplicacion.app_context():
+        from data.modelos import Locacion
+
+        assert Locacion.query.filter_by(nombre="Sin version").count() == 1
+
+    assert "id_docente" in _columnas_asignacion(ruta)

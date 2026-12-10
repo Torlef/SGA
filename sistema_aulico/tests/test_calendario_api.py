@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from models.database import Asignacion, Aula, Materia, Periodo, db
+from data.modelos import Asignacion, Aula, Materia, Periodo, db
 
 
 class TestColorMateria:
@@ -206,3 +206,43 @@ def test_api_filtra_por_periodo(
     codigos = {evento["extendedProps"]["codigo"] for evento in data["eventos"]}
     assert "B1234" in codigos
     assert "OTRO-PER" not in codigos
+
+
+def test_exportar_calendario_ics(client, asignacion_ejemplo):
+    response = client.get("/calendario/exportar.ics")
+
+    assert response.status_code == 200
+    assert response.mimetype == "text/calendar"
+    assert "attachment" in response.headers["Content-Disposition"]
+    texto = response.get_data(as_text=True)
+    assert "BEGIN:VCALENDAR" in texto
+    assert "BEGIN:VEVENT" in texto
+    assert "SUMMARY:" in texto
+    assert "DTSTART:" in texto
+    assert "B1234" in texto
+
+
+def test_exportar_calendario_ics_omite_asignaciones_invalidas(
+    client, asignacion_ejemplo, carrera_materia_periodo
+):
+    _crear_asignacion(
+        carrera_materia_periodo["periodo"],
+        asignacion_ejemplo.aula,
+        materia_codigo="DIA-MAL-ICS",
+        dia_semana=9,
+    )
+
+    texto = client.get("/calendario/exportar.ics").get_data(as_text=True)
+
+    assert "DIA-MAL-ICS" not in texto
+
+
+def test_helpers_ics_escapan_y_doblan_texto():
+    from modulos.programacion.calendario import _ics_doblar, _ics_escapar
+
+    assert _ics_escapar(None) == ""
+    assert _ics_escapar("a,b;c\\nd") == "a\\,b\\;c\\\\nd"
+    assert _ics_doblar("x" * 10) == "x" * 10
+    doblada = _ics_doblar("x" * 100)
+    assert "\r\n " in doblada
+    assert doblada.replace("\r\n ", "") == "x" * 100
