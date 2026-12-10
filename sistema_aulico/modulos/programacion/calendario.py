@@ -11,7 +11,7 @@ from sqlalchemy.orm import selectinload
 
 from core.blueprint import bp
 from core.colores import color_para_codigo as _color_para_codigo
-from core.colores import es_color_valido
+from core.colores import color_texto_contraste, es_color_valido
 from core.constantes import DIAS_POR_SEMANA
 from data.modelos import (
     Asignacion,
@@ -302,6 +302,7 @@ def _evento_asignacion(
         "end": fin.isoformat(),
         "backgroundColor": color,
         "borderColor": color,
+        "textColor": color_texto_contraste(color),
         "extendedProps": {
             "materia": materia_nombre,
             "codigo": _texto(

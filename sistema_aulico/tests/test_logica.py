@@ -1,4 +1,4 @@
-"""Tests para la logica de negocio (services/logica.py).
+"""Tests para la logica de negocio (modulos/programacion/logica.py).
 
 Cubre todas las reglas de negocio y funciones:
     - hora_a_minutos

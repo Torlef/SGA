@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import unicodedata
 from datetime import date
 from typing import Any
 
@@ -295,14 +296,62 @@ def _errores_entre_sesiones(
     return errores
 
 
-def _flashes_error(errores: list[str]) -> None:
-    """Muestra los errores como mensajes flash.
+PALABRAS_CAMPO_ASIGNACION = (
+    ("dia adicional", ("dias_extra",)),
+    ("dia", ("dia_semana",)),
+    ("hora", ("hora_inicio", "hora_fin")),
+    ("fecha", ("fecha_inicio", "fecha_fin")),
+    ("asistente", ("cantidad_asistentes",)),
+    ("aula", ("id_aula",)),
+    ("docente", ("id_docente",)),
+    ("auxiliar", ("id_auxiliar",)),
+    ("periodo", ("idPeriodo",)),
+    ("link", ("linkVirtual",)),
+    ("modalidad", ("modalidad",)),
+    ("frecuencia", ("frecuencia_semanas",)),
+    ("cupo", ("cupo",)),
+    ("equipamiento", ("equipamiento",)),
+    ("evento", ("fecha_evento",)),
+    ("tipo de uso", ("tipo_uso",)),
+)
+
+
+def _texto_sin_acentos(texto: str) -> str:
+    """Normaliza un texto para buscar palabras clave sin tildes.
 
     Args:
-        errores: Mensajes de error.
+        texto: Texto original.
+
+    Returns:
+        str: Texto en minusculas y sin acentos.
     """
-    for error in errores:
-        flash(error, "error")
+    return "".join(
+        caracter
+        for caracter in unicodedata.normalize("NFKD", texto)
+        if not unicodedata.combining(caracter)
+    ).lower()
+
+
+def _errores_campos(
+    errores: list[str],
+) -> dict[str, str]:
+    """Asocia los mensajes de error con los campos del formulario.
+
+    Args:
+        errores: Mensajes bloqueantes del formulario.
+
+    Returns:
+        dict: Primer mensaje asociado a cada campo.
+    """
+    campos: dict[str, str] = {}
+    for mensaje in errores:
+        texto = _texto_sin_acentos(mensaje)
+        for palabra, nombres in PALABRAS_CAMPO_ASIGNACION:
+            if palabra not in texto:
+                continue
+            for nombre in nombres:
+                campos.setdefault(nombre, mensaje)
+    return campos
 
 
 def _crear_sesiones(
@@ -426,7 +475,6 @@ def nueva_asignacion() -> ResponseReturnValue:
     errores.extend(erroresExtras)
     errores.extend(_errores_entre_sesiones(datos, extras))
     if errores:
-        _flashes_error(errores)
         contexto = _contexto_asignacion(
             aulas,
             equipamientos,
@@ -435,13 +483,14 @@ def nueva_asignacion() -> ResponseReturnValue:
             requerimientos,
             valores=request.form,
             extras=_dias_extra_formulario(),
+            errores=_errores_campos(errores),
+            resumen=errores,
         )
         return render_template("scheduling/asignacion_form.html", **contexto)
     erroresValidacion, advertencias = _validar_sesiones(
         datos, extras, requerimientos
     )
     if erroresValidacion:
-        _flashes_error(erroresValidacion)
         contexto = _contexto_asignacion(
             aulas,
             equipamientos,
@@ -450,6 +499,8 @@ def nueva_asignacion() -> ResponseReturnValue:
             requerimientos,
             valores=request.form,
             extras=_dias_extra_formulario(),
+            errores=_errores_campos(erroresValidacion),
+            resumen=erroresValidacion,
         )
         return render_template("scheduling/asignacion_form.html", **contexto)
     creadas = _crear_sesiones(datos, extras, requerimientos)
@@ -499,7 +550,6 @@ def editar_asignacion(id: int) -> ResponseReturnValue:
     errores.extend(erroresExtras)
     errores.extend(_errores_entre_sesiones(datos, extras))
     if errores:
-        _flashes_error(errores)
         contexto = _contexto_asignacion(
             aulas,
             equipamientos,
@@ -508,13 +558,14 @@ def editar_asignacion(id: int) -> ResponseReturnValue:
             requerimientos,
             valores=request.form,
             extras=_dias_extra_formulario(),
+            errores=_errores_campos(errores),
+            resumen=errores,
         )
         return render_template("scheduling/asignacion_form.html", **contexto)
     erroresValidacion, advertencias = _validar_sesiones(
         datos, extras, requerimientos, excluir_id=id
     )
     if erroresValidacion:
-        _flashes_error(erroresValidacion)
         contexto = _contexto_asignacion(
             aulas,
             equipamientos,
@@ -523,6 +574,8 @@ def editar_asignacion(id: int) -> ResponseReturnValue:
             requerimientos,
             valores=request.form,
             extras=_dias_extra_formulario(),
+            errores=_errores_campos(erroresValidacion),
+            resumen=erroresValidacion,
         )
         return render_template("scheduling/asignacion_form.html", **contexto)
     for campo, valor in datos.items():

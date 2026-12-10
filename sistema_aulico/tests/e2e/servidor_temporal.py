@@ -24,7 +24,6 @@ def main() -> None:
     importacion.get_data_path = lambda: directorio
 
     flask_app = app_module.create_app()
-    flask_app.config["AUTH_ENABLED"] = False
 
     with flask_app.app_context():
         from data.modelos import Aula, Locacion, Periodo, db

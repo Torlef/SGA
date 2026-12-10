@@ -1,4 +1,4 @@
-"""Tests para el generador de reportes Excel (services/reportes.py).
+"""Tests para el generador de reportes Excel (modulos/reportes/reportes.py).
 
 Cubre la funcion:
     - generar_reporte_completo

@@ -1,32 +1,36 @@
 {% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina, resumen_errores, error_campo %}
 {% block title %}{{ 'Editar' if docente else 'Nuevo' }} Docente{% endblock %}
 {% block content %}
-<h1>{{ 'Editar' if docente else 'Nuevo' }} Docente</h1>
+{{ encabezado_pagina(('Editar' if docente else 'Nuevo') ~ ' Docente') }}
 
 <div class="card">
   <form method="POST">
+    {{ resumen_errores(errores_resumen) }}
     <div class="form-row">
       <div class="form-group">
-        <label>Nombre *</label>
-        <input type="text" name="nombre" required value="{{ docente.nombre if docente else '' }}" placeholder="Ej: Pérez, Juan">
+        <label for="docente-nombre">Nombre *</label>
+        <input type="text" name="nombre" id="docente-nombre" required value="{{ docente.nombre if docente else '' }}" placeholder="Ej: Pérez, Juan"{% if errores_campos.get('nombre') %} aria-invalid="true" aria-describedby="error-nombre"{% endif %}>
+        {{ error_campo(errores_campos, 'nombre') }}
       </div>
       <div class="form-group">
-        <label>Email</label>
-        <input type="email" name="email" value="{{ docente.email if docente and docente.email else '' }}" placeholder="docente@unrn.edu.ar">
+        <label for="docente-email">Email</label>
+        <input type="email" name="email" id="docente-email" value="{{ docente.email if docente and docente.email else '' }}" placeholder="docente@unrn.edu.ar">
       </div>
       <div class="form-group">
-        <label>Teléfono</label>
-        <input type="text" name="telefono" value="{{ docente.telefono if docente and docente.telefono else '' }}" placeholder="Ej: 294 123 4567">
+        <label for="docente-telefono">Teléfono</label>
+        <input type="text" name="telefono" id="docente-telefono" value="{{ docente.telefono if docente and docente.telefono else '' }}" placeholder="Ej: 294 123 4567">
       </div>
       <div class="form-group">
-        <label>Legajo</label>
-        <input type="text" name="legajo" value="{{ docente.legajo if docente and docente.legajo else '' }}" placeholder="Número de legajo">
+        <label for="docente-legajo">Legajo</label>
+        <input type="text" name="legajo" id="docente-legajo" value="{{ docente.legajo if docente and docente.legajo else '' }}" placeholder="Número de legajo"{% if errores_campos.get('legajo') %} aria-invalid="true" aria-describedby="error-legajo"{% endif %}>
+        {{ error_campo(errores_campos, 'legajo') }}
       </div>
     </div>
 
     <div class="form-group">
       <label>
-        <input type="checkbox" name="activo" style="width:auto;" {{ 'checked' if not docente or docente.activo }}>
+        <input type="checkbox" name="activo" {{ 'checked' if not docente or docente.activo }} class="ancho-auto">
         Docente activo
       </label>
     </div>
@@ -71,73 +75,75 @@
     </div>
 
     <div class="form-group">
-      <label>Observaciones</label>
-      <textarea name="observaciones" rows="2" placeholder="Notas adicionales">{{ docente.observaciones if docente and docente.observaciones else '' }}</textarea>
+      <label for="docente-observaciones">Observaciones</label>
+      <textarea name="observaciones" id="docente-observaciones" rows="2" placeholder="Notas adicionales">{{ docente.observaciones if docente and docente.observaciones else '' }}</textarea>
     </div>
 
-    <h2 style="margin: 20px 0 12px;">Disponibilidad horaria</h2>
-    <p style="color:#666; margin-top:0;">Franjas en las que el docente puede dictar clase.</p>
-    <label style="font-weight:normal; display:block; margin-bottom:8px;">
-      <input type="checkbox" name="fusionar_franjas" checked style="width:auto;">
+    <h2 class="titulo-seccion">Disponibilidad horaria</h2>
+    <p class="texto-suave sin-margen-superior">Franjas en las que el docente puede dictar clase.</p>
+    {{ error_campo(errores_campos, 'disponibilidad') }}
+    <label class="etiqueta-ayuda">
+      <input type="checkbox" name="fusionar_franjas" checked class="ancho-auto">
       Fusionar automáticamente franjas superpuestas o contiguas del mismo día
     </label>
     <div id="disponibilidad-container">
       {% if docente %}
         {% for franja in docente.disponibilidades %}
-        <div class="franja-row" style="display:grid; grid-template-columns: 2fr 1fr 1fr auto; gap:10px; margin-bottom:8px; align-items:end;">
-          <div class="form-group" style="margin:0;">
-            <label>Día</label>
-            <select name="disponibilidad_dia[]">
+        <div class="franja-row fila-franja">
+          <div class="form-group sin-margen">
+            <label for="disponibilidad-dia-{{ loop.index }}">Día</label>
+            <select name="disponibilidad_dia[]" id="disponibilidad-dia-{{ loop.index }}">
               {% for num, nombre in [(1,'Lunes'),(2,'Martes'),(3,'Miércoles'),(4,'Jueves'),(5,'Viernes'),(6,'Sábado'),(7,'Domingo')] %}
               <option value="{{ num }}" {{ 'selected' if franja.dia_semana == num }}>{{ nombre }}</option>
               {% endfor %}
             </select>
           </div>
-          <div class="form-group" style="margin:0;">
-            <label>Desde</label>
-            <input type="time" name="disponibilidad_inicio[]" value="{{ franja.hora_inicio }}">
+          <div class="form-group sin-margen">
+            <label for="disponibilidad-inicio-{{ loop.index }}">Desde</label>
+            <input type="time" name="disponibilidad_inicio[]" id="disponibilidad-inicio-{{ loop.index }}" value="{{ franja.hora_inicio }}">
           </div>
-          <div class="form-group" style="margin:0;">
-            <label>Hasta</label>
-            <input type="time" name="disponibilidad_fin[]" value="{{ franja.hora_fin }}">
+          <div class="form-group sin-margen">
+            <label for="disponibilidad-fin-{{ loop.index }}">Hasta</label>
+            <input type="time" name="disponibilidad_fin[]" id="disponibilidad-fin-{{ loop.index }}" value="{{ franja.hora_fin }}">
           </div>
-          <button type="button" onclick="this.closest('.franja-row').remove()" class="btn btn-danger btn-sm">X</button>
+          <button type="button" data-quitar=".franja-row" class="btn btn-danger btn-sm" aria-label="Quitar franja">X</button>
         </div>
         {% endfor %}
       {% endif %}
     </div>
-    <button type="button" onclick="agregarFranja('disponibilidad-container', 'disponibilidad')" class="btn btn-secondary btn-sm" style="margin-bottom:20px;">+ Agregar franja</button>
+    <button type="button" data-accion="agregarFranja" data-args='["disponibilidad-container", "disponibilidad"]' class="btn btn-secondary btn-sm separacion-inferior-amplia">+ Agregar franja</button>
 
-    <h2 style="margin: 20px 0 12px;">Horarios preferidos</h2>
-    <p style="color:#666; margin-top:0;">Franjas en las que el docente prefiere dictar. Es informativo y no bloquea asignaciones.</p>
+    <h2 class="titulo-seccion">Horarios preferidos</h2>
+    <p class="texto-suave sin-margen-superior">Franjas en las que el docente prefiere dictar. Es informativo y no bloquea asignaciones.</p>
+    {{ error_campo(errores_campos, 'preferido') }}
     <div id="preferido-container">
       {% if docente %}
         {% for franja in docente.horarios_preferidos %}
-        <div class="franja-row" style="display:grid; grid-template-columns: 2fr 1fr 1fr auto; gap:10px; margin-bottom:8px; align-items:end;">
-          <div class="form-group" style="margin:0;">
-            <label>Día</label>
-            <select name="preferido_dia[]">
+        <div class="franja-row fila-franja">
+          <div class="form-group sin-margen">
+            <label for="preferido-dia-{{ loop.index }}">Día</label>
+            <select name="preferido_dia[]" id="preferido-dia-{{ loop.index }}">
               {% for num, nombre in [(1,'Lunes'),(2,'Martes'),(3,'Miércoles'),(4,'Jueves'),(5,'Viernes'),(6,'Sábado'),(7,'Domingo')] %}
               <option value="{{ num }}" {{ 'selected' if franja.dia_semana == num }}>{{ nombre }}</option>
               {% endfor %}
             </select>
           </div>
-          <div class="form-group" style="margin:0;">
-            <label>Desde</label>
-            <input type="time" name="preferido_inicio[]" value="{{ franja.hora_inicio }}">
+          <div class="form-group sin-margen">
+            <label for="preferido-inicio-{{ loop.index }}">Desde</label>
+            <input type="time" name="preferido_inicio[]" id="preferido-inicio-{{ loop.index }}" value="{{ franja.hora_inicio }}">
           </div>
-          <div class="form-group" style="margin:0;">
-            <label>Hasta</label>
-            <input type="time" name="preferido_fin[]" value="{{ franja.hora_fin }}">
+          <div class="form-group sin-margen">
+            <label for="preferido-fin-{{ loop.index }}">Hasta</label>
+            <input type="time" name="preferido_fin[]" id="preferido-fin-{{ loop.index }}" value="{{ franja.hora_fin }}">
           </div>
-          <button type="button" onclick="this.closest('.franja-row').remove()" class="btn btn-danger btn-sm">X</button>
+          <button type="button" data-quitar=".franja-row" class="btn btn-danger btn-sm" aria-label="Quitar franja">X</button>
         </div>
         {% endfor %}
       {% endif %}
     </div>
-    <button type="button" onclick="agregarFranja('preferido-container', 'preferido')" class="btn btn-secondary btn-sm" style="margin-bottom:20px;">+ Agregar franja</button>
+    <button type="button" data-accion="agregarFranja" data-args='["preferido-container", "preferido"]' class="btn btn-secondary btn-sm separacion-inferior-amplia">+ Agregar franja</button>
 
-    <div style="display:flex; gap:10px; margin-top:8px;">
+    <div class="acciones separacion-superior-chica">
       <button type="submit" class="btn btn-primary">{{ 'Guardar cambios' if docente else 'Crear docente' }}</button>
       <a href="{{ url_for('main.docentes') }}" class="btn btn-secondary">Cancelar</a>
     </div>
@@ -147,17 +153,19 @@
 <script>
 const DIAS = [[1,'Lunes'],[2,'Martes'],[3,'Miércoles'],[4,'Jueves'],[5,'Viernes'],[6,'Sábado'],[7,'Domingo']];
 
+let contadorFranja = 0;
+
 function agregarFranja(contenedorId, prefijo) {
   const container = document.getElementById(contenedorId);
   const div = document.createElement('div');
-  div.className = 'franja-row';
-  div.style = 'display:grid; grid-template-columns: 2fr 1fr 1fr auto; gap:10px; margin-bottom:8px; align-items:end;';
+  div.className = 'franja-row fila-franja';
   const opciones = DIAS.map(([valor, nombre]) => `<option value="${valor}">${nombre}</option>`).join('');
+  const sufijo = `${prefijo}-${++contadorFranja}`;
   div.innerHTML = `
-    <div class="form-group" style="margin:0;"><label>Día</label><select name="${prefijo}_dia[]">${opciones}</select></div>
-    <div class="form-group" style="margin:0;"><label>Desde</label><input type="time" name="${prefijo}_inicio[]"></div>
-    <div class="form-group" style="margin:0;"><label>Hasta</label><input type="time" name="${prefijo}_fin[]"></div>
-    <button type="button" onclick="this.closest('.franja-row').remove()" class="btn btn-danger btn-sm">X</button>`;
+    <div class="form-group sin-margen"><label for="${sufijo}-dia">Día</label><select id="${sufijo}-dia" name="${prefijo}_dia[]">${opciones}</select></div>
+    <div class="form-group sin-margen"><label for="${sufijo}-inicio">Desde</label><input type="time" id="${sufijo}-inicio" name="${prefijo}_inicio[]"></div>
+    <div class="form-group sin-margen"><label for="${sufijo}-fin">Hasta</label><input type="time" id="${sufijo}-fin" name="${prefijo}_fin[]"></div>
+    <button type="button" class="btn btn-danger btn-sm" data-quitar=".franja-row" aria-label="Quitar franja">X</button>`;
   container.appendChild(div);
 }
 </script>

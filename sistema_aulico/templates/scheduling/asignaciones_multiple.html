@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina %}
 {% block title %}Varias sesiones{% endblock %}
 {% block content %}
 {% set v = valores %}
@@ -14,35 +15,34 @@
 {% set promociona_actual = v.get('promociona', '') if v else '' %}
 {% set nota_actual = v.get('nota', '') if v else '' %}
 {% set tipo_comision_actual = v.get('tipoComision', '') if v else '' %}
-<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-  <h1 style="margin:0;">Cargar varias sesiones</h1>
+{% call encabezado_pagina("Cargar varias sesiones") %}
   <a href="{{ url_for('main.asignaciones') }}" class="btn btn-secondary">Volver</a>
-</div>
+{% endcall %}
 
 <div class="card">
   <form method="POST" id="form-sesiones">
     <div class="form-row">
       <div class="form-group">
-        <label>Tipo de uso *</label>
-        <select name="tipo_uso" required>
+        <label for="multiple-tipo-uso">Tipo de uso *</label>
+        <select name="tipo_uso" id="multiple-tipo-uso" required>
           <option value="grado" {{ 'selected' if tipo_uso_actual == 'grado' }}>Grado</option>
           <option value="posgrado" {{ 'selected' if tipo_uso_actual == 'posgrado' }}>Posgrado</option>
           <option value="evento" {{ 'selected' if tipo_uso_actual == 'evento' }}>Evento / Conferencia</option>
         </select>
       </div>
       <div class="form-group">
-        <label>Código de materia</label>
-        <input type="text" name="materia_codigo" list="materias-disponibles"
-               autocomplete="off" oninput="sugerirModalidadMateria()"
+        <label for="multiple-materia">Código de materia</label>
+        <input type="text" name="materia_codigo" id="multiple-materia" list="materias-disponibles"
+               autocomplete="off" data-input="sugerirModalidadMateria"
                value="{{ materia_actual or '' }}" placeholder="Ej: INF301">
-        <small id="materia-modalidad" style="color:#888;"></small>
+        <small id="materia-modalidad" class="texto-suave"></small>
       </div>
     </div>
 
     <div class="form-row">
       <div class="form-group">
-        <label>Período *</label>
-        <select name="idPeriodo" id="idPeriodo" required onchange="autocompletarFechasSesiones()">
+        <label for="idPeriodo">Período *</label>
+        <select name="idPeriodo" id="idPeriodo" required data-change="autocompletarFechasSesiones">
           <option value="">Seleccionar período...</option>
           {% for periodo in periodos %}
           <option value="{{ periodo.idPeriodo }}"
@@ -55,24 +55,24 @@
         </select>
       </div>
       <div class="form-group">
-        <label>Cantidad estimada de asistentes *</label>
-        <input type="number" name="cantidad_asistentes" min="1" max="{{ cupo_maximo }}" required value="{{ asistentes_actual or '' }}">
+        <label for="multiple-asistentes">Cantidad estimada de asistentes *</label>
+        <input type="number" name="cantidad_asistentes" id="multiple-asistentes" min="1" max="{{ cupo_maximo }}" required value="{{ asistentes_actual or '' }}">
       </div>
     </div>
 
     <div class="form-row">
       <div class="form-group">
-        <label>Docente responsable</label>
-        <select name="id_docente" id="id_docente" onchange="toggleDocenteLibre()">
+        <label for="id_docente">Docente responsable</label>
+        <select name="id_docente" id="id_docente" data-change="toggleDocenteLibre">
           <option value="">Otro / no registrado</option>
           {% for d in docentes %}
           <option value="{{ d.id_docente }}" {{ 'selected' if id_docente_actual|string == d.id_docente|string }}>{{ d.nombre }}{% if not d.activo %} (inactivo){% endif %}</option>
           {% endfor %}
         </select>
-        <small style="color:#888;">Elegí un docente registrado para validar su disponibilidad.</small>
+        <small class="texto-suave">Elegí un docente registrado para validar su disponibilidad.</small>
       </div>
       <div class="form-group" id="docente-libre-wrap">
-        <label>Nombre del docente no registrado</label>
+        <label for="docente_responsable">Nombre del docente no registrado</label>
         <input type="text" name="docente_responsable" id="docente_responsable"
                value="{{ docente_responsable_actual or '' }}" placeholder="Nombre del docente">
       </div>
@@ -80,12 +80,12 @@
 
     <div class="form-row-3">
       <div class="form-group">
-        <label>Cupo</label>
-        <input type="number" name="cupo" min="1" max="{{ cupo_maximo }}" value="{{ cupo_actual or '' }}" placeholder="Opcional">
+        <label for="multiple-cupo">Cupo</label>
+        <input type="number" name="cupo" id="multiple-cupo" min="1" max="{{ cupo_maximo }}" value="{{ cupo_actual or '' }}" placeholder="Opcional">
       </div>
       <div class="form-group">
-        <label>Auxiliar</label>
-        <select name="id_auxiliar" id="id_auxiliar" onchange="toggleAuxiliarLibre()">
+        <label for="id_auxiliar">Auxiliar</label>
+        <select name="id_auxiliar" id="id_auxiliar" data-change="toggleAuxiliarLibre">
           <option value="">Otro / no registrado</option>
           {% for d in docentes %}
           <option value="{{ d.id_docente }}" {{ 'selected' if id_auxiliar_actual|string == d.id_docente|string }}>{{ d.nombre }}{% if not d.activo %} (inactivo){% endif %}</option>
@@ -93,8 +93,8 @@
         </select>
       </div>
       <div class="form-group">
-        <label>Promociona</label>
-        <select name="promociona" id="promociona" onchange="toggleNotaPromocion()">
+        <label for="promociona">Promociona</label>
+        <select name="promociona" id="promociona" data-change="toggleNotaPromocion">
           <option value="">Sin especificar</option>
           <option value="SI" {{ 'selected' if promociona_actual == 'SI' }}>Sí</option>
           <option value="NO" {{ 'selected' if promociona_actual == 'NO' }}>No</option>
@@ -104,8 +104,8 @@
 
     <div class="form-row-3">
       <div class="form-group">
-        <label>Tipo de comisión</label>
-        <select name="tipoComision">
+        <label for="multiple-tipo-comision">Tipo de comisión</label>
+        <select name="tipoComision" id="multiple-tipo-comision">
           <option value="">Sin especificar</option>
           <option value="Teórico" {{ 'selected' if tipo_comision_actual == 'Teórico' }}>Teórico</option>
           <option value="Práctico" {{ 'selected' if tipo_comision_actual == 'Práctico' }}>Práctico</option>
@@ -113,30 +113,31 @@
         </select>
       </div>
       <div class="form-group">
-        <label>Nota de promoción</label>
+        <label for="nota">Nota de promoción</label>
         <input type="text" name="nota" id="nota" value="{{ nota_actual or '' }}" placeholder="Ej: 7">
       </div>
-      <div class="form-group" style="display:flex; align-items:end;">
-        <label style="display:flex; align-items:center; gap:8px;">
-          <input type="checkbox" name="prioridad_secretaria"> Prioridad Secretaría
+      <div class="form-group fila-alineada">
+        <label class="fila-compacta">
+          <input type="checkbox" name="prioridad_secretaria" class="ancho-auto"> Prioridad Secretaría
         </label>
       </div>
     </div>
 
     <div class="form-group" id="auxiliar-libre-wrap">
-      <label>Nombre del auxiliar no registrado</label>
+      <label for="auxiliar">Nombre del auxiliar no registrado</label>
       <input type="text" name="auxiliar" id="auxiliar"
              value="{{ auxiliar_actual or '' }}" placeholder="Nombre del auxiliar">
     </div>
 
-    <h2 style="margin:24px 0 12px;">Sesiones</h2>
-    <p style="color:#666; margin-top:0; font-size:0.9rem;">
+    <h2 class="titulo-seccion-amplio">Sesiones</h2>
+    <p class="texto-ayuda-sin-superior">
       Podés combinar días, horarios, fechas y modalidades. Una materia híbrida puede
       tener sesiones presenciales y virtuales. La frecuencia permite repetir cada
       1, 2, 3 o 4 semanas.
     </p>
 
-    <table>
+    <div class="tabla-scroll">
+      <table>
       <thead>
         <tr>
           <th>Día *</th>
@@ -156,23 +157,23 @@
         {% for sesion in filas %}
         <tr class="fila-sesion">
           <td>
-            <select name="dia_semana[]" required>
+            <select name="dia_semana[]" required aria-label="Día de la sesión">
               {% for num, nombre in [(1,'Lun'),(2,'Mar'),(3,'Mié'),(4,'Jue'),(5,'Vie'),(6,'Sáb'),(7,'Dom')] %}
               <option value="{{ num }}" {{ 'selected' if sesion.get('dia_semana') == num }}>{{ nombre }}</option>
               {% endfor %}
             </select>
           </td>
-          <td><input type="time" name="hora_inicio[]" required value="{{ sesion.get('hora_inicio', '') }}"></td>
-          <td><input type="time" name="hora_fin[]" required value="{{ sesion.get('hora_fin', '') }}"></td>
+          <td><input type="time" name="hora_inicio[]" required aria-label="Hora de inicio" value="{{ sesion.get('hora_inicio', '') }}"></td>
+          <td><input type="time" name="hora_fin[]" required aria-label="Hora de fin" value="{{ sesion.get('hora_fin', '') }}"></td>
           <td>
-            <select name="modalidad[]" required>
+            <select name="modalidad[]" required aria-label="Modalidad">
               {% for valor, etiqueta in [('presencial','Presencial'),('virtual','Virtual'),('hibrida','Híbrida')] %}
               <option value="{{ valor }}" {{ 'selected' if sesion.get('modalidad', 'presencial') == valor }}>{{ etiqueta }}</option>
               {% endfor %}
             </select>
           </td>
           <td>
-            <select name="id_aula[]">
+            <select name="id_aula[]" aria-label="Aula">
               <option value="">Sin aula</option>
               {% for a in aulas %}
               <option value="{{ a.id_aula }}" {{ 'selected' if sesion.get('id_aula') == a.id_aula }}>{{ a.nombre }} – {{ a.locacion.nombre }}</option>
@@ -180,23 +181,24 @@
             </select>
           </td>
           <td>
-            <select name="frecuencia_semanas[]">
+            <select name="frecuencia_semanas[]" aria-label="Frecuencia">
               {% for valor, etiqueta in [(1,'Semanal'),(2,'Bisemanal'),(3,'Trisemanal'),(4,'Cada 4')] %}
               <option value="{{ valor }}" {{ 'selected' if (sesion.get('frecuencia_semanas') or 1) == valor }}>{{ etiqueta }}</option>
               {% endfor %}
             </select>
           </td>
-          <td><input type="date" name="fecha_inicio[]" required value="{{ sesion.get('fecha_inicio', '') }}"></td>
-          <td><input type="date" name="fecha_fin[]" required value="{{ sesion.get('fecha_fin', '') }}"></td>
-          <td><input type="url" name="linkVirtual[]" placeholder="https://..." value="{{ sesion.get('linkVirtual', '') }}"></td>
-          <td><button type="button" class="btn btn-danger btn-sm" onclick="quitarSesion(this)">Quitar</button></td>
+          <td><input type="date" name="fecha_inicio[]" required aria-label="Fecha de inicio" value="{{ sesion.get('fecha_inicio', '') }}"></td>
+          <td><input type="date" name="fecha_fin[]" required aria-label="Fecha de fin" value="{{ sesion.get('fecha_fin', '') }}"></td>
+          <td><input type="url" name="linkVirtual[]" placeholder="https://..." aria-label="Link virtual" value="{{ sesion.get('linkVirtual', '') }}"></td>
+          <td><button type="button" class="btn btn-danger btn-sm" data-accion="quitarSesion">Quitar</button></td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
+    </div>
 
-    <div style="display:flex; gap:10px; margin-top:16px;">
-      <button type="button" class="btn btn-secondary" onclick="agregarSesion()">Agregar sesión</button>
+    <div class="acciones separacion-inferior">
+      <button type="button" class="btn btn-secondary" data-accion="agregarSesion">Agregar sesión</button>
       <button type="submit" class="btn btn-primary">Crear sesiones</button>
       <a href="{{ url_for('main.asignaciones') }}" class="btn btn-secondary">Cancelar</a>
     </div>
@@ -206,23 +208,23 @@
 <template id="plantilla-sesion">
   <tr class="fila-sesion">
     <td>
-      <select name="dia_semana[]" required>
+      <select name="dia_semana[]" required aria-label="Día de la sesión">
         {% for num, nombre in [(1,'Lun'),(2,'Mar'),(3,'Mié'),(4,'Jue'),(5,'Vie'),(6,'Sáb'),(7,'Dom')] %}
         <option value="{{ num }}">{{ nombre }}</option>
         {% endfor %}
       </select>
     </td>
-    <td><input type="time" name="hora_inicio[]" required></td>
-    <td><input type="time" name="hora_fin[]" required></td>
+    <td><input type="time" name="hora_inicio[]" required aria-label="Hora de inicio"></td>
+    <td><input type="time" name="hora_fin[]" required aria-label="Hora de fin"></td>
     <td>
-      <select name="modalidad[]" required>
+      <select name="modalidad[]" required aria-label="Modalidad">
         <option value="presencial">Presencial</option>
         <option value="virtual">Virtual</option>
         <option value="hibrida">Híbrida</option>
       </select>
     </td>
     <td>
-      <select name="id_aula[]">
+      <select name="id_aula[]" aria-label="Aula">
         <option value="">Sin aula</option>
         {% for a in aulas %}
         <option value="{{ a.id_aula }}">{{ a.nombre }} – {{ a.locacion.nombre }}</option>
@@ -230,17 +232,17 @@
       </select>
     </td>
     <td>
-      <select name="frecuencia_semanas[]">
+      <select name="frecuencia_semanas[]" aria-label="Frecuencia">
         <option value="1">Semanal</option>
         <option value="2">Bisemanal</option>
         <option value="3">Trisemanal</option>
         <option value="4">Cada 4</option>
       </select>
     </td>
-    <td><input type="date" name="fecha_inicio[]" required></td>
-    <td><input type="date" name="fecha_fin[]" required></td>
-    <td><input type="url" name="linkVirtual[]" placeholder="https://..."></td>
-    <td><button type="button" class="btn btn-danger btn-sm" onclick="quitarSesion(this)">Quitar</button></td>
+    <td><input type="date" name="fecha_inicio[]" required aria-label="Fecha de inicio"></td>
+    <td><input type="date" name="fecha_fin[]" required aria-label="Fecha de fin"></td>
+    <td><input type="url" name="linkVirtual[]" placeholder="https://..." aria-label="Link virtual"></td>
+    <td><button type="button" class="btn btn-danger btn-sm" data-accion="quitarSesion">Quitar</button></td>
   </tr>
 </template>
 
@@ -299,7 +301,7 @@ function toggleDocenteLibre() {
   var wrap = document.getElementById('docente-libre-wrap');
   var texto = document.getElementById('docente_responsable');
   var libre = !select.value;
-  wrap.style.display = libre ? 'block' : 'none';
+  wrap.classList.toggle('oculto', !libre);
   texto.disabled = !libre;
   if (!libre) texto.value = '';
   var auxiliar = document.getElementById('id_auxiliar');
@@ -317,7 +319,7 @@ function toggleAuxiliarLibre() {
   var wrap = document.getElementById('auxiliar-libre-wrap');
   var texto = document.getElementById('auxiliar');
   var libre = !select.value;
-  wrap.style.display = libre ? 'block' : 'none';
+  wrap.classList.toggle('oculto', !libre);
   texto.disabled = !libre;
   if (!libre) texto.value = '';
 }

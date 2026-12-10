@@ -2,17 +2,6 @@
 
 import io
 
-from data.modelos import Usuario, db
-
-
-def _crear_usuario(nombre, password, rol):
-    """Crea un usuario de prueba."""
-    usuario = Usuario(nombre=nombre, rol=rol, activo=True)
-    usuario.set_password(password)
-    db.session.add(usuario)
-    db.session.commit()
-    return usuario
-
 
 def test_error_404_muestra_pagina_propia(client):
     response = client.get("/ruta-inexistente")
@@ -22,20 +11,16 @@ def test_error_404_muestra_pagina_propia(client):
 
 
 def test_error_403_muestra_pagina_propia(app, client):
-    _crear_usuario("docente_error", "clave-segura", "docente")
-    app.config["AUTH_ENABLED"] = True
-    try:
-        client.post(
-            "/login",
-            data={"nombre": "docente_error", "password": "clave-segura"},
-        )
+    from flask import abort
 
-        response = client.get("/usuarios")
+    @app.route("/prohibido-forzado")
+    def prohibido_forzado():
+        abort(403)
 
-        assert response.status_code == 403
-        assert "Acceso denegado" in response.get_data(as_text=True)
-    finally:
-        app.config["AUTH_ENABLED"] = False
+    response = client.get("/prohibido-forzado")
+
+    assert response.status_code == 403
+    assert "Acceso denegado" in response.get_data(as_text=True)
 
 
 def test_error_500_muestra_pagina_propia(app, client):

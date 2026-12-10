@@ -1,22 +1,23 @@
 {% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina %}
 {% block title %}{{ 'Editar' if carrera else 'Nueva' }} Carrera{% endblock %}
 {% block content %}
-<h1>{{ 'Editar' if carrera else 'Nueva' }} Carrera</h1>
+{{ encabezado_pagina(('Editar' if carrera else 'Nueva') ~ ' Carrera') }}
 
-<div class="card" style="max-width:640px;">
+<div class="card card-formulario">
   <form method="POST">
     <div class="form-group">
-      <label>Nombre *</label>
-      <input type="text" name="nombre" required maxlength="150"
+      <label for="carrera-nombre">Nombre *</label>
+      <input type="text" name="nombre" id="carrera-nombre" required maxlength="150"
              value="{{ datos.nombre or '' }}"
              placeholder="Ejemplo: Ingeniería en Computación">
     </div>
     <div class="form-group">
-      <label>Código</label>
-      <input type="text" name="codigo" maxlength="50"
+      <label for="carrera-codigo">Código</label>
+      <input type="text" name="codigo" id="carrera-codigo" maxlength="50"
              value="{{ datos.codigo or '' }}"
              placeholder="Ejemplo: IC">
-      <small style="color:#888;">Opcional. Se usa para identificar la carrera en la importación.</small>
+      <small class="texto-suave">Opcional. Se usa para identificar la carrera en la importación.</small>
     </div>
 
     <div class="form-group">
@@ -30,13 +31,13 @@
         </label>
         {% endfor %}
       </div>
-      <small style="color:#888;">
+      <small class="texto-suave">
         Las materias seleccionadas se mueven a esta carrera. Las que ya
         pertenecían y se desmarquen pasan a "Sin carrera".
       </small>
     </div>
 
-    <div style="display:flex; gap:10px;">
+    <div class="acciones">
       <button type="submit" class="btn btn-primary">
         {{ 'Guardar cambios' if carrera else 'Crear carrera' }}
       </button>

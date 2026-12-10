@@ -74,6 +74,37 @@ def _error_aulas_adyacentes(
     return None
 
 
+def _render_formulario_aula(
+    aula: Aula | None,
+    locaciones: list[Locacion],
+    equipamientos: list[Equipamiento],
+    todas_aulas: list[Aula],
+    errores: dict[str, str] | None = None,
+) -> ResponseReturnValue:
+    """Renderiza el formulario de aula con errores por campo.
+
+    Args:
+        aula: Aula en edicion, o None para alta.
+        locaciones: Locaciones disponibles.
+        equipamientos: Equipamientos disponibles.
+        todas_aulas: Aulas candidatas a adyacentes.
+        errores: Mensajes de error por campo.
+
+    Returns:
+        ResponseReturnValue: Formulario renderizado.
+    """
+    erroresCampos = errores or {}
+    return render_template(
+        "spaces/aula_form.html",
+        aula=aula,
+        locaciones=locaciones,
+        equipamientos=equipamientos,
+        todas_aulas=todas_aulas,
+        errores_campos=erroresCampos,
+        errores_resumen=list(dict.fromkeys(erroresCampos.values())),
+    )
+
+
 def _guardar_equipamientos_aula(id_aula: int) -> bool:
     """Guarda los equipamientos cargados en el formulario de aula.
 
@@ -146,77 +177,72 @@ def nueva_aula() -> ResponseReturnValue:
         datos = _datos_formulario_aula()
         errorAdyacentes = _error_aulas_adyacentes(datos)
         if not 1 <= datos["capacidad"] <= CUPO_MAXIMO:
-            flash(
-                f"La capacidad del aula debe estar entre 1 y {CUPO_MAXIMO}.",
-                "error",
-            )
-            return render_template(
-                "spaces/aula_form.html",
-                aula=None,
-                locaciones=locaciones,
-                equipamientos=equipamientos,
-                todas_aulas=todasAulas,
+            return _render_formulario_aula(
+                None,
+                locaciones,
+                equipamientos,
+                todasAulas,
+                {
+                    "capacidad": (
+                        "La capacidad del aula debe estar entre 1 y "
+                        f"{CUPO_MAXIMO}."
+                    )
+                },
             )
         if errorAdyacentes:
-            flash(errorAdyacentes, "error")
-            return render_template(
-                "spaces/aula_form.html",
-                aula=None,
-                locaciones=locaciones,
-                equipamientos=equipamientos,
-                todas_aulas=todasAulas,
+            return _render_formulario_aula(
+                None,
+                locaciones,
+                equipamientos,
+                todasAulas,
+                {
+                    "id_aula_adyacente": errorAdyacentes,
+                    "id_aula_adyacente2": errorAdyacentes,
+                },
             )
         duplicada = Aula.query.filter_by(
             nombre=datos["nombre"], id_locacion=datos["id_locacion"]
         ).first()
         if duplicada:
-            flash("Ya existe un aula con ese nombre en la locación.", "error")
-            return render_template(
-                "spaces/aula_form.html",
-                aula=None,
-                locaciones=locaciones,
-                equipamientos=equipamientos,
-                todas_aulas=todasAulas,
+            return _render_formulario_aula(
+                None,
+                locaciones,
+                equipamientos,
+                todasAulas,
+                {"nombre": "Ya existe un aula con ese nombre en la locación."},
             )
         aula = Aula(**datos)
         db.session.add(aula)
         db.session.flush()
         if not _guardar_equipamientos_aula(aula.id_aula):
             db.session.rollback()
-            flash(
-                "Equipamiento inválido: revisá que no esté repetido, que la "
-                "cantidad esté entre 1 y 20 y que haya como máximo 15 "
-                "equipamientos distintos.",
-                "error",
-            )
-            return render_template(
-                "spaces/aula_form.html",
-                aula=None,
-                locaciones=locaciones,
-                equipamientos=equipamientos,
-                todas_aulas=todasAulas,
+            return _render_formulario_aula(
+                None,
+                locaciones,
+                equipamientos,
+                todasAulas,
+                {
+                    "equipamiento": (
+                        "Equipamiento inválido: revisá que no esté repetido, "
+                        "que la cantidad esté entre 1 y 20 y que haya como "
+                        "máximo 15 equipamientos distintos."
+                    )
+                },
             )
         try:
             db.session.commit()
         except IntegrityError:
             db.session.rollback()
-            flash("Ya existe un aula con ese nombre en la locación.", "error")
-            return render_template(
-                "spaces/aula_form.html",
-                aula=None,
-                locaciones=locaciones,
-                equipamientos=equipamientos,
-                todas_aulas=todasAulas,
+            return _render_formulario_aula(
+                None,
+                locaciones,
+                equipamientos,
+                todasAulas,
+                {"nombre": "Ya existe un aula con ese nombre en la locación."},
             )
         flash(f"Aula '{datos['nombre']}' creada.", "success")
         return redirect(url_for("main.aulas"))
-    return render_template(
-        "spaces/aula_form.html",
-        aula=None,
-        locaciones=locaciones,
-        equipamientos=equipamientos,
-        todas_aulas=todasAulas,
-    )
+    return _render_formulario_aula(None, locaciones, equipamientos, todasAulas)
 
 
 @bp.route("/aulas/<int:id>/editar", methods=["GET", "POST"])
@@ -239,25 +265,28 @@ def editar_aula(id: int) -> ResponseReturnValue:
         datos = _datos_formulario_aula()
         errorAdyacentes = _error_aulas_adyacentes(datos, id_aula=id)
         if not 1 <= datos["capacidad"] <= CUPO_MAXIMO:
-            flash(
-                f"La capacidad del aula debe estar entre 1 y {CUPO_MAXIMO}.",
-                "error",
-            )
-            return render_template(
-                "spaces/aula_form.html",
-                aula=aula,
-                locaciones=locaciones,
-                equipamientos=equipamientos,
-                todas_aulas=todasAulas,
+            return _render_formulario_aula(
+                aula,
+                locaciones,
+                equipamientos,
+                todasAulas,
+                {
+                    "capacidad": (
+                        "La capacidad del aula debe estar entre 1 y "
+                        f"{CUPO_MAXIMO}."
+                    )
+                },
             )
         if errorAdyacentes:
-            flash(errorAdyacentes, "error")
-            return render_template(
-                "spaces/aula_form.html",
-                aula=aula,
-                locaciones=locaciones,
-                equipamientos=equipamientos,
-                todas_aulas=todasAulas,
+            return _render_formulario_aula(
+                aula,
+                locaciones,
+                equipamientos,
+                todasAulas,
+                {
+                    "id_aula_adyacente": errorAdyacentes,
+                    "id_aula_adyacente2": errorAdyacentes,
+                },
             )
         duplicada = Aula.query.filter(
             Aula.nombre == datos["nombre"],
@@ -265,47 +294,39 @@ def editar_aula(id: int) -> ResponseReturnValue:
             Aula.id_aula != id,
         ).first()
         if duplicada:
-            flash("Ya existe un aula con ese nombre en la locación.", "error")
-            return render_template(
-                "spaces/aula_form.html",
-                aula=aula,
-                locaciones=locaciones,
-                equipamientos=equipamientos,
-                todas_aulas=todasAulas,
+            return _render_formulario_aula(
+                aula,
+                locaciones,
+                equipamientos,
+                todasAulas,
+                {"nombre": "Ya existe un aula con ese nombre en la locación."},
             )
         for campo, valor in datos.items():
             setattr(aula, campo, valor)
         AulaEquipamiento.query.filter_by(id_aula=id).delete()
         if not _guardar_equipamientos_aula(id):
             db.session.rollback()
-            flash(
-                "Equipamiento inválido: revisá que no esté repetido, que la "
-                "cantidad esté entre 1 y 20 y que haya como máximo 15 "
-                "equipamientos distintos.",
-                "error",
-            )
-            return render_template(
-                "spaces/aula_form.html",
-                aula=aula,
-                locaciones=locaciones,
-                equipamientos=equipamientos,
-                todas_aulas=todasAulas,
+            return _render_formulario_aula(
+                aula,
+                locaciones,
+                equipamientos,
+                todasAulas,
+                {
+                    "equipamiento": (
+                        "Equipamiento inválido: revisá que no esté repetido, "
+                        "que la cantidad esté entre 1 y 20 y que haya como "
+                        "máximo 15 equipamientos distintos."
+                    )
+                },
             )
         try:
             db.session.commit()
         except IntegrityError:
             db.session.rollback()
-            flash("Ya existe un aula con ese nombre en la locación.", "error")
             return redirect(url_for("main.editar_aula", id=id))
         flash("Aula actualizada.", "success")
         return redirect(url_for("main.aulas"))
-    return render_template(
-        "spaces/aula_form.html",
-        aula=aula,
-        locaciones=locaciones,
-        equipamientos=equipamientos,
-        todas_aulas=todasAulas,
-    )
+    return _render_formulario_aula(aula, locaciones, equipamientos, todasAulas)
 
 
 @bp.route("/aulas/<int:id>/eliminar", methods=["GET", "POST"])

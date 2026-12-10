@@ -926,82 +926,11 @@ class DocenteHorarioPreferido(db.Model):
         }
 
 
-class Usuario(db.Model):
-    """Modelo de usuario para autenticacion y roles.
-
-    Attributes:
-        id_usuario: Identificador unico del usuario.
-        nombre: Nombre de usuario (unico).
-        password_hash: Hash de la contrasena.
-        rol: Rol del usuario (direccion, secretaria, docente).
-        activo: Indica si el usuario puede iniciar sesion.
-        fecha_creacion: Fecha de alta del usuario.
-    """
-
-    __tablename__ = "usuario"
-
-    id_usuario = db.Column(db.Integer, primary_key=True, autoincrement=True)
-    nombre = db.Column(db.String(150), nullable=False, unique=True)
-    password_hash = db.Column(db.String(255), nullable=False)
-    rol = db.Column(db.String(20), nullable=False, default="docente")
-    activo = db.Column(db.Boolean, default=True)
-    fecha_creacion = db.Column(db.DateTime, default=datetime.now)
-
-    def set_password(self, password: str) -> None:
-        """Guarda el hash de la contrasena.
-
-        Args:
-            password: Contrasena en texto plano.
-        """
-        from werkzeug.security import generate_password_hash
-
-        self.password_hash = generate_password_hash(password)
-
-    def check_password(self, password: str) -> bool:
-        """Verifica una contrasena contra el hash guardado.
-
-        Args:
-            password: Contrasena en texto plano.
-
-        Returns:
-            bool: True si la contrasena coincide.
-        """
-        from werkzeug.security import check_password_hash
-
-        return check_password_hash(self.password_hash, password)
-
-    def to_dict(self) -> dict[str, Any]:
-        """Convierte el usuario a un diccionario serializable.
-
-        Returns:
-            dict: Datos del usuario.
-        """
-        return {
-            "id_usuario": self.id_usuario,
-            "nombre": self.nombre,
-            "rol": self.rol,
-            "activo": self.activo,
-            "fecha_creacion": (
-                self.fecha_creacion.isoformat() if self.fecha_creacion else None
-            ),
-        }
-
-    def __repr__(self) -> str:
-        """Representacion legible para depuracion.
-
-        Returns:
-            str: Texto que identifica la instancia.
-        """
-        return f"<Usuario {self.nombre} ({self.rol})>"
-
-
 class AuditoriaBackup(db.Model):
     """Registro de creacion y restauracion de respaldos.
 
     Attributes:
         id_auditoria: Identificador unico del registro.
-        id_usuario: Usuario que realizo la accion (puede ser nulo).
-        usuario_nombre: Nombre del usuario o "sistema".
         accion: crear, automatico o restaurar.
         archivo: Nombre del archivo de respaldo.
         detalle: Descripcion adicional.
@@ -1011,12 +940,6 @@ class AuditoriaBackup(db.Model):
     __tablename__ = "auditoria_backup"
 
     id_auditoria = db.Column(db.Integer, primary_key=True, autoincrement=True)
-    id_usuario = db.Column(
-        db.Integer, db.ForeignKey("usuario.id_usuario"), nullable=True
-    )
-    usuario_nombre = db.Column(
-        db.String(150), nullable=False, default="sistema"
-    )
     accion = db.Column(db.String(20), nullable=False)
     archivo = db.Column(db.String(300), nullable=False)
     detalle = db.Column(db.Text, nullable=True)
@@ -1030,8 +953,6 @@ class AuditoriaBackup(db.Model):
         """
         return {
             "id_auditoria": self.id_auditoria,
-            "id_usuario": self.id_usuario,
-            "usuario_nombre": self.usuario_nombre,
             "accion": self.accion,
             "archivo": self.archivo,
             "detalle": self.detalle,

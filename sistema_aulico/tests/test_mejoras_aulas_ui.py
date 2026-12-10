@@ -10,7 +10,7 @@ def test_nueva_aula_muestra_aula_extensible(client, seed_data):
 
     assert "Aula extensible" in html
     assert 'id="adyacentes"' in html
-    assert "display:none" in html
+    assert 'id="adyacentes" class="oculto"' in html
 
 
 def test_aula_no_extensible_ignora_adyacentes(client, seed_data):

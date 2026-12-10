@@ -4,7 +4,11 @@ from unittest.mock import MagicMock
 import pytest
 from openpyxl import Workbook
 
-from core.colores import color_para_codigo, normalizar_color
+from core.colores import (
+    color_para_codigo,
+    color_texto_contraste,
+    normalizar_color,
+)
 from data.modelos import (
     Asignacion,
     Aula,
@@ -109,6 +113,19 @@ def test_color_para_codigo_vacio():
 
 def test_normalizar_color_valido():
     assert normalizar_color("#ABCDEF", "X") == "#abcdef"
+
+
+def test_color_texto_contraste_usa_oscuro_sobre_fondo_claro():
+    assert color_texto_contraste("#ffffff") == "#1a1a1a"
+
+
+def test_color_texto_contraste_usa_claro_sobre_fondo_oscuro():
+    assert color_texto_contraste("#8B1A1A") == "#ffffff"
+    assert color_texto_contraste("#000000") == "#ffffff"
+
+
+def test_color_texto_contraste_usa_claro_si_el_color_no_es_valido():
+    assert color_texto_contraste(None) == "#ffffff"
 
 
 def test_generar_planilla_con_docente(app, carrera_materia_periodo):

@@ -1,19 +1,14 @@
 {% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina, estado_vacio %}
 {% block title %}Carreras{% endblock %}
 {% block content %}
-<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-  <div>
-    <h1 style="margin:0;">Carreras</h1>
-    <p style="color:#666; font-size:0.9rem; margin-top:4px;">
-      Creá, renombrá o eliminá carreras. Una carrera con materias no se puede
-      eliminar: primero reasigná sus materias.
-    </p>
-  </div>
+{% call encabezado_pagina("Carreras", "Creá, renombrá o eliminá carreras. Una carrera con materias no se puede eliminar: primero reasigná sus materias.") %}
   <a href="{{ url_for('main.nueva_carrera') }}" class="btn btn-primary">Nueva carrera</a>
-</div>
+{% endcall %}
 
 {% if carreras %}
-<table>
+<div class="tabla-scroll">
+  <table>
   <thead>
     <tr>
       <th>Carrera</th>
@@ -36,7 +31,7 @@
       <td>{{ materias_por_carrera.get(carrera.idCarrera, 0) }}</td>
       <td>{{ asignaciones_por_carrera.get(carrera.idCarrera, 0) }}</td>
       <td>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <div class="acciones-compactas">
           <a href="{{ url_for('main.editar_carrera', id=carrera.idCarrera) }}"
              class="btn btn-secondary btn-sm">Editar</a>
 
@@ -53,9 +48,13 @@
     {% endfor %}
   </tbody>
 </table>
-{% else %}
-<div class="card" style="text-align:center; color:#888; padding:40px;">
-  No hay carreras registradas.
 </div>
+{% else %}
+{{ estado_vacio(
+  "No hay carreras registradas",
+  "Registrá una carrera para agrupar materias y docentes.",
+  "Nueva carrera",
+  url_for('main.nueva_carrera')
+) }}
 {% endif %}
 {% endblock %}

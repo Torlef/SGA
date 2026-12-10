@@ -1,8 +1,9 @@
 {% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina %}
 {% block title %}Resolver aulas duplicadas{% endblock %}
 {% block content %}
-<h1>Aulas duplicadas</h1>
-<p style="color:#666; margin-bottom:16px;">
+{{ encabezado_pagina('Aulas duplicadas') }}
+<p class="texto-ayuda-inferior">
   {{ locacion.nombre }} · {{ nombre }}. No puede haber dos aulas con el mismo
   nombre en una locación. Renombrá las duplicadas para conservar sus
   asignaciones y equipamiento.
@@ -12,7 +13,8 @@
   <form method="POST">
     <input type="hidden" name="locacion" value="{{ locacion.id_locacion }}">
     <input type="hidden" name="nombre" value="{{ nombre }}">
-    <table>
+    <div class="tabla-scroll">
+      <table>
       <thead>
         <tr>
           <th>Conservar</th>
@@ -33,16 +35,15 @@
           <td>{{ conteos.get(aula.id_aula, 0) }}</td>
           <td>{{ equipamientos.get(aula.id_aula, 0) }}</td>
           <td>
-            <input type="text" name="nombre_{{ aula.id_aula }}"
-                   value="{{ nombres_sugeridos.get(aula.id_aula, aula.nombre) }}"
-                   style="width:220px;">
+            <input type="text" name="nombre_{{ aula.id_aula }}" value="{{ nombres_sugeridos.get(aula.id_aula, aula.nombre) }}" class="campo-medio-ancho">
           </td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
+    </div>
 
-    <div style="display:flex; gap:10px; margin-top:16px; flex-wrap:wrap;">
+    <div class="acciones separacion-superior-16">
       <button type="submit" name="accion" value="renombrar" class="btn btn-primary">
         Renombrar duplicadas
       </button>
@@ -55,7 +56,7 @@
   </form>
 </div>
 
-<p style="color:#666; font-size:0.9rem;">
+<p class="texto-ayuda">
   La opción de renombrar conserva las aulas que eligas y sus datos. La de
   eliminar solo borra duplicadas sin asignaciones ni equipamiento, para no
   perder información. Se crea un respaldo antes de modificar.

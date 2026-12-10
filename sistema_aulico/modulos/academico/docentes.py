@@ -219,20 +219,25 @@ def _reemplazar_franjas(
 
 def _contexto_formulario_docente(
     docente: Docente | None = None,
+    errores: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Arma el contexto comun para alta y edicion de docentes.
 
     Args:
         docente: Docente en edicion, o None para alta.
+        errores: Errores por campo del formulario.
 
     Returns:
         dict: Contexto para renderizar docente_form.html.
     """
+    erroresCampos = errores or {}
     return {
         "docente": docente,
         "carreras": Carrera.query.order_by(Carrera.nombre).all(),
         "materias": Materia.query.order_by(Materia.nombre).all(),
         "aulas": Aula.query.order_by(Aula.nombre).all(),
+        "errores_campos": erroresCampos,
+        "errores_resumen": list(dict.fromkeys(erroresCampos.values())),
     }
 
 
@@ -343,28 +348,34 @@ def nuevo_docente() -> ResponseReturnValue:
     if request.method == "POST":
         datos = _datos_formulario_docente()
         if not datos["nombre"]:
-            flash("El nombre del docente es obligatorio.", "error")
             return render_template(
-                "academic/docente_form.html", **_contexto_formulario_docente()
+                "academic/docente_form.html",
+                **_contexto_formulario_docente(
+                    errores={"nombre": "El nombre del docente es obligatorio."}
+                ),
             )
         errorLegajo = _error_legajo(datos["legajo"])
         if errorLegajo:
-            flash(errorLegajo, "error")
             return render_template(
-                "academic/docente_form.html", **_contexto_formulario_docente()
+                "academic/docente_form.html",
+                **_contexto_formulario_docente(errores={"legajo": errorLegajo}),
             )
         disponibilidades = _leer_franjas("disponibilidad")
         preferidos = _leer_franjas("preferido")
         if "fusionar_franjas" in request.form:
             disponibilidades = _fusionar_franjas(disponibilidades)
             preferidos = _fusionar_franjas(preferidos)
-        error = _error_franjas(
-            disponibilidades, "disponibilidad"
-        ) or _error_franjas(preferidos, "horarios preferidos")
-        if error:
-            flash(error, "error")
+        erroresFranjas = {}
+        errorDisponibilidad = _error_franjas(disponibilidades, "disponibilidad")
+        errorPreferidos = _error_franjas(preferidos, "horarios preferidos")
+        if errorDisponibilidad:
+            erroresFranjas["disponibilidad"] = errorDisponibilidad
+        if errorPreferidos:
+            erroresFranjas["preferido"] = errorPreferidos
+        if erroresFranjas:
             return render_template(
-                "academic/docente_form.html", **_contexto_formulario_docente()
+                "academic/docente_form.html",
+                **_contexto_formulario_docente(errores=erroresFranjas),
             )
         docente = Docente(**datos)
         db.session.add(docente)
@@ -399,31 +410,37 @@ def editar_docente(id: int) -> ResponseReturnValue:
     if request.method == "POST":
         datos = _datos_formulario_docente()
         if not datos["nombre"]:
-            flash("El nombre del docente es obligatorio.", "error")
             return render_template(
                 "academic/docente_form.html",
-                **_contexto_formulario_docente(docente),
+                **_contexto_formulario_docente(
+                    docente,
+                    errores={"nombre": "El nombre del docente es obligatorio."},
+                ),
             )
         errorLegajo = _error_legajo(datos["legajo"], id_docente=id)
         if errorLegajo:
-            flash(errorLegajo, "error")
             return render_template(
                 "academic/docente_form.html",
-                **_contexto_formulario_docente(docente),
+                **_contexto_formulario_docente(
+                    docente, errores={"legajo": errorLegajo}
+                ),
             )
         disponibilidades = _leer_franjas("disponibilidad")
         preferidos = _leer_franjas("preferido")
         if "fusionar_franjas" in request.form:
             disponibilidades = _fusionar_franjas(disponibilidades)
             preferidos = _fusionar_franjas(preferidos)
-        error = _error_franjas(
-            disponibilidades, "disponibilidad"
-        ) or _error_franjas(preferidos, "horarios preferidos")
-        if error:
-            flash(error, "error")
+        erroresFranjas = {}
+        errorDisponibilidad = _error_franjas(disponibilidades, "disponibilidad")
+        errorPreferidos = _error_franjas(preferidos, "horarios preferidos")
+        if errorDisponibilidad:
+            erroresFranjas["disponibilidad"] = errorDisponibilidad
+        if errorPreferidos:
+            erroresFranjas["preferido"] = errorPreferidos
+        if erroresFranjas:
             return render_template(
                 "academic/docente_form.html",
-                **_contexto_formulario_docente(docente),
+                **_contexto_formulario_docente(docente, errores=erroresFranjas),
             )
         for campo, valor in datos.items():
             setattr(docente, campo, valor)

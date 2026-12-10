@@ -1,6 +1,6 @@
-"""Tests para los modelos de base de datos (models/database.py).
+"""Tests para los modelos de base de datos (data/modelos.py).
 
-Cubre la creacion y serializacion to_dict() de los 16 modelos:
+Cubre la creacion y serializacion to_dict() de los 15 modelos:
     - Locacion
     - HorarioLocacion
     - Equipamiento
@@ -14,7 +14,6 @@ Cubre la creacion y serializacion to_dict() de los 16 modelos:
     - Docente
     - DisponibilidadDocente
     - DocenteHorarioPreferido
-    - Usuario
     - AuditoriaBackup
     - Reporte
 """
@@ -34,7 +33,6 @@ from data.modelos import (
     Materia,
     Periodo,
     Reporte,
-    Usuario,
     db,
 )
 
@@ -469,44 +467,11 @@ class TestDocenteHorarioPreferido:
         assert data["hora_fin"] == "20:00"
 
 
-class TestUsuario:
-    """Tests para el modelo Usuario."""
-
-    def test_password_se_hashea_y_valida(self, app):
-        usuario = Usuario(nombre="ana", rol="secretaria", activo=True)
-        usuario.set_password("clave-segura")
-        db.session.add(usuario)
-        db.session.commit()
-
-        assert usuario.password_hash != "clave-segura"
-        assert usuario.check_password("clave-segura") is True
-        assert usuario.check_password("otra-clave") is False
-
-    def test_to_dict_no_expone_el_hash(self, app):
-        usuario = Usuario(nombre="ana", rol="secretaria", activo=True)
-        usuario.set_password("clave-segura")
-        db.session.add(usuario)
-        db.session.commit()
-
-        data = usuario.to_dict()
-
-        assert data["nombre"] == "ana"
-        assert data["rol"] == "secretaria"
-        assert data["activo"] is True
-        assert data["fecha_creacion"] is not None
-        assert "password_hash" not in data
-
-    def test_repr(self, app):
-        usuario = Usuario(nombre="ana", rol="direccion")
-        assert repr(usuario) == "<Usuario ana (direccion)>"
-
-
 class TestAuditoriaBackup:
     """Tests para el modelo AuditoriaBackup."""
 
     def test_crear_registro(self, app):
         registro = AuditoriaBackup(
-            usuario_nombre="sistema",
             accion="crear",
             archivo="backup_test.db",
             detalle="Respaldo manual",
@@ -518,7 +483,6 @@ class TestAuditoriaBackup:
 
     def test_to_dict(self, app):
         registro = AuditoriaBackup(
-            usuario_nombre="sistema",
             accion="restaurar",
             archivo="backup_test.db",
             detalle="Restauracion manual",
@@ -528,7 +492,6 @@ class TestAuditoriaBackup:
 
         data = registro.to_dict()
 
-        assert data["usuario_nombre"] == "sistema"
         assert data["accion"] == "restaurar"
         assert data["archivo"] == "backup_test.db"
         assert data["detalle"] == "Restauracion manual"

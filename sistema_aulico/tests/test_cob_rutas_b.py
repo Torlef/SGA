@@ -1,10 +1,6 @@
 import io
-import time
 from datetime import date
 from types import SimpleNamespace
-
-import pytest
-from werkzeug.exceptions import Forbidden
 
 from core import utilidades as comun
 from data.modelos import (
@@ -13,7 +9,6 @@ from data.modelos import (
     Docente,
     Materia,
     Periodo,
-    Usuario,
     db,
 )
 from modulos.academico import (
@@ -23,21 +18,8 @@ from modulos.academico import (
 from modulos.academico import (
     periodos as periodos_academicos,
 )
-from modulos.autenticacion import rutas as autenticacion
 from modulos.programacion import calendario
 from modulos.programacion import utilidades as utilidades_programacion
-
-
-def crear_usuario(nombre, password, rol):
-    usuario = Usuario(nombre=nombre, rol=rol, activo=True)
-    usuario.set_password(password)
-    db.session.add(usuario)
-    db.session.commit()
-    return usuario
-
-
-def iniciar_sesion(client, nombre, password):
-    return client.post("/login", data={"nombre": nombre, "password": password})
 
 
 def crear_asignacion(periodo, aula, **cambios):
@@ -353,156 +335,26 @@ def test_csrf_deshabilitado_permite_post(app, client):
     app.config["CSRF_ENABLED"] = False
     try:
         response = client.post(
-            "/login", data={"nombre": "nadie", "password": "nada"}
+            "/equipamientos/nuevo", data={"nombre": "Equipo CSRF"}
         )
     finally:
         app.config["TESTING"] = True
         app.config["CSRF_ENABLED"] = True
 
-    assert response.status_code == 401
-
-
-def test_rol_invalido_en_sesion_da_403(app, client):
-    crear_usuario("raro", "clave-segura", "visitante")
-    app.config["AUTH_ENABLED"] = True
-    try:
-        iniciar_sesion(client, "raro", "clave-segura")
-        response = client.get("/")
-    finally:
-        app.config["AUTH_ENABLED"] = False
-
-    assert response.status_code == 403
-
-
-def test_api_sin_sesion_devuelve_401(app, client):
-    app.config["AUTH_ENABLED"] = True
-    try:
-        response = client.get("/api/asignaciones/json")
-    finally:
-        app.config["AUTH_ENABLED"] = False
-
-    assert response.status_code == 401
-
-
-def test_login_con_sesion_activa_redirige(client, app):
-    crear_usuario("sesion_activa", "clave-segura", "direccion")
-    iniciar_sesion(client, "sesion_activa", "clave-segura")
-
-    response = client.get("/login")
-
-    assert response.status_code == 302
-    assert response.headers["Location"] == "/"
-
-
-def test_perfil_sin_sesion_redirige(client):
-    response = client.get("/perfil")
-
     assert response.status_code == 302
 
 
-def test_perfil_con_sesion_renderiza(client, app):
-    crear_usuario("perfil_ok", "clave-segura", "direccion")
-    iniciar_sesion(client, "perfil_ok", "clave-segura")
+def test_csrf_invalido_aborta_400(app, client):
+    app.config["TESTING"] = False
+    app.config["CSRF_ENABLED"] = True
+    try:
+        response = client.post(
+            "/equipamientos/nuevo", data={"nombre": "Equipo CSRF"}
+        )
+    finally:
+        app.config["TESTING"] = True
 
-    response = client.get("/perfil")
-
-    assert response.status_code == 200
-
-
-def test_perfil_rechaza_password_corta(client, app):
-    crear_usuario("perfil_corta", "clave-segura", "direccion")
-    iniciar_sesion(client, "perfil_corta", "clave-segura")
-
-    response = client.post(
-        "/perfil",
-        data={
-            "password_actual": "clave-segura",
-            "password_nueva": "corta",
-            "password_confirmacion": "corta",
-        },
-        follow_redirects=True,
-    )
-
-    assert "al menos" in response.get_data(as_text=True)
-
-
-def test_perfil_rechaza_password_igual(client, app):
-    crear_usuario("perfil_igual", "clave-segura", "direccion")
-    iniciar_sesion(client, "perfil_igual", "clave-segura")
-
-    response = client.post(
-        "/perfil",
-        data={
-            "password_actual": "clave-segura",
-            "password_nueva": "clave-segura",
-            "password_confirmacion": "clave-segura",
-        },
-        follow_redirects=True,
-    )
-
-    assert "distinta" in response.get_data(as_text=True)
-
-
-def test_nuevo_usuario_exige_nombre_y_password(client):
-    response = client.post(
-        "/usuarios/nuevo", data={"nombre": "", "password": ""}
-    )
-
-    assert response.status_code == 200
-    assert "obligatorios" in response.get_data(as_text=True)
-
-
-def test_nuevo_usuario_rechaza_duplicado(client, app):
-    crear_usuario("usuario_dup", "clave-segura", "docente")
-
-    response = client.post(
-        "/usuarios/nuevo",
-        data={
-            "nombre": "usuario_dup",
-            "password": "otra-clave",
-            "rol": "docente",
-        },
-    )
-
-    assert response.status_code == 200
-    assert "Ya existe" in response.get_data(as_text=True)
-
-
-def test_nuevo_usuario_rechaza_rol_invalido(client):
-    response = client.post(
-        "/usuarios/nuevo",
-        data={
-            "nombre": "usuario_raro",
-            "password": "clave-segura",
-            "rol": "otro",
-        },
-    )
-
-    assert response.status_code == 200
-    assert "Rol inválido" in response.get_data(as_text=True)
-
-
-def test_editar_usuario_exige_nombre(client, app):
-    usuario = crear_usuario("editar_vacio", "clave-segura", "docente")
-
-    response = client.post(
-        f"/usuarios/{usuario.id_usuario}/editar", data={"nombre": ""}
-    )
-
-    assert response.status_code == 200
-    assert "obligatorio" in response.get_data(as_text=True)
-
-
-def test_editar_usuario_rechaza_rol_invalido(client, app):
-    usuario = crear_usuario("editar_rol", "clave-segura", "docente")
-
-    response = client.post(
-        f"/usuarios/{usuario.id_usuario}/editar",
-        data={"nombre": "editar_rol", "rol": "otro"},
-    )
-
-    assert response.status_code == 200
-    assert "Rol inválido" in response.get_data(as_text=True)
+    assert response.status_code == 400
 
 
 def test_api_usa_color_de_materia_y_aula_sin_asignar(
@@ -1058,91 +910,6 @@ def test_reasignar_aplica_cambios(client, app):
     )
 
 
-def test_login_bloqueado_devuelve_429(app, client):
-    autenticacion.INTENTOS_LOGIN["127.0.0.1"] = {
-        "fallos": [],
-        "bloqueado_hasta": time.time() + 60,
-    }
-    try:
-        response = client.post("/login", data={"nombre": "x", "password": "y"})
-    finally:
-        autenticacion.INTENTOS_LOGIN.clear()
-
-    assert response.status_code == 429
-
-
-def test_registrar_fallo_bloquea_al_llegar_al_maximo(app, client):
-    app.config["LOGIN_MAX_INTENTOS"] = 1
-    autenticacion.INTENTOS_LOGIN.clear()
-    try:
-        response = client.post("/login", data={"nombre": "x", "password": "y"})
-    finally:
-        autenticacion.INTENTOS_LOGIN.clear()
-        app.config["LOGIN_MAX_INTENTOS"] = 5
-
-    assert response.status_code == 401
-
-
-def test_csrf_invalido_aborta_400(app, client):
-    app.config["TESTING"] = False
-    app.config["CSRF_ENABLED"] = True
-    try:
-        response = client.post("/login", data={"nombre": "x"})
-    finally:
-        app.config["TESTING"] = True
-
-    assert response.status_code == 400
-
-
-def test_es_endpoint_direccion_reconoce_prefijos():
-    for endpoint in (
-        "main.usuarios",
-        "main.backups",
-        "main.crear_backup",
-        "main.restaurar",
-    ):
-        assert autenticacion._es_endpoint_direccion(endpoint) is True
-    assert autenticacion._es_endpoint_direccion("main.index") is False
-
-
-def test_lectura_permitida_solo_en_get(app):
-    with app.test_request_context("/", method="GET"):
-        assert autenticacion._lectura_permitida("main.index") is True
-        assert autenticacion._lectura_permitida("main.aulas") is False
-    with app.test_request_context("/", method="POST"):
-        assert autenticacion._lectura_permitida("main.index") is False
-
-
-def test_autorizar_rol_permite_perfil(app):
-    usuario = crear_usuario("rol_perfil", "clave-segura", "docente")
-
-    autenticacion._autorizar_rol(usuario, "main.perfil")
-
-
-def test_autorizar_rol_bloquea_docente_en_post(app):
-    usuario = crear_usuario("rol_docente", "clave-segura", "docente")
-
-    with app.test_request_context("/", method="GET"), pytest.raises(Forbidden):
-        autenticacion._autorizar_rol(usuario, "main.aulas")
-
-
-def test_autorizar_rol_bloquea_secretaria_en_usuarios(app):
-    usuario = crear_usuario("rol_secretaria", "clave-segura", "secretaria")
-
-    with pytest.raises(Forbidden):
-        autenticacion._autorizar_rol(usuario, "main.usuarios")
-
-
-def test_auth_redirige_al_login_sin_sesion(app, client):
-    app.config["AUTH_ENABLED"] = True
-    try:
-        response = client.get("/")
-    finally:
-        app.config["AUTH_ENABLED"] = False
-
-    assert response.status_code == 302
-
-
 def test_listado_docentes_pagina_conserva_filtros(client, app):
     nombres = [f"Docente {indice}" for indice in range(3)]
     db.session.add_all([Docente(nombre=nombre) for nombre in nombres])
@@ -1152,133 +919,6 @@ def test_listado_docentes_pagina_conserva_filtros(client, app):
 
     assert response.status_code == 200
     assert "page=2" in response.get_data(as_text=True)
-
-
-def test_login_get_renderiza(client):
-    response = client.get("/login")
-
-    assert response.status_code == 200
-
-
-def test_logout_cierra_sesion(client):
-    response = client.get("/logout")
-
-    assert response.status_code == 302
-
-
-def test_perfil_cambia_password(client, app):
-    usuario = crear_usuario("perfil_cambia", "clave-vieja", "direccion")
-    iniciar_sesion(client, "perfil_cambia", "clave-vieja")
-
-    response = client.post(
-        "/perfil",
-        data={
-            "password_actual": "clave-vieja",
-            "password_nueva": "clave-nueva",
-            "password_confirmacion": "clave-nueva",
-        },
-    )
-
-    assert response.status_code == 302
-    db.session.expire_all()
-    actualizado = db.session.get(Usuario, usuario.id_usuario)
-    assert actualizado.check_password("clave-nueva") is True
-
-
-def test_perfil_rechaza_password_actual_incorrecta(client, app):
-    crear_usuario("perfil_actual", "clave-vieja", "direccion")
-    iniciar_sesion(client, "perfil_actual", "clave-vieja")
-
-    response = client.post(
-        "/perfil",
-        data={
-            "password_actual": "incorrecta",
-            "password_nueva": "clave-nueva",
-            "password_confirmacion": "clave-nueva",
-        },
-        follow_redirects=True,
-    )
-
-    assert "actual no es correcta" in response.get_data(as_text=True)
-
-
-def test_perfil_rechaza_confirmacion_distinta(client, app):
-    crear_usuario("perfil_confirma", "clave-vieja", "direccion")
-    iniciar_sesion(client, "perfil_confirma", "clave-vieja")
-
-    response = client.post(
-        "/perfil",
-        data={
-            "password_actual": "clave-vieja",
-            "password_nueva": "clave-nueva",
-            "password_confirmacion": "otra-clave",
-        },
-        follow_redirects=True,
-    )
-
-    assert "no coinciden" in response.get_data(as_text=True)
-
-
-def test_formulario_nuevo_usuario(client):
-    response = client.get("/usuarios/nuevo")
-
-    assert response.status_code == 200
-
-
-def test_nuevo_usuario_crea(client, app):
-    response = client.post(
-        "/usuarios/nuevo",
-        data={
-            "nombre": "usuario_nuevo",
-            "password": "clave-segura",
-            "rol": "docente",
-        },
-    )
-
-    assert response.status_code == 302
-    assert Usuario.query.filter_by(nombre="usuario_nuevo").one()
-
-
-def test_editar_usuario_rechaza_duplicado(client, app):
-    usuario = crear_usuario("edit_dup", "clave-segura", "docente")
-    crear_usuario("existente", "clave-segura", "docente")
-
-    response = client.post(
-        f"/usuarios/{usuario.id_usuario}/editar",
-        data={"nombre": "existente", "rol": "docente"},
-    )
-
-    assert response.status_code == 200
-    assert "Ya existe" in response.get_data(as_text=True)
-
-
-def test_editar_usuario_actualiza(client, app):
-    usuario = crear_usuario("edit_ok", "clave-vieja", "docente")
-
-    response = client.post(
-        f"/usuarios/{usuario.id_usuario}/editar",
-        data={
-            "nombre": "edit_ok",
-            "rol": "secretaria",
-            "activo": "on",
-            "password": "clave-nueva",
-        },
-    )
-
-    assert response.status_code == 302
-    db.session.expire_all()
-    actualizado = db.session.get(Usuario, usuario.id_usuario)
-    assert actualizado.rol == "secretaria"
-    assert actualizado.check_password("clave-nueva") is True
-
-
-def test_eliminar_usuario_borra(client, app):
-    usuario = crear_usuario("usuario_borrar", "clave-segura", "docente")
-
-    response = client.post(f"/usuarios/{usuario.id_usuario}/eliminar")
-
-    assert response.status_code == 302
-    assert db.session.get(Usuario, usuario.id_usuario) is None
 
 
 def test_calendario_renderiza(client, carrera_materia_periodo):
@@ -1457,35 +1097,6 @@ def test_nuevo_periodo_invalido_redirige(client):
     response = client.post("/periodos", data={"nombre": ""})
 
     assert response.status_code == 302
-
-
-def test_listado_usuarios(client, app):
-    crear_usuario("usuario_lista", "clave-segura", "docente")
-
-    response = client.get("/usuarios")
-
-    assert response.status_code == 200
-    assert "usuario_lista" in response.get_data(as_text=True)
-
-
-def test_formulario_editar_usuario(client, app):
-    usuario = crear_usuario("usuario_form", "clave-segura", "docente")
-
-    response = client.get(f"/usuarios/{usuario.id_usuario}/editar")
-
-    assert response.status_code == 200
-
-
-def test_no_puede_eliminar_su_propio_usuario(client, app):
-    usuario = crear_usuario("usuario_propio", "clave-segura", "direccion")
-    iniciar_sesion(client, "usuario_propio", "clave-segura")
-
-    response = client.post(
-        f"/usuarios/{usuario.id_usuario}/eliminar", follow_redirects=True
-    )
-
-    assert "propio usuario" in response.get_data(as_text=True)
-    assert db.session.get(Usuario, usuario.id_usuario) is not None
 
 
 def test_nuevo_docente_rechaza_legajo_duplicado(client, app):

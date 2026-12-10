@@ -9,7 +9,7 @@ import time
 from datetime import datetime
 from typing import Any
 
-from flask import current_app, g, has_request_context, session
+from flask import current_app
 
 from core.constantes import (
     ESPERA_BLOQUEO_BASE,
@@ -18,7 +18,7 @@ from core.constantes import (
 )
 from core.paths import get_data_path
 from core.registro import obtener_logger
-from data.modelos import AuditoriaBackup, Usuario, db
+from data.modelos import AuditoriaBackup, db
 
 LOGGER = obtener_logger()
 HORAS_RESPALDO_AUTOMATICO = 24
@@ -76,14 +76,7 @@ def _registrar_auditoria_backup(
         archivo: Nombre del archivo de respaldo.
         detalle: Texto adicional opcional.
     """
-    usuario = None
-    if has_request_context():
-        usuario = getattr(g, "usuario", None)
-        if not usuario and session.get("usuario_id"):
-            usuario = db.session.get(Usuario, session["usuario_id"])
     registro = AuditoriaBackup(
-        id_usuario=usuario.id_usuario if usuario else None,
-        usuario_nombre=usuario.nombre if usuario else "sistema",
         accion=accion,
         archivo=archivo,
         detalle=detalle,

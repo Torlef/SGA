@@ -14,7 +14,6 @@ def _crear(
     monkeypatch,
     *,
     secret="clave-de-prueba",
-    admin_password="admin-de-prueba",
 ):
     """Crea la aplicacion con rutas temporales y variables controladas."""
     import app as app_module
@@ -26,10 +25,6 @@ def _crear(
         monkeypatch.delenv("SGA_SECRET_KEY", raising=False)
     else:
         monkeypatch.setenv("SGA_SECRET_KEY", secret)
-    if admin_password is None:
-        monkeypatch.delenv("SGA_ADMIN_PASSWORD", raising=False)
-    else:
-        monkeypatch.setenv("SGA_ADMIN_PASSWORD", admin_password)
     return app_module.create_app()
 
 
@@ -91,22 +86,6 @@ def test_create_app_sin_secret_genera_clave(tmp_path, monkeypatch):
 
     assert aplicacion.config["SECRET_KEY"]
     assert "SGA_SECRET_KEY no está definida" in _log(tmp_path)
-
-
-def test_create_app_genera_password_inicial(tmp_path, monkeypatch):
-    _crear(tmp_path, monkeypatch, admin_password=None)
-
-    assert "Contraseña inicial generada" in _log(tmp_path)
-
-
-def test_create_app_no_duplica_admin(tmp_path, monkeypatch):
-    from data.modelos import Usuario
-
-    _crear(tmp_path, monkeypatch)
-    aplicacion = _crear(tmp_path, monkeypatch)
-
-    with aplicacion.app_context():
-        assert Usuario.query.count() == 1
 
 
 def test_advertir_duplicados_registra_aviso(tmp_path, monkeypatch):

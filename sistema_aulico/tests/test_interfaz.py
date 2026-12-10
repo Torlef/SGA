@@ -265,6 +265,7 @@ def test_menu_agrupa_secciones_y_muestra_carreras(client, seed_data):
     assert "Programación" in html
     assert "Exportar CSV" in html
     assert 'href="/carreras"' in html
+    assert 'class="encabezado-pagina"' in html
 
 
 def test_menu_abre_el_grupo_activo_y_muestra_logo(client, seed_data):
@@ -274,18 +275,36 @@ def test_menu_abre_el_grupo_activo_y_muestra_logo(client, seed_data):
     assert 'aria-expanded="true"' in html
     assert "UNRN" in html
     assert "&copy; 2026 UNRN" in html
+    assert 'class="tabla-scroll"' in html
 
 
-def test_interfaz_ofrece_temas_y_accesibilidad(client, seed_data):
+def test_interfaz_ofrece_temas_claro_y_oscuro(client, seed_data):
     html = client.get("/locaciones").get_data(as_text=True)
 
     assert 'id="selectorTema"' in html
-    assert "Automático" in html
-    assert "Oscuro" in html
-    assert "Alto contraste" in html
+    assert 'role="switch"' in html
+    assert 'aria-checked="false"' in html
+    assert "Activar tema oscuro" in html
+    assert "theme-icon-sol" in html
+    assert "theme-icon-luna" in html
+    assert "Automático" not in html
+    assert "Alto contraste" not in html
+    assert "sga-tema" in html
+
+
+def test_interfaz_accesibilidad(client, seed_data):
+    html = client.get("/locaciones").get_data(as_text=True)
+
     assert '[data-theme="dark"]' in html
     assert 'aria-live="polite"' in html
     assert "prefers-reduced-motion" in html
+
+
+def test_logo_unrn_visible_en_tema_oscuro(client, seed_data):
+    html = client.get("/").get_data(as_text=True)
+
+    assert "filter: brightness(0) invert(1)" in html
+    assert "height: 50px" in html
 
 
 def test_calendario_ofrece_exportacion_ics(
@@ -296,6 +315,8 @@ def test_calendario_ofrece_exportacion_ics(
     assert "Exportar .ics" in html
     assert "/calendario/exportar.ics" in html
     assert "Imprimir" in html
+    assert "--fc-page-bg-color" in html
+    assert "--fc-button-bg-color" in html
 
 
 def test_calendario_con_filtro_genera_url_ics(client, seed_data):

@@ -1,24 +1,28 @@
 {% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina, estado_vacio %}
 {% block title %}Materias en Sin carrera{% endblock %}
 {% block content %}
-<h1>Materias en “Sin carrera”</h1>
-<p style="color:#666; margin-bottom:16px;">
+{{ encabezado_pagina('Materias en “Sin carrera”') }}
+<p class="texto-ayuda-inferior">
   Movelas a una carrera real. Si la carrera destino ya tiene una materia con
   el mismo código o nombre, se fusionan y se conservan las asignaciones y los
   docentes.
 </p>
 
 {% if not materias %}
-<div class="card" style="text-align:center; color:#2e7d32; padding:40px;">
-  No hay materias en “Sin carrera”.
-</div>
+{{ estado_vacio(
+  "No hay materias en “Sin carrera”",
+  "Todas las materias tienen una carrera asignada.",
+  tipo="exito"
+) }}
 {% else %}
 <form method="POST" action="{{ url_for('main.reasignar_materias_carrera') }}">
   <div class="card">
-    <table>
+    <div class="tabla-scroll">
+      <table>
       <thead>
         <tr>
-          <th><input type="checkbox" id="seleccionar-todas"></th>
+          <th><input type="checkbox" id="seleccionar-todas" class="ancho-auto"></th>
           <th>Código</th>
           <th>Materia</th>
           <th>Asignaciones</th>
@@ -27,21 +31,22 @@
       <tbody>
         {% for materia in materias %}
         <tr>
-          <td><input type="checkbox" name="ids" value="{{ materia.idMateria }}" class="materia-check"></td>
+          <td><input type="checkbox" name="ids" value="{{ materia.idMateria }}" class="materia-check ancho-auto" aria-label="Seleccionar {{ materia.nombre }}"></td>
           <td>{{ materia.codigoSiu or '—' }}</td>
           <td>
             <strong>{{ materia.nombre }}</strong><br>
-            <small style="color:#888;">{{ materia.regimen }}{% if materia.cupo %} · cupo {{ materia.cupo }}{% endif %}</small>
+            <small class="texto-suave">{{ materia.regimen }}{% if materia.cupo %} · cupo {{ materia.cupo }}{% endif %}</small>
           </td>
           <td>{{ conteos.get(materia.idMateria, 0) }}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
+    </div>
   </div>
 
-  <div style="display:flex; gap:10px; margin-top:20px; align-items:flex-end; flex-wrap:wrap;">
-    <div class="form-group" style="min-width:320px; margin-bottom:10px;">
+  <div class="acciones acciones-alineadas separacion-superior-amplia">
+    <div class="form-group campo-ancho-medio">
       <label>Carrera destino</label>
       <select name="idCarreraDestino" required>
         <option value="">Seleccioná una carrera</option>

@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 VERSION_PRODUCTO = "1.0.0"
 
 TIPOS_USO_VALIDOS = {"grado", "posgrado", "evento"}
 MODALIDADES_VALIDAS = {"presencial", "virtual", "hibrida"}
 CUPO_MAXIMO = 200
-ROLES_VALIDOS = {"direccion", "secretaria", "docente"}
 DIAS_POR_SEMANA = 7
 SEGUNDOS_POR_HORA = 3600
 MAX_EQUIPAMIENTO_ITEM = 20
@@ -23,12 +20,8 @@ PAGINACION_POR_DEFECTO = 25
 PAGINACION_MAXIMA = 100
 FRECUENCIAS_VALIDAS = {1, 2, 3, 4}
 MAXIMO_SESIONES = 20
-LOGIN_VENTANA_SEGUNDOS = 300
-LOGIN_INTENTOS_DEFECTO = 5
-LOGIN_BLOQUEO_SEGUNDOS = 300
 LONGITUD_TOKEN_CSRF = 32
 LONGITUD_TOKEN_IMPORTACION = 16
-LONGITUD_MINIMA_PASSWORD = 8
 LIMITE_SUBIDA_MB = 10
 CAPACIDAD_AULA_PREDETERMINADA = 30
 CUPO_PREDETERMINADO = 30
@@ -37,12 +30,3 @@ FIN_PRIMER_CUATRIMESTRE = 30
 FIN_SEGUNDO_CUATRIMESTRE = 31
 INICIO_HORA_ISO = 11
 FIN_HORA_ISO = 16
-ENDPOINTS_SOLO_LECTURA = {
-    "main.index",
-    "main.calendario",
-    "main.api_asignaciones_json",
-    "main.conflictos",
-    "main.exportar_csv",
-}
-ENDPOINTS_PERFIL = {"main.perfil"}
-INTENTOS_LOGIN: dict[str, dict[str, Any]] = {}

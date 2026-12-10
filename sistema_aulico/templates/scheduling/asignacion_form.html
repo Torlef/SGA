@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina, resumen_errores, error_campo %}
 {% block title %}{{ 'Editar' if asignacion else 'Nueva' }} Asignación{% endblock %}
 {% block content %}
 {% set v = valores %}
@@ -31,75 +32,81 @@
 {% set fecha_evento_actual = v.get('fecha_evento', '') if v else (asignacion.fecha_inicio if evento_unico else '') %}
 {% set dias_virtuales_actuales = v.getlist('dias_virtuales') if v and v.getlist is defined else ((asignacion.dias_virtuales or '').split(',') if asignacion and asignacion.dias_virtuales else []) %}
 
-<h1>{{ 'Editar' if asignacion else 'Nueva' }} Asignación</h1>
+{{ encabezado_pagina(('Editar' if asignacion else 'Nueva') ~ ' Asignación') }}
 
-<div style="display:grid; grid-template-columns: 2fr 1fr; gap:20px;">
+<div class="rejilla-principal">
 <div class="card">
   <form method="POST" id="form-asignacion"
         data-sugerencias-url="{{ url_for('main.api_sugerir_aulas') }}">
 
+    {{ resumen_errores(errores_resumen) }}
+
     <div class="form-row">
       <div class="form-group">
-        <label>Tipo de uso *</label>
-        <select name="tipo_uso" id="tipo_uso" required onchange="toggleCodigo()">
+        <label for="tipo_uso">Tipo de uso *</label>
+        <select name="tipo_uso" id="tipo_uso" required data-change="toggleCodigo"{% if errores_campos.get('tipo_uso') %} aria-invalid="true" aria-describedby="error-tipo_uso"{% endif %}>
           <option value="grado"    {{ 'selected' if tipo_uso_actual == 'grado' }}>Grado</option>
           <option value="posgrado" {{ 'selected' if tipo_uso_actual == 'posgrado' }}>Posgrado</option>
           <option value="evento"   {{ 'selected' if tipo_uso_actual == 'evento' }}>Evento / Conferencia</option>
         </select>
+        {{ error_campo(errores_campos, 'tipo_uso') }}
       </div>
       <div class="form-group">
-        <label>Docente responsable</label>
-        <select name="id_docente" id="id_docente" onchange="toggleDocenteLibre()">
+        <label for="id_docente">Docente responsable</label>
+        <select name="id_docente" id="id_docente" data-change="toggleDocenteLibre"{% if errores_campos.get('id_docente') %} aria-invalid="true" aria-describedby="error-id_docente"{% endif %}>
           <option value="">Otro / no registrado</option>
           {% for d in docentes %}
           <option value="{{ d.id_docente }}" {{ 'selected' if id_docente_actual|string == d.id_docente|string }}>{{ d.nombre }}{% if not d.activo %} (inactivo){% endif %}</option>
           {% endfor %}
         </select>
-        <small style="color:#888;">Elegí un docente registrado para validar su disponibilidad.</small>
+        <small class="texto-suave">Elegí un docente registrado para validar su disponibilidad.</small>
+        {{ error_campo(errores_campos, 'id_docente') }}
       </div>
     </div>
 
     <div class="form-group" id="docente-libre-wrap">
-      <label>Nombre del docente no registrado</label>
+      <label for="docente_responsable">Nombre del docente no registrado</label>
       <input type="text" name="docente_responsable" id="docente_responsable"
              value="{{ docente_responsable_actual or '' }}"
-             placeholder="Nombre del docente">
-      <small style="color:#888;">Solo se usa cuando el docente no está registrado.</small>
+             placeholder="Nombre del docente"{% if errores_campos.get('id_docente') %} aria-invalid="true" aria-describedby="error-id_docente"{% endif %}>
+      <small class="texto-suave">Solo se usa cuando el docente no está registrado.</small>
+      {{ error_campo(errores_campos, 'id_docente') }}
     </div>
 
     {% set evento_unico = asignacion and asignacion.tipo_uso == 'evento' and asignacion.fecha_inicio == asignacion.fecha_fin %}
-    <div class="form-group" id="campo-evento-unico" style="display:none;">
-      <label style="display:flex; align-items:center; gap:8px;">
-        <input type="checkbox" name="evento_dia_especifico" id="evento_dia_especifico"
-               {{ 'checked' if evento_dia_actual }} onchange="toggleEventoUnico()">
+    <div class="form-group oculto" id="campo-evento-unico">
+      <label class="fila-compacta">
+        <input type="checkbox" name="evento_dia_especifico" id="evento_dia_especifico" class="ancho-auto"
+               {{ 'checked' if evento_dia_actual }} data-change="toggleEventoUnico">
         Evento de un solo día
       </label>
-      <div id="fecha-evento-unica" style="display:none; margin-top:8px;">
-        <label>Fecha del evento *</label>
+      <div id="fecha-evento-unica" class="oculto separacion-superior-chica">
+        <label for="fecha_evento">Fecha del evento *</label>
         <input type="date" name="fecha_evento" id="fecha_evento"
                value="{{ fecha_evento_actual or '' }}"
-               onchange="toggleEventoUnico()">
-        <small style="color:#888;">Se usa solo esa fecha. El aula elegida se aplica a ese día.</small>
+               data-change="toggleEventoUnico"{% if errores_campos.get('fecha_evento') %} aria-invalid="true" aria-describedby="error-fecha_evento"{% endif %}>
+        <small class="texto-suave">Se usa solo esa fecha. El aula elegida se aplica a ese día.</small>
+        {{ error_campo(errores_campos, 'fecha_evento') }}
       </div>
     </div>
 
     <div class="form-row">
       <div class="form-group" id="campo-materia">
-        <label>Código de materia</label>
-        <input type="text" name="materia_codigo" list="materias-disponibles" autocomplete="off"
-               oninput="sugerirModalidadMateria()"
+        <label for="materia_codigo">Código de materia</label>
+        <input type="text" name="materia_codigo" id="materia_codigo" list="materias-disponibles" autocomplete="off"
+               data-input="sugerirModalidadMateria"
                value="{{ materia_codigo_actual or '' }}" placeholder="Ej: INF301">
-        <small id="materia-modalidad" style="color:#888;"></small>
+        <small id="materia-modalidad" class="texto-suave"></small>
       </div>
       <div class="form-group" id="campo-evento">
-        <label>Código / descripción del evento</label>
-        <input type="text" name="evento_codigo" value="{{ evento_codigo_actual or '' }}" placeholder="Ej: CONGRESO2026">
+        <label for="evento_codigo">Código / descripción del evento</label>
+        <input type="text" name="evento_codigo" id="evento_codigo" value="{{ evento_codigo_actual or '' }}" placeholder="Ej: CONGRESO2026">
       </div>
     </div>
 
     <div class="form-group">
-      <label>Período *</label>
-      <select name="idPeriodo" id="idPeriodo" required onchange="autocompletarFechas()">
+      <label for="idPeriodo">Período *</label>
+      <select name="idPeriodo" id="idPeriodo" required data-change="autocompletarFechas"{% if errores_campos.get('idPeriodo') %} aria-invalid="true" aria-describedby="error-idPeriodo"{% endif %}>
         <option value="">Seleccionar período...</option>
         {% for periodo in periodos %}
         <option value="{{ periodo.idPeriodo }}"
@@ -110,32 +117,36 @@
         </option>
         {% endfor %}
       </select>
-      <small style="color:#888;">Al elegirlo se completan las fechas del período si están vacías.</small>
+      <small class="texto-suave">Al elegirlo se completan las fechas del período si están vacías.</small>
+      {{ error_campo(errores_campos, 'idPeriodo') }}
     </div>
 
     <div class="form-row">
       <div class="form-group">
-        <label>Fecha inicio *</label>
-        <input type="date" name="fecha_inicio" id="fecha_inicio" required value="{{ fecha_inicio_actual or '' }}">
+        <label for="fecha_inicio">Fecha inicio *</label>
+        <input type="date" name="fecha_inicio" id="fecha_inicio" required value="{{ fecha_inicio_actual or '' }}"{% if errores_campos.get('fecha_inicio') %} aria-invalid="true" aria-describedby="error-fecha_inicio"{% endif %}>
+        {{ error_campo(errores_campos, 'fecha_inicio') }}
       </div>
       <div class="form-group">
-        <label>Fecha fin *</label>
-        <input type="date" name="fecha_fin" id="fecha_fin" required value="{{ fecha_fin_actual or '' }}">
+        <label for="fecha_fin">Fecha fin *</label>
+        <input type="date" name="fecha_fin" id="fecha_fin" required value="{{ fecha_fin_actual or '' }}"{% if errores_campos.get('fecha_fin') %} aria-invalid="true" aria-describedby="error-fecha_fin"{% endif %}>
+        {{ error_campo(errores_campos, 'fecha_fin') }}
       </div>
     </div>
 
     <div class="form-row">
       <div class="form-group">
-        <label>Modalidad *</label>
-        <select name="modalidad" id="modalidad" onchange="modalidadTocada = true; aplicarModalidad()">
+        <label for="modalidad">Modalidad *</label>
+        <select name="modalidad" id="modalidad" data-change="cambiarModalidad"{% if errores_campos.get('modalidad') %} aria-invalid="true" aria-describedby="error-modalidad"{% endif %}>
           <option value="presencial" {{ 'selected' if modalidad_actual == 'presencial' }}>Presencial</option>
           <option value="virtual" {{ 'selected' if modalidad_actual == 'virtual' }}>Virtual</option>
           <option value="hibrida" {{ 'selected' if modalidad_actual == 'hibrida' }}>Híbrida</option>
         </select>
+        {{ error_campo(errores_campos, 'modalidad') }}
       </div>
       <div class="form-group">
-        <label>Aula</label>
-        <select name="id_aula" id="id_aula" onchange="buscarSugerencias()">
+        <label for="id_aula">Aula</label>
+        <select name="id_aula" id="id_aula" data-change="buscarSugerencias"{% if errores_campos.get('id_aula') %} aria-invalid="true" aria-describedby="error-id_aula"{% endif %}>
           <option value="" id="aula-sin-opcion">Sin aula (virtual)</option>
           {% for a in aulas %}
           <option value="{{ a.id_aula }}" {{ 'selected' if id_aula_actual|string == a.id_aula|string }}>
@@ -143,103 +154,109 @@
           </option>
           {% endfor %}
         </select>
-        <small id="aula-hint" style="color:#888;"></small>
+        <small id="aula-hint" class="texto-suave"></small>
+        {{ error_campo(errores_campos, 'id_aula') }}
       </div>
     </div>
 
-    <div id="dias-virtuales-wrap" style="display:none; margin-bottom:14px;">
+    <div id="dias-virtuales-wrap" class="oculto separacion-inferior-14">
       <label>Días virtuales de la cursada híbrida</label>
       <div class="dias-virtuales-grid">
         {% for num, nombre in dias_semana %}
         <label class="dia-virtual-opcion" data-dia="{{ num }}">
           <input type="checkbox" name="dias_virtuales" value="{{ num }}"
                  {{ 'checked' if num|string in dias_virtuales_actuales }}
-                 onchange="actualizarResumenDias()">
+                 data-change="actualizarResumenDias">
           <span>{{ nombre }}</span>
           <span class="estado-dia">Presencial</span>
         </label>
         {% endfor %}
       </div>
-      <small style="color:#888;">Los días no marcados se consideran presenciales. Si todos los días son virtuales, usá la modalidad Virtual.</small>
+      <small class="texto-suave">Los días no marcados se consideran presenciales. Si todos los días son virtuales, usá la modalidad Virtual.</small>
     </div>
 
-    <h2 style="margin:20px 0 12px;">Días y horarios de la clase</h2>
-    <p style="color:#666; margin-top:0; font-size:0.9rem;">
+    <h2 class="titulo-seccion">Días y horarios de la clase</h2>
+    <p class="texto-ayuda-sin-superior">
       Podés agregar otro día para la misma cursada. Cada día se guarda como una
       sesión independiente con la misma materia, período y docente.
     </p>
+    {{ error_campo(errores_campos, 'dias_extra') }}
     <div id="dias-clase">
-      <div class="fila-dia" style="display:grid; grid-template-columns:1.2fr 1fr 1fr 90px; gap:10px; align-items:end; margin-bottom:10px;">
-        <div class="form-group" style="margin:0;">
-          <label>Día de la semana *</label>
-          <select name="dia_semana" required id="dia_semana" onchange="actualizarResumenDias(); buscarSugerencias();">
+      <div class="fila-dia">
+        <div class="form-group sin-margen">
+          <label for="dia_semana">Día de la semana *</label>
+          <select name="dia_semana" required id="dia_semana" data-change="actualizarResumenDias buscarSugerencias"{% if errores_campos.get('dia_semana') %} aria-invalid="true" aria-describedby="error-dia_semana"{% endif %}>
             {% for num, nombre in dias_semana %}
             <option value="{{ num }}" {{ 'selected' if dia_actual == num }}>{{ nombre }}</option>
             {% endfor %}
           </select>
+          {{ error_campo(errores_campos, 'dia_semana') }}
         </div>
-        <div class="form-group" style="margin:0;">
-          <label>Hora inicio *</label>
-          <input type="time" name="hora_inicio" required id="hora_inicio" onchange="buscarSugerencias()"
-                 value="{{ hora_inicio_actual or '' }}">
+        <div class="form-group sin-margen">
+          <label for="hora_inicio">Hora inicio *</label>
+          <input type="time" name="hora_inicio" required id="hora_inicio" data-change="buscarSugerencias"
+                 value="{{ hora_inicio_actual or '' }}"{% if errores_campos.get('hora_inicio') %} aria-invalid="true" aria-describedby="error-hora_inicio"{% endif %}>
+          {{ error_campo(errores_campos, 'hora_inicio') }}
         </div>
-        <div class="form-group" style="margin:0;">
-          <label>Hora fin *</label>
-          <input type="time" name="hora_fin" required id="hora_fin" onchange="buscarSugerencias()"
-                 value="{{ hora_fin_actual or '' }}">
+        <div class="form-group sin-margen">
+          <label for="hora_fin">Hora fin *</label>
+          <input type="time" name="hora_fin" required id="hora_fin" data-change="buscarSugerencias"
+                 value="{{ hora_fin_actual or '' }}"{% if errores_campos.get('hora_fin') %} aria-invalid="true" aria-describedby="error-hora_fin"{% endif %}>
+          {{ error_campo(errores_campos, 'hora_fin') }}
         </div>
         <div></div>
       </div>
 
       {% for extra in dias_extra %}
-      <div class="fila-dia fila-dia-extra" style="display:grid; grid-template-columns:1.2fr 1fr 1fr 90px; gap:10px; align-items:end; margin-bottom:10px;">
-        <div class="form-group" style="margin:0;">
+      <div class="fila-dia fila-dia-extra">
+        <div class="form-group sin-margen">
           <label>Día adicional</label>
-          <select name="dia_semana_extra[]" onchange="actualizarResumenDias(); buscarSugerencias();">
+          <select name="dia_semana_extra[]" data-change="actualizarResumenDias buscarSugerencias" aria-label="Día adicional">
             {% for num, nombre in dias_semana %}
             <option value="{{ num }}" {{ 'selected' if extra.dia_semana|string == num|string }}>{{ nombre }}</option>
             {% endfor %}
           </select>
         </div>
-        <div class="form-group" style="margin:0;">
+        <div class="form-group sin-margen">
           <label>Hora inicio *</label>
-          <input type="time" name="hora_inicio_extra[]" value="{{ extra.hora_inicio }}" onchange="buscarSugerencias()">
+          <input type="time" name="hora_inicio_extra[]" value="{{ extra.hora_inicio }}" data-change="buscarSugerencias" aria-label="Hora de inicio">
         </div>
-        <div class="form-group" style="margin:0;">
+        <div class="form-group sin-margen">
           <label>Hora fin *</label>
-          <input type="time" name="hora_fin_extra[]" value="{{ extra.hora_fin }}" onchange="buscarSugerencias()">
+          <input type="time" name="hora_fin_extra[]" value="{{ extra.hora_fin }}" data-change="buscarSugerencias" aria-label="Hora de fin">
         </div>
         <button type="button" class="btn btn-danger btn-sm"
-                onclick="this.closest('.fila-dia').remove(); actualizarResumenDias();">Quitar</button>
+                data-quitar=".fila-dia" data-despues="actualizarResumenDias">Quitar</button>
       </div>
       {% endfor %}
     </div>
-    <button type="button" class="btn btn-secondary btn-sm" style="margin-bottom:16px;"
-            onclick="agregarDiaClase()">+ Agregar otro día</button>
+    <button type="button" class="btn btn-secondary btn-sm separacion-inferior" data-accion="agregarDiaClase">+ Agregar otro día</button>
 
     <div class="form-row">
       <div class="form-group">
-        <label>Cantidad estimada de asistentes *</label>
+        <label for="cantidad_asistentes">Cantidad estimada de asistentes *</label>
         <input type="number" name="cantidad_asistentes" required min="1" max="{{ cupo_maximo }}" id="cantidad_asistentes"
-               onchange="buscarSugerencias()"
-               value="{{ cantidad_actual or '' }}">
+               data-change="buscarSugerencias"
+               value="{{ cantidad_actual or '' }}"{% if errores_campos.get('cantidad_asistentes') %} aria-invalid="true" aria-describedby="error-cantidad_asistentes"{% endif %}>
+        {{ error_campo(errores_campos, 'cantidad_asistentes') }}
       </div>
       <div class="form-group">
-        <label>Frecuencia de la clase</label>
-        <select name="frecuencia_semanas">
+        <label for="frecuencia_semanas">Frecuencia de la clase</label>
+        <select name="frecuencia_semanas" id="frecuencia_semanas"{% if errores_campos.get('frecuencia_semanas') %} aria-invalid="true" aria-describedby="error-frecuencia_semanas"{% endif %}>
           <option value="1" {{ 'selected' if frecuencia_actual == 1 }}>Semanal</option>
           <option value="2" {{ 'selected' if frecuencia_actual == 2 }}>Bisemanal (cada 2 semanas)</option>
           <option value="3" {{ 'selected' if frecuencia_actual == 3 }}>Trisemanal (cada 3 semanas)</option>
           <option value="4" {{ 'selected' if frecuencia_actual == 4 }}>Cada 4 semanas</option>
         </select>
-        <small style="color:#888;">La clase se repite cada 7, 14, 21 o 28 días.</small>
+        <small class="texto-suave">La clase se repite cada 7, 14, 21 o 28 días.</small>
+        {{ error_campo(errores_campos, 'frecuencia_semanas') }}
       </div>
     </div>
 
     <div class="form-row-3">
       <div class="form-group">
-        <label>Tipo de comisión</label>
-        <select name="tipoComision">
+        <label for="tipoComision">Tipo de comisión</label>
+        <select name="tipoComision" id="tipoComision">
           <option value="">Sin especificar</option>
           <option value="Teórico" {{ 'selected' if tipo_comision_actual == 'Teórico' }}>Teórico</option>
           <option value="Práctico" {{ 'selected' if tipo_comision_actual == 'Práctico' }}>Práctico</option>
@@ -247,12 +264,13 @@
         </select>
       </div>
       <div class="form-group">
-        <label>Cupo</label>
-        <input type="number" name="cupo" min="1" max="{{ cupo_maximo }}" value="{{ cupo_actual or '' }}" placeholder="Opcional">
+        <label for="cupo">Cupo</label>
+        <input type="number" name="cupo" id="cupo" min="1" max="{{ cupo_maximo }}" value="{{ cupo_actual or '' }}" placeholder="Opcional"{% if errores_campos.get('cupo') %} aria-invalid="true" aria-describedby="error-cupo"{% endif %}>
+        {{ error_campo(errores_campos, 'cupo') }}
       </div>
       <div class="form-group">
-        <label>Promociona</label>
-        <select name="promociona" id="promociona" onchange="toggleNotaPromocion()">
+        <label for="promociona">Promociona</label>
+        <select name="promociona" id="promociona" data-change="toggleNotaPromocion">
           <option value="">Sin especificar</option>
           <option value="SI" {{ 'selected' if promociona_actual == 'SI' }}>Sí</option>
           <option value="NO" {{ 'selected' if promociona_actual == 'NO' }}>No</option>
@@ -262,45 +280,48 @@
 
     <div class="form-row">
       <div class="form-group">
-        <label>Auxiliar</label>
-        <select name="id_auxiliar" id="id_auxiliar" onchange="toggleAuxiliarLibre()">
+        <label for="id_auxiliar">Auxiliar</label>
+        <select name="id_auxiliar" id="id_auxiliar" data-change="toggleAuxiliarLibre"{% if errores_campos.get('id_auxiliar') %} aria-invalid="true" aria-describedby="error-id_auxiliar"{% endif %}>
           <option value="">Otro / no registrado</option>
           {% for d in docentes %}
           <option value="{{ d.id_docente }}" {{ 'selected' if id_auxiliar_actual|string == d.id_docente|string }}>{{ d.nombre }}{% if not d.activo %} (inactivo){% endif %}</option>
           {% endfor %}
         </select>
-        <small style="color:#888;">Elegí un auxiliar registrado o cargá el nombre abajo.</small>
+        <small class="texto-suave">Elegí un auxiliar registrado o cargá el nombre abajo.</small>
+        {{ error_campo(errores_campos, 'id_auxiliar') }}
       </div>
       <div class="form-group">
-        <label>Nota de promoción</label>
+        <label for="nota">Nota de promoción</label>
         <input type="text" name="nota" id="nota" value="{{ nota_actual or '' }}" placeholder="Ej: 7">
-        <small id="nota-hint" style="color:#888;">Solo se habilita cuando la materia promociona.</small>
+        <small id="nota-hint" class="texto-suave">Solo se habilita cuando la materia promociona.</small>
       </div>
     </div>
 
     <div class="form-group" id="auxiliar-libre-wrap">
-      <label>Nombre del auxiliar no registrado</label>
+      <label for="auxiliar">Nombre del auxiliar no registrado</label>
       <input type="text" name="auxiliar" id="auxiliar"
              value="{{ auxiliar_actual or '' }}" placeholder="Nombre del auxiliar">
     </div>
 
     <div class="form-group">
-      <label>Link virtual (Zoom, Meet, etc.)</label>
-      <input type="url" name="linkVirtual" value="{{ link_virtual_actual or '' }}" placeholder="https://zoom.us/j/...">
-      <small style="color:#666;">
+      <label for="linkVirtual">Link virtual (Zoom, Meet, etc.)</label>
+      <input type="url" name="linkVirtual" id="linkVirtual" value="{{ link_virtual_actual or '' }}" placeholder="https://zoom.us/j/..."{% if errores_campos.get('linkVirtual') %} aria-invalid="true" aria-describedby="error-linkVirtual"{% endif %}>
+      <small class="texto-suave">
         Para clases virtuales o híbridas. Si falta el link se muestra una advertencia,
         pero la asignación se puede guardar.
       </small>
+      {{ error_campo(errores_campos, 'linkVirtual') }}
     </div>
 
-    <h2 style="margin:20px 0 12px;">Equipamiento requerido (opcional)</h2>
-    <p style="color:#666; margin-top:0; font-size:0.9rem;">
+    <h2 class="titulo-seccion">Equipamiento requerido (opcional)</h2>
+    <p class="texto-ayuda-sin-superior">
       Se usa para RF-16: avisa si el aula no tiene el equipamiento necesario.
     </p>
+    {{ error_campo(errores_campos, 'equipamiento') }}
     <div id="equip-req-container">
       {% for req in requerimientos %}
-      <div class="equip-req-row" style="display:grid; grid-template-columns: 2fr 1fr auto; gap:10px; margin-bottom:8px; align-items:end;">
-        <div class="form-group" style="margin:0;">
+      <div class="equip-req-row">
+        <div class="form-group sin-margen">
           <label>Equipamiento</label>
           <select name="equip_req_id[]">
             <option value="">Seleccionar...</option>
@@ -309,23 +330,22 @@
             {% endfor %}
           </select>
         </div>
-        <div class="form-group" style="margin:0;">
+        <div class="form-group sin-margen">
           <label>Cantidad</label>
           <input type="number" name="equip_req_cantidad[]" min="1" max="20" value="{{ req.cantidad or 1 }}">
         </div>
-        <button type="button" onclick="this.closest('.equip-req-row').remove()" class="btn btn-danger btn-sm">X</button>
+        <button type="button" data-quitar=".equip-req-row" class="btn btn-danger btn-sm" aria-label="Quitar equipamiento">X</button>
       </div>
       {% endfor %}
     </div>
-    <button type="button" onclick="agregarEquipoRequerido()" class="btn btn-secondary btn-sm" style="margin-bottom:16px;">+ Agregar equipamiento</button>
+    <button type="button" data-accion="agregarEquipoRequerido" class="btn btn-secondary btn-sm separacion-inferior">+ Agregar equipamiento</button>
 
-    <div class="form-group" style="display:flex; align-items:center; gap:10px;">
-      <input type="checkbox" name="prioridad_secretaria" id="prio" style="width:auto;"
-             {{ 'checked' if prioridad_actual }}>
-      <label for="prio" style="margin:0;">Autorización de Secretaría Académica (prioridad)</label>
+    <div class="form-group fila">
+      <input type="checkbox" name="prioridad_secretaria" id="prio" {{ 'checked' if prioridad_actual }} class="ancho-auto">
+      <label for="prio" class="sin-margen">Autorización de Secretaría Académica (prioridad)</label>
     </div>
 
-    <div style="display:flex; gap:10px; margin-top:16px;">
+    <div class="acciones separacion-inferior">
       <button type="submit" class="btn btn-primary">{{ 'Guardar cambios' if asignacion else 'Crear asignación' }}</button>
       <a href="{{ url_for('main.index') }}" class="btn btn-secondary">Cancelar</a>
     </div>
@@ -334,22 +354,23 @@
 
 <div class="card" id="panel-sugerencias">
   <h2>[SUGERENCIA] Aulas sugeridas</h2>
-  <p style="font-size:0.85rem; color:#888; margin-top:8px;">
+  <p class="texto-chico-medio texto-ayuda separacion-superior-chica">
     Completá día, horario y cantidad de asistentes para ver aulas disponibles.
   </p>
-  <div id="lista-sugerencias" style="margin-top:12px;"></div>
+  <div id="lista-sugerencias" class="separacion-superior"></div>
 </div>
 </div>
 
 {% if asignacion %}
-<div class="card" style="margin-top:20px;">
+<div class="card separacion-superior">
   <h2>Excepciones de la serie</h2>
-  <p style="font-size:0.88rem; color:#666; margin-bottom:10px;">
+  <p class="texto-ayuda separacion-inferior-chica">
     Cambiá una fecha puntual sin modificar el resto de la serie. Podés
     cancelarla o moverla de aula u horario.
   </p>
   {% if asignacion.excepciones %}
-  <table style="margin-top:8px;">
+  <div class="tabla-scroll separacion-superior-chica">
+    <table>
     <thead>
       <tr>
         <th>Fecha</th>
@@ -389,30 +410,29 @@
       {% endfor %}
     </tbody>
   </table>
+  </div>
   {% else %}
-  <p style="color:#888; font-size:0.9rem;">No hay excepciones cargadas.</p>
+  <p class="texto-ayuda">No hay excepciones cargadas.</p>
   {% endif %}
 
-  <form method="POST"
-        action="{{ url_for('main.agregar_excepcion', id=asignacion.id_asignacion) }}"
-        style="margin-top:16px;">
+  <form method="POST" action="{{ url_for('main.agregar_excepcion', id=asignacion.id_asignacion) }}" class="separacion-superior-16">
     <div class="form-row-3">
       <div class="form-group">
-        <label>Fecha *</label>
-        <input type="date" name="fecha" required
+        <label for="excepcion-fecha">Fecha *</label>
+        <input type="date" name="fecha" id="excepcion-fecha" required
                min="{{ asignacion.fecha_inicio }}"
                max="{{ asignacion.fecha_fin }}">
       </div>
       <div class="form-group">
-        <label>Tipo</label>
-        <select name="tipo">
+        <label for="excepcion-tipo">Tipo</label>
+        <select name="tipo" id="excepcion-tipo">
           <option value="reubicada">Reubicada</option>
           <option value="cancelada">Cancelada</option>
         </select>
       </div>
       <div class="form-group">
-        <label>Aula alternativa</label>
-        <select name="id_aula">
+        <label for="excepcion-aula">Aula alternativa</label>
+        <select name="id_aula" id="excepcion-aula">
           <option value="">Mantener aula</option>
           {% for aula in aulas %}
           <option value="{{ aula.id_aula }}">{{ aula.nombre }} - {{ aula.locacion.nombre }}</option>
@@ -422,17 +442,17 @@
     </div>
     <div class="form-row">
       <div class="form-group">
-        <label>Hora de inicio</label>
-        <input type="time" name="hora_inicio">
+        <label for="excepcion-hora-inicio">Hora de inicio</label>
+        <input type="time" name="hora_inicio" id="excepcion-hora-inicio">
       </div>
       <div class="form-group">
-        <label>Hora de fin</label>
-        <input type="time" name="hora_fin">
+        <label for="excepcion-hora-fin">Hora de fin</label>
+        <input type="time" name="hora_fin" id="excepcion-hora-fin">
       </div>
     </div>
     <div class="form-group">
-      <label>Motivo</label>
-      <input type="text" name="motivo" placeholder="Opcional">
+      <label for="excepcion-motivo">Motivo</label>
+      <input type="text" name="motivo" id="excepcion-motivo" placeholder="Opcional">
     </div>
     <button type="submit" class="btn btn-primary">Agregar excepción</button>
   </form>
@@ -482,12 +502,12 @@ function sugerirModalidadMateria() {
 
 function toggleCodigo() {
   const tipo = document.getElementById('tipo_uso').value;
-  document.getElementById('campo-materia').style.opacity = tipo === 'evento' ? '0.4' : '1';
-  document.getElementById('campo-evento').style.opacity  = tipo !== 'evento' ? '0.4' : '1';
-  document.getElementById('campo-evento-unico').style.display = tipo === 'evento' ? 'block' : 'none';
+  document.getElementById('campo-materia').classList.toggle('opacidad-baja', tipo === 'evento');
+  document.getElementById('campo-evento').classList.toggle('opacidad-baja', tipo !== 'evento');
+  document.getElementById('campo-evento-unico').classList.toggle('oculto', tipo !== 'evento');
   if (tipo !== 'evento') {
     document.getElementById('evento_dia_especifico').checked = false;
-    document.getElementById('fecha-evento-unica').style.display = 'none';
+    document.getElementById('fecha-evento-unica').classList.add('oculto');
   }
 }
 
@@ -495,7 +515,7 @@ function toggleEventoUnico() {
   const checkbox = document.getElementById('evento_dia_especifico');
   const bloque = document.getElementById('fecha-evento-unica');
   const fecha = document.getElementById('fecha_evento');
-  bloque.style.display = checkbox.checked ? 'block' : 'none';
+  bloque.classList.toggle('oculto', !checkbox.checked);
   if (!checkbox.checked || !fecha.value) return;
   document.getElementById('fecha_inicio').value = fecha.value;
   document.getElementById('fecha_fin').value = fecha.value;
@@ -528,7 +548,7 @@ function aplicarModalidad() {
     if (opcionVacia) opcionVacia.textContent = 'Sin aula de referencia (opcional)';
     hint.textContent = 'El aula es de referencia; indicá abajo los días virtuales.';
   }
-  bloqueVirtuales.style.display = modalidad === 'hibrida' ? 'block' : 'none';
+  bloqueVirtuales.classList.toggle('oculto', modalidad !== 'hibrida');
   actualizarResumenDias();
 }
 
@@ -537,7 +557,7 @@ function toggleDocenteLibre() {
   const wrap = document.getElementById('docente-libre-wrap');
   const texto = document.getElementById('docente_responsable');
   const libre = !select.value;
-  wrap.style.display = libre ? 'block' : 'none';
+  wrap.classList.toggle('oculto', !libre);
   texto.disabled = !libre;
   if (!libre) texto.value = '';
   actualizarOpcionesAuxiliar();
@@ -548,7 +568,7 @@ function toggleAuxiliarLibre() {
   const wrap = document.getElementById('auxiliar-libre-wrap');
   const texto = document.getElementById('auxiliar');
   const libre = !select.value;
-  wrap.style.display = libre ? 'block' : 'none';
+  wrap.classList.toggle('oculto', !libre);
   texto.disabled = !libre;
   if (!libre) texto.value = '';
 }
@@ -608,25 +628,24 @@ const DIAS_SEMANA_JS = [
 function agregarDiaClase() {
   const fila = document.createElement('div');
   fila.className = 'fila-dia fila-dia-extra';
-  fila.style = 'display:grid; grid-template-columns:1.2fr 1fr 1fr 90px; gap:10px; align-items:end; margin-bottom:10px;';
   const opciones = DIAS_SEMANA_JS.map(function (dia) {
     return '<option value="' + dia[0] + '">' + dia[1] + '</option>';
   }).join('');
   fila.innerHTML = `
-    <div class="form-group" style="margin:0;">
+    <div class="form-group sin-margen">
       <label>Día adicional</label>
-      <select name="dia_semana_extra[]" onchange="actualizarResumenDias(); buscarSugerencias();">${opciones}</select>
+      <select name="dia_semana_extra[]" data-change="actualizarResumenDias buscarSugerencias" aria-label="Día adicional">${opciones}</select>
     </div>
-    <div class="form-group" style="margin:0;">
+    <div class="form-group sin-margen">
       <label>Hora inicio *</label>
-      <input type="time" name="hora_inicio_extra[]" onchange="buscarSugerencias()">
+      <input type="time" name="hora_inicio_extra[]" data-change="buscarSugerencias" aria-label="Hora de inicio">
     </div>
-    <div class="form-group" style="margin:0;">
+    <div class="form-group sin-margen">
       <label>Hora fin *</label>
-      <input type="time" name="hora_fin_extra[]" onchange="buscarSugerencias()">
+      <input type="time" name="hora_fin_extra[]" data-change="buscarSugerencias" aria-label="Hora de fin">
     </div>
     <button type="button" class="btn btn-danger btn-sm"
-            onclick="this.closest('.fila-dia').remove(); actualizarResumenDias();">Quitar</button>`;
+            data-quitar=".fila-dia" data-despues="actualizarResumenDias">Quitar</button>`;
   const contenedor = document.getElementById('dias-clase');
   if (contenedor.lastElementChild) {
     contenedor.lastElementChild.insertAdjacentElement('afterend', fila);
@@ -651,19 +670,20 @@ function buscarSugerencias() {
     hora_fin: fin,
     cantidad: cantidad,
   });
+  const contenedor = document.getElementById('lista-sugerencias');
+  contenedor.innerHTML = '<p class="texto-ayuda">Buscando aulas disponibles...</p>';
   fetch(`${baseUrl}?${parametros.toString()}`)
     .then(r => r.json())
     .then(data => {
-      const el = document.getElementById('lista-sugerencias');
+      const el = contenedor;
       if (!data.length) {
-        el.innerHTML = '<p style="color:#c62828; font-size:0.87rem;">No hay aulas disponibles para ese horario y cantidad.</p>';
+        el.innerHTML = '<p class="texto-error texto-chico-medio">No hay aulas disponibles para ese horario y cantidad.</p>';
         return;
       }
       el.innerHTML = data.map(a => `
-        <div style="border:1px solid #ddd; border-radius:6px; padding:10px; margin-bottom:8px; cursor:pointer;"
-             onclick="seleccionarAula(${a.id_aula}, this)" title="Seleccionar esta aula">
+        <div data-aula-id="${a.id_aula}" title="Seleccionar esta aula" class="sugerencia-aula">
           <strong>${a.nombre}</strong> – ${a.locacion_nombre}<br>
-          <small style="color:#555;">Capacidad: ${a.capacidad} personas</small>
+          <small class="texto-suave">Capacidad: ${a.capacidad} personas</small>
           ${a.equipamientos.map(e => `<span class="badge badge-grado">${e.nombre}</span>`).join(' ')}
         </div>`).join('');
     });
@@ -676,8 +696,8 @@ function seleccionarAula(id, elemento) {
     aula.required = true;
   }
   aula.value = id;
-  document.querySelectorAll('#lista-sugerencias > div').forEach(d => d.style.background = '');
-  if (elemento) elemento.style.background = '#e8f5e9';
+  document.querySelectorAll('#lista-sugerencias > div').forEach(d => d.classList.remove('seleccionada'));
+  if (elemento) elemento.classList.add('seleccionada');
 }
 
 const EQUIPOS_REQUERIDOS = [
@@ -688,16 +708,26 @@ function agregarEquipoRequerido() {
   const container = document.getElementById('equip-req-container');
   const div = document.createElement('div');
   div.className = 'equip-req-row';
-  div.style = 'display:grid; grid-template-columns: 2fr 1fr auto; gap:10px; margin-bottom:8px; align-items:end;';
   const opciones = EQUIPOS_REQUERIDOS.map(function(equipo) {
     return '<option value="' + equipo.id + '">' + equipo.nombre + '</option>';
   }).join('');
   div.innerHTML = `
-    <div class="form-group" style="margin:0;"><label>Equipamiento</label><select name="equip_req_id[]"><option value="">Seleccionar...</option>${opciones}</select></div>
-    <div class="form-group" style="margin:0;"><label>Cantidad</label><input type="number" name="equip_req_cantidad[]" min="1" max="20" value="1"></div>
-    <button type="button" onclick="this.closest('.equip-req-row').remove()" class="btn btn-danger btn-sm">X</button>`;
+    <div class="form-group sin-margen"><label>Equipamiento</label><select name="equip_req_id[]" aria-label="Equipamiento requerido"><option value="">Seleccionar...</option>${opciones}</select></div>
+    <div class="form-group sin-margen"><label>Cantidad</label><input type="number" name="equip_req_cantidad[]" min="1" max="20" value="1" aria-label="Cantidad"></div>
+    <button type="button" data-quitar=".equip-req-row" class="btn btn-danger btn-sm" aria-label="Quitar equipamiento">X</button>`;
   container.appendChild(div);
 }
+
+function cambiarModalidad() {
+  modalidadTocada = true;
+  aplicarModalidad();
+}
+
+document.getElementById('lista-sugerencias').addEventListener('click', function (evento) {
+  const tarjeta = evento.target.closest('.sugerencia-aula');
+  if (!tarjeta) return;
+  seleccionarAula(parseInt(tarjeta.dataset.aulaId, 10), tarjeta);
+});
 
 toggleCodigo();
 toggleEventoUnico();

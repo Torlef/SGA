@@ -1114,7 +1114,8 @@ def test_alembic_migra_una_base_existente(tmp_path):
     conexion.close()
 
     assert "id_docente" in columnas
-    assert "usuario" in tablas
+    assert "usuario" not in tablas
+    assert "auditoria_backup" in tablas
     assert locaciones == 1
 
 

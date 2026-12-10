@@ -1,15 +1,17 @@
 {% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina %}
 {% block title %}Previsualizar reasignación{% endblock %}
 {% block content %}
-<h1>Reasignar materias a {{ plan.carrera.nombre }}</h1>
-<p style="color:#666; margin-bottom:16px;">
+{{ encabezado_pagina('Reasignar materias a ' ~ plan.carrera.nombre) }}
+<p class="texto-ayuda-inferior">
   Revisá el plan antes de confirmar. La operación crea un respaldo previo de la base.
 </p>
 
 <div class="card">
-  <h2 style="margin-top:0;">Mover a la carrera destino: {{ plan.mover|length }}</h2>
+  <h2 class="sin-margen-superior">Mover a la carrera destino: {{ plan.mover|length }}</h2>
   {% if plan.mover %}
-  <table>
+  <div class="tabla-scroll">
+    <table>
     <thead><tr><th>Código</th><th>Materia</th><th>Asignaciones</th></tr></thead>
     <tbody>
       {% for accion in plan.mover %}
@@ -21,15 +23,17 @@
       {% endfor %}
     </tbody>
   </table>
+  </div>
   {% else %}
-  <p style="color:#888;">No hay materias para mover.</p>
+  <p class="texto-suave">No hay materias para mover.</p>
   {% endif %}
 </div>
 
 <div class="card">
-  <h2 style="margin-top:0;">Fusionar con una materia existente: {{ plan.fusionar|length }}</h2>
+  <h2 class="sin-margen-superior">Fusionar con una materia existente: {{ plan.fusionar|length }}</h2>
   {% if plan.fusionar %}
-  <table>
+  <div class="tabla-scroll">
+    <table>
     <thead><tr><th>Origen</th><th>Destino</th><th>Coincidencia</th><th>Asignaciones</th><th>Advertencia</th></tr></thead>
     <tbody>
       {% for accion in plan.fusionar %}
@@ -40,7 +44,7 @@
         <td>{{ accion.asignaciones }}</td>
         <td>
           {% if accion.advertencia %}
-          <small style="color:#e65100;">{{ accion.advertencia }}</small>
+          <small class="texto-aviso">{{ accion.advertencia }}</small>
           {% else %}
           —
           {% endif %}
@@ -49,15 +53,16 @@
       {% endfor %}
     </tbody>
   </table>
+  </div>
   {% else %}
-  <p style="color:#888;">No hay materias para fusionar.</p>
+  <p class="texto-suave">No hay materias para fusionar.</p>
   {% endif %}
 </div>
 
 {% if plan.omitir %}
 <div class="card">
-  <h2 style="margin-top:0;">Omitir: {{ plan.omitir|length }}</h2>
-  <ul style="margin-left:20px; color:#555;">
+  <h2 class="sin-margen-superior">Omitir: {{ plan.omitir|length }}</h2>
+  <ul class="lista-sangria-simple">
     {% for accion in plan.omitir %}
     <li>{{ accion.materia.nombre }}: {{ accion.motivo }}</li>
     {% endfor %}
@@ -71,7 +76,7 @@
   {% for id_materia in ids %}
   <input type="hidden" name="ids" value="{{ id_materia }}">
   {% endfor %}
-  <div style="display:flex; gap:10px; margin-top:20px;">
+  <div class="acciones separacion-superior">
     <button type="submit" class="btn btn-primary"
             {{ 'disabled' if not plan.mover and not plan.fusionar }}>
       Confirmar reasignación

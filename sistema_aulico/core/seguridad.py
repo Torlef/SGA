@@ -1,15 +1,21 @@
-"""Configuracion de cookies y cabeceras de seguridad HTTP."""
+"""Configuracion de cookies, cabeceras de seguridad y CSRF del SGA."""
 
 from __future__ import annotations
 
+import hmac
 import os
+import secrets
+from typing import Any
 
-from flask import Flask, Response
+from flask import Flask, Response, abort, current_app, request, session
+
+from core.blueprint import bp
+from core.constantes import LONGITUD_TOKEN_CSRF
 
 VALORES_VERDADEROS = {"1", "true", "si", "sí", "yes", "on"}
 POLITICA_CONTENIDO = (
     "default-src 'self'; "
-    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+    "script-src 'self' 'unsafe-inline'; "
     "style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data: blob:; "
     "font-src 'self' data:; "
@@ -62,3 +68,49 @@ def registrar_cabeceras(app: Flask) -> None:
         for nombre, valor in CABECERAS_SEGURIDAD.items():
             respuesta.headers.setdefault(nombre, valor)
         return respuesta
+
+
+def obtener_csrf_token() -> str:
+    """Obtiene o crea el token CSRF de la sesion actual.
+
+    Returns:
+        str: Token CSRF vigente.
+    """
+    token = session.get("_csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(LONGITUD_TOKEN_CSRF)
+        session["_csrf_token"] = token
+    return token
+
+
+def registrar_csrf() -> None:
+    """Registra la validacion CSRF y su helper de plantillas."""
+
+    @bp.before_app_request
+    def _verificar_csrf() -> None:
+        """Rechaza POST sin token CSRF valido fuera de los tests."""
+        if request.method in ("GET", "HEAD", "OPTIONS", "TRACE"):
+            return
+        if current_app.config.get("TESTING"):
+            return
+        if not current_app.config.get("CSRF_ENABLED", True):
+            return
+        tokenSesion = session.get("_csrf_token")
+        tokenEnviado = request.form.get("_csrf_token") or request.headers.get(
+            "X-CSRFToken"
+        )
+        if (
+            not tokenSesion
+            or not tokenEnviado
+            or (not hmac.compare_digest(tokenSesion, tokenEnviado))
+        ):
+            abort(400, description="Token CSRF inválido o ausente.")
+
+    @bp.app_context_processor
+    def _inyectar_csrf_token() -> dict[str, Any]:
+        """Expone csrf_token() a todas las plantillas.
+
+        Returns:
+            dict: Funcion auxiliar para las plantillas.
+        """
+        return {"csrf_token": obtener_csrf_token}

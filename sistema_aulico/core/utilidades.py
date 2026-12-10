@@ -5,7 +5,10 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any
 
-from flask import request
+from flask import request, url_for
+
+from core.blueprint import bp
+from core.constantes import CUPO_MAXIMO
 
 
 def _entero_opcional(valor: Any) -> int | None:
@@ -106,3 +109,30 @@ def _ids_formulario(campo: str) -> list[int]:
     return [
         int(valor) for valor in request.form.getlist(campo) if valor.isdigit()
     ]
+
+
+def registrar_contexto_plantillas() -> None:
+    """Registra helpers de paginacion y limites para las plantillas."""
+
+    @bp.app_context_processor
+    def _inyectar_contexto() -> dict[str, Any]:
+        """Expone helpers comunes a todas las plantillas.
+
+        Returns:
+            dict: Helpers y constantes disponibles en Jinja.
+        """
+
+        def url_pagina(numero: int) -> str:
+            """Genera la URL de una pagina conservando los filtros.
+
+            Args:
+                numero: Numero de pagina solicitado.
+
+            Returns:
+                str: URL de la pagina indicada.
+            """
+            argumentos = request.args.to_dict()
+            argumentos["page"] = numero
+            return url_for(request.endpoint, **argumentos)
+
+        return {"url_pagina": url_pagina, "cupo_maximo": CUPO_MAXIMO}

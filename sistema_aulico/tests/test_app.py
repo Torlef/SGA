@@ -14,30 +14,16 @@ def _crear_aplicacion(tmp_path, monkeypatch):
     monkeypatch.setattr(app_module, "get_data_path", lambda: str(tmp_path))
     monkeypatch.setattr(app_module, "_cargar_env_local", lambda: None)
     monkeypatch.setenv("SGA_SECRET_KEY", "clave-de-prueba")
-    monkeypatch.setenv("SGA_ADMIN_PASSWORD", "admin-de-prueba")
     return app_module.create_app()
 
 
-def test_create_app_configura_auth_csrf_y_secret(tmp_path, monkeypatch):
+def test_create_app_configura_csrf_y_secret(tmp_path, monkeypatch):
     aplicacion = _crear_aplicacion(tmp_path, monkeypatch)
 
-    assert aplicacion.config["AUTH_ENABLED"] is True
     assert aplicacion.config["CSRF_ENABLED"] is True
     assert aplicacion.config["SECRET_KEY"] == "clave-de-prueba"
     assert os.path.exists(os.path.join(str(tmp_path), "gestion_aulica.db"))
     assert os.path.isdir(os.path.join(str(tmp_path), "reportes"))
-
-
-def test_create_app_crea_el_usuario_inicial(tmp_path, monkeypatch):
-    from data.modelos import Usuario
-
-    aplicacion = _crear_aplicacion(tmp_path, monkeypatch)
-
-    with aplicacion.app_context():
-        admin = Usuario.query.filter_by(nombre="admin").one()
-        assert admin.rol == "direccion"
-        assert admin.activo is True
-        assert admin.check_password("admin-de-prueba")
 
 
 def test_create_app_crea_seeds_idempotentes(tmp_path, monkeypatch):
@@ -62,13 +48,10 @@ def test_create_app_configura_limite_y_cabeceras(tmp_path, monkeypatch):
 
     assert aplicacion.config["MAX_CONTENT_LENGTH"] == 10 * 1024 * 1024
 
-    respuesta = aplicacion.test_client().get("/login")
+    respuesta = aplicacion.test_client().get("/")
     assert respuesta.headers["X-Content-Type-Options"] == "nosniff"
     assert respuesta.headers["X-Frame-Options"] == "SAMEORIGIN"
-    assert (
-        "https://cdn.jsdelivr.net"
-        in respuesta.headers["Content-Security-Policy"]
-    )
+    assert "default-src 'self'" in respuesta.headers["Content-Security-Policy"]
 
 
 def test_create_app_configura_cookies_de_sesion(tmp_path, monkeypatch):
@@ -78,7 +61,7 @@ def test_create_app_configura_cookies_de_sesion(tmp_path, monkeypatch):
     assert aplicacion.config["SESSION_COOKIE_SAMESITE"] == "Lax"
     assert aplicacion.config["SESSION_COOKIE_SECURE"] is False
 
-    respuesta = aplicacion.test_client().get("/login")
+    respuesta = aplicacion.test_client().get("/")
     cookies = respuesta.headers.getlist("Set-Cookie")
     assert any("HttpOnly" in cookie for cookie in cookies)
     assert any("SameSite=Lax" in cookie for cookie in cookies)
@@ -90,7 +73,7 @@ def test_create_app_usa_cookies_secure_con_https(tmp_path, monkeypatch):
     aplicacion = _crear_aplicacion(tmp_path, monkeypatch)
 
     assert aplicacion.config["SESSION_COOKIE_SECURE"] is True
-    respuesta = aplicacion.test_client().get("/login")
+    respuesta = aplicacion.test_client().get("/")
     cookies = respuesta.headers.getlist("Set-Cookie")
     assert any("Secure" in cookie for cookie in cookies)
 

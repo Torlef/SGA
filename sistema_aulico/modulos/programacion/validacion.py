@@ -324,6 +324,8 @@ def _contexto_asignacion(
     requerimientos: list[dict[str, Any]] | None,
     valores: Any = None,
     extras: list[dict[str, Any]] | None = None,
+    errores: dict[str, str] | None = None,
+    resumen: list[str] | None = None,
 ) -> dict[str, Any]:
     """Arma el contexto de la plantilla de asignaciones.
 
@@ -335,6 +337,8 @@ def _contexto_asignacion(
         requerimientos: Equipamientos requeridos.
         valores: Valores enviados para repintar el formulario.
         extras: Dias adicionales enviados para repintar el formulario.
+        errores: Errores asociados a campos del formulario.
+        resumen: Mensajes de error para el resumen superior.
 
     Returns:
         dict: Contexto para ``asignacion_form.html``.
@@ -360,6 +364,8 @@ def _contexto_asignacion(
         "requerimientos": requerimientos or [],
         "valores": valores,
         "dias_extra": extras or [],
+        "errores_campos": errores or {},
+        "errores_resumen": resumen or [],
         "dias_semana": [
             (1, "Lunes"),
             (2, "Martes"),

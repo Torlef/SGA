@@ -235,7 +235,8 @@ class TestEditarLocacion:
             },
         )
 
-        assert response.status_code == 302
+        assert response.status_code == 200
+        assert "Ya existe otra locación" in response.get_data(as_text=True)
         db.session.expire_all()
         assert db.session.get(Locacion, locacion.id_locacion).nombre == (
             nombre_original
@@ -374,7 +375,6 @@ class TestRutasInexistentes:
             "/docentes/9999/editar",
             "/locaciones/9999/editar",
             "/materias/9999/editar",
-            "/usuarios/9999/editar",
         ]
 
         for ruta in rutas:

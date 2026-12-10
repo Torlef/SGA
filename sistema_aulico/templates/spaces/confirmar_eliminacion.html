@@ -1,17 +1,18 @@
 {% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina %}
 {% block title %}Confirmar eliminación{% endblock %}
 {% block content %}
-<h1>Eliminar {{ tipo }}: {{ nombre }}</h1>
+{{ encabezado_pagina('Eliminar ' ~ tipo ~ ': ' ~ nombre) }}
 
-<div class="card" style="border-left:4px solid #c62828;">
-  <p style="margin-bottom:12px;">
+<div class="card borde-error">
+  <p class="separacion-inferior-12">
     Esta acción <strong>no se puede deshacer</strong>. Revisá todo lo que se va a eliminar
     antes de confirmar.
   </p>
 
   {% if tipo == 'locación' %}
     <h2>Resumen</h2>
-    <ul style="margin:0 0 16px 20px;">
+    <ul class="lista-sangria">
       <li>{{ aulas|length }} aula(s)</li>
       <li>{{ asignaciones|length }} asignación(es)</li>
       <li>{{ horarios|length }} horario(s) de apertura</li>
@@ -20,7 +21,8 @@
 
     {% if aulas %}
     <h2>Aulas que se eliminarán</h2>
-    <table style="margin-bottom:16px;">
+    <div class="tabla-scroll separacion-inferior">
+      <table>
       <thead><tr><th>Aula</th><th>Capacidad</th><th>Asignaciones</th><th>Equipamiento</th></tr></thead>
       <tbody>
         {% for aula in aulas %}
@@ -33,11 +35,12 @@
         {% endfor %}
       </tbody>
     </table>
+    </div>
     {% endif %}
 
     {% if horarios %}
     <h2>Horarios que se eliminarán</h2>
-    <ul style="margin:0 0 16px 20px;">
+    <ul class="lista-sangria">
       {% for horario in horarios %}
       <li>{{ dias.get(horario.dia_semana, '?') }}: {{ horario.hora_apertura }}–{{ horario.hora_cierre }}</li>
       {% endfor %}
@@ -46,7 +49,7 @@
 
     {% if docentes %}
     <h2>Docentes con aulas preferidas en esta locación</h2>
-    <ul style="margin:0 0 16px 20px;">
+    <ul class="lista-sangria">
       {% for docente in docentes %}
       <li>{{ docente.nombre }}</li>
       {% endfor %}
@@ -55,7 +58,7 @@
 
     {% if adyacentes %}
     <h2>Aulas de otras locaciones que quedarán sin referencia</h2>
-    <ul style="margin:0 0 16px 20px;">
+    <ul class="lista-sangria">
       {% for adyacente in adyacentes %}
       <li>{{ adyacente.nombre }} ({{ adyacente.locacion.nombre }})</li>
       {% endfor %}
@@ -64,7 +67,7 @@
 
   {% else %}
     <h2>Resumen</h2>
-    <ul style="margin:0 0 16px 20px;">
+    <ul class="lista-sangria">
       <li>{{ asignaciones|length }} asignación(es)</li>
       <li>{{ equipamientos|length }} equipamiento(s) asociado(s)</li>
       <li>{{ adyacentes|length }} aula(s) que la usan como adyacente</li>
@@ -73,7 +76,7 @@
 
     {% if equipamientos %}
     <h2>Equipamiento que se quitará</h2>
-    <ul style="margin:0 0 16px 20px;">
+    <ul class="lista-sangria">
       {% for item in equipamientos %}
       <li>{{ item.equipamiento.nombre }} ×{{ item.cantidad }}</li>
       {% endfor %}
@@ -82,7 +85,7 @@
 
     {% if adyacentes %}
     <h2>Aulas adyacentes que quedarán sin referencia</h2>
-    <ul style="margin:0 0 16px 20px;">
+    <ul class="lista-sangria">
       {% for adyacente in adyacentes %}
       <li>{{ adyacente.nombre }} ({{ adyacente.locacion.nombre }})</li>
       {% endfor %}
@@ -91,7 +94,7 @@
 
     {% if docentes %}
     <h2>Docentes que la tienen como preferida</h2>
-    <ul style="margin:0 0 16px 20px;">
+    <ul class="lista-sangria">
       {% for docente in docentes %}
       <li>{{ docente.nombre }}</li>
       {% endfor %}
@@ -101,7 +104,8 @@
 
   {% if asignaciones %}
   <h2>Asignaciones que se eliminarán</h2>
-  <table style="margin-bottom:16px;">
+  <div class="tabla-scroll separacion-inferior">
+    <table>
     <thead>
       <tr><th>Materia/Evento</th><th>Aula</th><th>Día</th><th>Horario</th><th>Fechas</th><th>Estado</th></tr>
     </thead>
@@ -118,17 +122,18 @@
       {% endfor %}
     </tbody>
   </table>
+  </div>
   {% endif %}
 
   <form method="POST" action="{{ accion_url }}"
         data-confirm="Última confirmación: ¿eliminar {{ tipo }} {{ nombre }}? Esta acción no se puede deshacer.">
     <div class="form-group">
-      <label style="font-weight:normal;">
-        <input type="checkbox" name="confirmar" value="si" required style="width:auto;">
+      <label class="sin-negrita">
+        <input type="checkbox" name="confirmar" value="si" required class="ancho-auto">
         Confirmo que revisé todo lo que se va a eliminar.
       </label>
     </div>
-    <div style="display:flex; gap:10px;">
+    <div class="acciones">
       <button type="submit" class="btn btn-danger">Eliminar definitivamente</button>
       <a href="{{ volver_url }}" class="btn btn-secondary">Cancelar</a>
     </div>

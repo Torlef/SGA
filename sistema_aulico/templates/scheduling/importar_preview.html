@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina %}
 {% block title %}Previsualizar Importación{% endblock %}
 {% block content %}
-<h1>Previsualizar importación</h1>
+{{ encabezado_pagina('Previsualizar importación') }}
 
-<div class="card" style="margin-bottom:20px;">
+<div class="card separacion-inferior-amplia">
   <h2>Resumen</h2>
-  <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap:16px; margin-top:12px;">
+  <div class="rejilla-auto-160">
     <div class="stat-card">
       <div class="num">{{ datos.carrera or 'Sin carrera' }}</div>
       <div class="lbl">Carrera</div>
@@ -34,13 +35,13 @@
 </div>
 
 {% if conflictos %}
-<div class="card" style="margin-bottom:20px; border-left: 4px solid #c62828;">
-  <h2 style="color:#c62828;">Conflictos detectados: {{ conflictos|length }}</h2>
-  <p style="font-size:0.9rem; color:#555; margin-top:8px;">
+<div class="card separacion-inferior-amplia borde-error">
+  <h2 class="texto-error">Conflictos detectados: {{ conflictos|length }}</h2>
+  <p class="texto-ayuda separacion-superior-chica">
     Se detectaron superposiciones horarias. Podés confirmar igual y resolverlas
     después, o activar el bloqueo para no importar hasta resolverlas.
   </p>
-  <ul style="margin:8px 0 0 20px; color:#555; font-size:0.9rem;">
+  <ul class="lista-ayuda texto-ayuda">
     {% for conflicto in conflictos %}
     <li>{{ conflicto.mensaje }}</li>
     {% endfor %}
@@ -49,9 +50,9 @@
 {% endif %}
 
 {% if sin_locacion or sin_link or docentes_faltantes %}
-<div class="card" style="margin-bottom:20px; border-left: 4px solid #e65100;">
-  <h2 style="color:#e65100;">Revisión antes de confirmar</h2>
-  <ul style="margin:8px 0 0 20px; color:#555; font-size:0.9rem;">
+<div class="card separacion-inferior-amplia borde-warning">
+  <h2 class="texto-aviso">Revisión antes de confirmar</h2>
+  <ul class="lista-ayuda texto-ayuda">
     {% if sin_link %}
     <li>{{ sin_link }} clase(s) virtual(es) sin link. Se importan igual; podés cargar el link acá o después desde la edición de la asignación.</li>
     {% endif %}
@@ -72,7 +73,8 @@
 <form method="POST" action="{{ url_for('main.confirmar_importacion') }}">
   <div class="card">
     <h2>Detalle de materias y comisiones</h2>
-    <table style="margin-top:12px;">
+    <div class="tabla-scroll separacion-superior">
+      <table>
       <thead>
         <tr>
           <th>Código</th>
@@ -94,7 +96,7 @@
             <td>{{ comision.codigo }}</td>
             <td>
               <strong>{{ comision.materia }}</strong><br>
-              <small style="color:#888;">{{ comision.regimen }}</small>
+              <small class="texto-suave">{{ comision.regimen }}</small>
             </td>
             <td>{{ dias[comision.dia] }}</td>
             <td>{{ comision.horaInicio }} - {{ comision.horaFin }}</td>
@@ -116,26 +118,24 @@
             <td>{{ comision.aula or '—' }}</td>
             <td>
               {{ comision.docente or '—' }}
-              {% if comision.legajo %}<br><small style="color:#888;">Legajo {{ comision.legajo }}</small>{% endif %}
+              {% if comision.legajo %}<br><small class="texto-suave">Legajo {{ comision.legajo }}</small>{% endif %}
               {% if comision.docente and comision.docente in docentes_faltantes %}
-              <br><small style="color:#e65100;">No registrado</small>
+              <br><small class="texto-aviso">No registrado</small>
               {% endif %}
             </td>
             <td>{{ comision.cupo or '—' }}</td>
             <td>
-              <input type="text" name="link_{{ comision.indice }}" class="link-input" data-indice="{{ comision.indice }}"
-                     value="{{ comision.linkVirtual or '' }}" placeholder="https://..."
-                     style="width:180px;">
+              <input type="text" name="link_{{ comision.indice }}" class="link-input campo-medio" data-indice="{{ comision.indice }}" value="{{ comision.linkVirtual or '' }}" placeholder="https://..." >
             </td>
             <td>
               {% if comision.modalidad == 'virtual' and not comision.linkVirtual %}
-                <span class="badge" style="background:#fff3e0; color:#e65100;">Falta link</span>
+                <span class="badge aviso-warning">Falta link</span>
               {% elif comision.modalidad != 'virtual' and not comision.locacion %}
-                <span class="badge" style="background:#fff3e0; color:#e65100;">Falta locación</span>
+                <span class="badge aviso-warning">Falta locación</span>
               {% elif comision.modalidad == 'virtual' %}
                 <span class="badge badge-virtual">Virtual</span>
               {% elif comision.modalidad == 'hibrida' %}
-                <span class="badge" style="background:#ede7f6; color:#4527a0;">Híbrida</span>
+                <span class="badge badge-hibrida">Híbrida</span>
               {% else %}
                 <span class="badge badge-ok">OK</span>
               {% endif %}
@@ -144,10 +144,11 @@
         {% endfor %}
       </tbody>
     </table>
+    </div>
   </div>
 
-  <div style="display:flex; gap:10px; margin-top:20px; align-items:flex-end; flex-wrap:wrap;">
-    <div class="form-group" style="min-width:320px; margin-bottom:10px;">
+  <div class="acciones acciones-alineadas separacion-superior-amplia">
+    <div class="form-group campo-ancho-medio">
       <label>Carrera para la importación</label>
       <select name="idCarrera" required>
         {% if datos.carrera %}
@@ -159,10 +160,9 @@
         <option value="sin" {{ 'selected' if not datos.carrera }}>Sin carrera / Sin asignar</option>
       </select>
     </div>
-    <div class="form-group" style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
-      <input type="checkbox" name="bloquear_conflictos" id="bloquearConflictos"
-             value="si" style="width:auto;" {% if conflictos %}checked{% endif %}>
-      <label for="bloquearConflictos" style="margin:0;">
+    <div class="form-group fila-compacta separacion-inferior-chica">
+      <input type="checkbox" name="bloquear_conflictos" id="bloquearConflictos" value="si" {% if conflictos %}checked{% endif %} class="ancho-auto">
+      <label for="bloquearConflictos" class="sin-margen">
         Bloquear la importación si hay conflictos
       </label>
     </div>

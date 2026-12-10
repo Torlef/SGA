@@ -14,15 +14,6 @@ def test_health_responde_ok(client):
     }
 
 
-def test_health_no_requiere_sesion(app):
-    app.config["AUTH_ENABLED"] = True
-    client = app.test_client()
-
-    response = client.get("/health")
-
-    assert response.status_code == 200
-
-
 def test_health_responde_503_si_la_base_falla(client, monkeypatch):
     class _BaseRota:
         class engine:

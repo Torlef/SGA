@@ -1,18 +1,21 @@
 {% extends "base.html" %}
-{% from "_macros.html" import selector_locacion, selector_periodo %}
+{% from "_macros.html" import selector_locacion, selector_periodo, encabezado_pagina, estado_vacio %}
 {% block title %}Estados de Aulas{% endblock %}
 {% block content %}
 {% set nombres_dias = {1: "Lunes", 2: "Martes", 3: "Miércoles", 4: "Jueves", 5: "Viernes", 6: "Sábado", 7: "Domingo"} %}
-<h1>Estados de aulas por período</h1>
+{{ encabezado_pagina('Estados de aulas por período') }}
 
-<form method="GET" class="filtros">
+<form method="GET" class="filtros filtros-estados">
   {{ selector_periodo(periodos, filtroPeriodo, placeholder="Seleccionar periodo...") }}
-  {{ selector_locacion(locaciones, filtroLocacion, etiqueta="Locacion") }}
-  <a href="{{ url_for('main.estados_aulas') }}" class="btn btn-secondary">Limpiar</a>
+  <div class="filtros-derecha">
+    {{ selector_locacion(locaciones, filtroLocacion, etiqueta="Locacion") }}
+    <a href="{{ url_for('main.estados_aulas') }}" class="btn btn-secondary">Limpiar</a>
+  </div>
 </form>
 
 {% if filtroPeriodo and aulas %}
-<table>
+<div class="tabla-scroll">
+  <table>
   <thead>
     <tr>
       <th>Aula</th>
@@ -27,7 +30,7 @@
     <tr>
       <td>
         <strong>{{ item.aula.nombre }}</strong>
-        {% if item.aula.esPosgrado %}<span class="badge" style="background:#f3e5f5;color:#6a1b9a;">Posgrado</span>{% endif %}
+        {% if item.aula.esPosgrado %}<span class="badge badge-hibrida">Posgrado</span>{% endif %}
       </td>
       <td>{{ item.aula.locacion.nombre }}</td>
       <td>{{ item.aula.capacidad }}</td>
@@ -37,25 +40,27 @@
         {% elif item.estado == 'disponible' %}
           <span class="badge badge-libre">Disponible</span>
         {% else %}
-          <span class="badge" style="background:#eee;color:#888;">No asignada</span>
+          <span class="badge badge-inactivo">No asignada</span>
         {% endif %}
       </td>
       <td>
         {% if item.asignaciones %}
           <span class="badge badge-grado">{{ item.asignaciones|length }} clases</span>
           {% for asig in item.asignaciones[:2] %}
-            <div style="margin-top:4px; font-size:0.82rem; color:#555;">
+            <div class="detalle-aula">
               {{ nombres_dias.get(asig.dia_semana, '?') }} {{ asig.hora_inicio }}–{{ asig.hora_fin }}
               · {{ asig.materia_codigo or asig.evento_codigo or 'Sin código' }}
             </div>
           {% endfor %}
           {% if item.asignaciones|length > 2 %}
-            <div style="margin-top:4px; font-size:0.8rem; color:#888;">+{{ item.asignaciones|length - 2 }} más</div>
+            <div class="detalle-aula">+{{ item.asignaciones|length - 2 }} más</div>
           {% endif %}
-          <button type="button" class="btn btn-secondary btn-sm btn-ver-horario" style="margin-top:8px;"
-                  data-plantilla="horario-aula-{{ item.aula.id_aula }}"
-                  data-nombre="{{ item.aula.nombre }} — {{ item.aula.locacion.nombre }}">
-            Ver horario
+          <button type="button" class="btn btn-secondary btn-sm btn-icono btn-ver-horario separacion-superior-chica" data-plantilla="horario-aula-{{ item.aula.id_aula }}" data-nombre="{{ item.aula.nombre }} — {{ item.aula.locacion.nombre }}" title="Ver horario del aula" aria-label="Ver horario del aula">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M12 7v5l3 2"/>
+            </svg>
           </button>
           <template id="horario-aula-{{ item.aula.id_aula }}">
             <div class="horario-semana">
@@ -86,25 +91,30 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 {% elif filtroPeriodo %}
-<div class="card" style="text-align:center; color:#888; padding:40px;">
-  No hay aulas para la locacion seleccionada.
-</div>
+{{ estado_vacio(
+  "No hay aulas para la locación seleccionada",
+  "Probá con otra locación o limpiá los filtros.",
+  "Limpiar filtros",
+  url_for('main.estados_aulas'),
+  "busqueda"
+) }}
 {% else %}
-<div class="card" style="text-align:center; color:#888; padding:40px;">
-  Selecciona un periodo para ver los estados de las aulas.
-</div>
+{{ estado_vacio(
+  "Seleccioná un período para ver los estados de las aulas",
+  "El estado de ocupación se calcula con las asignaciones del período elegido."
+) }}
 {% endif %}
 
 <div class="modal-overlay" id="modalHorario" role="dialog" aria-modal="true"
      aria-labelledby="horarioTitulo">
-  <div class="modal-card" style="max-width:900px; width:100%;">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-      <h2 id="horarioTitulo" style="margin:0;">Horario del aula</h2>
-      <button type="button" onclick="cerrarHorario()" aria-label="Cerrar"
-              style="background:none; border:none; font-size:1.6rem; line-height:1; cursor:pointer; color:#888;">&times;</button>
+  <div class="modal-card modal-card-amplia">
+    <div class="barra-titulo">
+      <h2 id="horarioTitulo" class="sin-margen">Horario del aula</h2>
+      <button type="button" data-accion="cerrarHorario" aria-label="Cerrar" class="btn-cerrar texto-grande">&times;</button>
     </div>
-    <div id="horarioContenido" style="max-height:70vh; overflow:auto;"></div>
+    <div id="horarioContenido" class="modal-scroll"></div>
   </div>
 </div>
 

@@ -1,4 +1,4 @@
-"""Tests para el parser de Excel (services/parser_excel.py).
+"""Tests para el parser de Excel (modulos/programacion/parser_excel.py).
 
 Cubre todas las funciones del parser:
     - normalizar_texto

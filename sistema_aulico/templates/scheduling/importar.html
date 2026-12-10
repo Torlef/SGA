@@ -1,58 +1,35 @@
 {% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina %}
 {% block title %}Importar Excel{% endblock %}
 {% block content %}
-<h1>Importar materias desde Excel</h1>
+{{ encabezado_pagina('Importar materias desde Excel') }}
 
 <div class="card">
   <form method="POST" enctype="multipart/form-data" id="formImportar">
     <div class="form-group">
-      <label>Archivo Excel (.xlsx) *</label>
+      <label for="inputArchivo">Archivo Excel (.xlsx) *</label>
       
-      <div id="dropZone" style="
-        border: 3px dashed #8B1A1A;
-        border-radius: 12px;
-        padding: 40px 20px;
-        text-align: center;
-        cursor: pointer;
-        transition: all 0.3s ease;
-        background: #fafafa;
-        margin-bottom: 15px;
-      ">
-        <div id="dropIcon" style="font-size: 48px; margin-bottom: 10px; color: #8B1A1A;">
+      <div id="dropZone" class="zona-archivo">
+        <div id="dropIcon" class="icono-archivo">
           <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>
         </div>
-        <div id="dropText" style="font-size: 1.1rem; color: #555;">
+        <div id="dropText" class="texto-archivo-titulo">
           <strong>Arrastrá el archivo Excel acá</strong><br>
-          <span style="font-size: 0.9rem; color: #888;">o hacé click para seleccionar</span>
+          <span class="texto-archivo-ayuda">o hacé click para seleccionar</span>
         </div>
-        <input type="file" name="archivo" id="inputArchivo" accept=".xlsx" required style="display: none;">
+        <input type="file" name="archivo" id="inputArchivo" accept=".xlsx" required class="oculto">
       </div>
       
-      <div id="archivoSeleccionado" style="
-        display: none;
-        padding: 12px 15px;
-        background: #e8f5e9;
-        border-radius: 8px;
-        border-left: 4px solid #4caf50;
-        margin-bottom: 15px;
-      ">
-        <span style="color: #2e7d32; font-weight: 500;">[OK] </span>
-        <span id="nombreArchivo" style="color: #333;"></span>
-        <button type="button" id="btnQuitar" style="
-          float: right;
-          background: none;
-          border: none;
-          color: #c62828;
-          cursor: pointer;
-          font-size: 1.1rem;
-          padding: 0 5px;
-        ">X</button>
+      <div id="archivoSeleccionado" class="archivo-seleccionado oculto">
+        <span class="texto-exito texto-fuerte">[OK] </span>
+        <span id="nombreArchivo"></span>
+        <button type="button" id="btnQuitar" class="boton-quitar" aria-label="Quitar archivo">X</button>
       </div>
     </div>
 
     <div class="form-group">
-      <label>Carrera (opcional, se detecta automáticamente del Excel)</label>
-      <select name="idCarrera">
+      <label for="importar-carrera">Carrera (opcional, se detecta automáticamente del Excel)</label>
+      <select name="idCarrera" id="importar-carrera">
         <option value="">Detectar del Excel</option>
         {% for carrera in carreras %}
         <option value="{{ carrera.idCarrera }}">{{ carrera.nombre }}</option>
@@ -60,21 +37,21 @@
       </select>
     </div>
 
-    <div class="form-group" style="display:flex; align-items:center; gap:10px;">
-      <input type="checkbox" name="noBorrar" id="noBorrar" style="width:auto;" checked>
-      <label for="noBorrar" style="margin:0;">No borrar datos existentes (importación aditiva)</label>
+    <div class="form-group fila">
+      <input type="checkbox" name="noBorrar" id="noBorrar" checked class="ancho-auto">
+      <label for="noBorrar" class="sin-margen">No borrar datos existentes (importación aditiva)</label>
     </div>
 
-    <div style="display:flex; gap:10px; margin-top:20px;">
+    <div class="acciones separacion-superior">
       <button type="submit" class="btn btn-primary" id="btnSubir" disabled>Subir y previsualizar</button>
       <a href="{{ url_for('main.index') }}" class="btn btn-secondary">Cancelar</a>
     </div>
   </form>
 </div>
 
-<div class="card" style="margin-top:20px;">
+<div class="card separacion-superior">
   <h2>Instrucciones</h2>
-  <ul style="font-size:0.9rem; color:#555; line-height:1.8; margin-left:20px;">
+  <ul class="lista-ayuda texto-linea-amplia">
     <li>El archivo debe ser formato .xlsx (Excel moderno)</li>
     <li>El sistema detecta automáticamente la carrera y el período del encabezado</li>
     <li>Se crearán automáticamente las locaciones, aulas y materias que no existan</li>
@@ -103,29 +80,23 @@
   dropZone.addEventListener('dragover', function(e) {
     e.preventDefault();
     e.stopPropagation();
-    dropZone.style.background = '#fff3e0';
-    dropZone.style.borderColor = '#ff9800';
+    dropZone.classList.add('arrastrando');
     dropIcon.innerHTML = '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>';
-    dropIcon.style.color = '#ff9800';
-  });
+      });
 
   dropZone.addEventListener('dragleave', function(e) {
     e.preventDefault();
     e.stopPropagation();
-    dropZone.style.background = '#fafafa';
-    dropZone.style.borderColor = '#8B1A1A';
+    dropZone.classList.remove('arrastrando');
     dropIcon.innerHTML = '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>';
-    dropIcon.style.color = '#8B1A1A';
-  });
+      });
 
   dropZone.addEventListener('drop', function(e) {
     e.preventDefault();
     e.stopPropagation();
-    dropZone.style.background = '#fafafa';
-    dropZone.style.borderColor = '#8B1A1A';
+    dropZone.classList.remove('arrastrando');
     dropIcon.innerHTML = '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>';
-    dropIcon.style.color = '#8B1A1A';
-    
+
     var files = e.dataTransfer.files;
     if (files.length > 0) {
       var file = files[0];
@@ -133,7 +104,7 @@
         inputArchivo.files = files;
         mostrarArchivo(file.name);
       } else {
-        alert('El archivo debe ser formato .xlsx');
+        mostrarAviso('El archivo debe ser formato .xlsx', 'warning');
       }
     }
   });
@@ -146,16 +117,22 @@
 
   function mostrarArchivo(nombre) {
     nombreArchivo.textContent = nombre;
-    archivoSeleccionado.style.display = 'block';
-    dropZone.style.display = 'none';
+    archivoSeleccionado.classList.remove('oculto');
+    dropZone.classList.add('oculto');
     btnSubir.disabled = false;
   }
 
   btnQuitar.addEventListener('click', function() {
     inputArchivo.value = '';
-    archivoSeleccionado.style.display = 'none';
-    dropZone.style.display = 'block';
+    archivoSeleccionado.classList.add('oculto');
+    dropZone.classList.remove('oculto');
     btnSubir.disabled = true;
+  });
+
+  var formImportar = document.getElementById('formImportar');
+  formImportar.addEventListener('submit', function() {
+    btnSubir.disabled = true;
+    btnSubir.textContent = 'Procesando...';
   });
 })();
 </script>

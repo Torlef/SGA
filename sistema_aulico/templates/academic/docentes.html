@@ -1,19 +1,20 @@
 {% extends "base.html" %}
-{% from "_macros.html" import controles_paginacion with context %}
+{% from "_macros.html" import controles_paginacion, encabezado_pagina, estado_vacio with context %}
 {% block title %}Docentes{% endblock %}
 {% block content %}
-<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; gap:12px; flex-wrap:wrap;">
-  <h1 style="margin:0;">Docentes</h1>
-  <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+{% call encabezado_pagina("Docentes") %}
+  <div class="acciones-docentes">
     <a href="{{ url_for('main.planilla_docentes') }}" class="btn btn-secondary">Descargar planilla</a>
-    <form method="POST" action="{{ url_for('main.planilla_docentes') }}" enctype="multipart/form-data" style="display:flex; gap:8px; align-items:center; margin:0;">
-      <input type="file" name="archivo" accept=".xlsx" required>
-      <button class="btn btn-secondary">Importar planilla</button>
+    <form method="POST" action="{{ url_for('main.planilla_docentes') }}" enctype="multipart/form-data" class="importar-planilla">
+      <input type="file" name="archivo" id="archivoDocentes" accept=".xlsx" required class="oculto">
+      <label for="archivoDocentes" class="btn btn-secondary boton-archivo">Elegir archivo</label>
+      <span id="nombreArchivoDocentes" class="nombre-archivo texto-suave">Sin archivo</span>
+      <button type="submit" id="botonImportarDocentes" class="btn btn-secondary" disabled>Importar planilla</button>
     </form>
     <a href="{{ url_for('main.nuevo_docente') }}" class="btn btn-primary">Nuevo docente</a>
   </div>
-</div>
-<p style="color:#666; font-size:0.9rem; margin-top:-6px;">
+{% endcall %}
+<p class="texto-ayuda-ajustada">
   La planilla permite crear y modificar docentes en lote. Las columnas Carreras y
   Materias aceptan nombres o códigos separados por punto y coma; las que no se
   encuentren se informan como advertencia.
@@ -21,15 +22,16 @@
 
 <form method="GET" class="filtros">
   <div class="form-group">
-    <label>Buscar por nombre</label>
-    <input type="text" name="q" value="{{ filtro_q or '' }}" placeholder="Ej: Pérez">
+    <label for="filtro-docente-q">Buscar por nombre</label>
+    <input type="text" name="q" id="filtro-docente-q" value="{{ filtro_q or '' }}" placeholder="Ej: Pérez">
   </div>
   <button type="submit" class="btn btn-secondary">Filtrar</button>
   <a href="{{ url_for('main.docentes') }}" class="btn btn-secondary">Limpiar</a>
 </form>
 
 {% if docentes %}
-<table>
+<div class="tabla-scroll">
+  <table>
   <thead>
     <tr>
       <th>Docente</th>
@@ -45,10 +47,10 @@
     <tr>
       <td>
         <strong>{{ docente.nombre }}</strong>
-        {% if not docente.activo %}<span class="badge" style="background:#888;">Inactivo</span>{% endif %}
-        {% if docente.email %}<br><small style="color:#666;">{{ docente.email }}</small>{% endif %}
-        {% if docente.legajo %}<br><small style="color:#666;">Legajo: {{ docente.legajo }}</small>{% endif %}
-        {% if docente.telefono %}<br><small style="color:#666;">{{ docente.telefono }}</small>{% endif %}
+        {% if not docente.activo %}<span class="badge badge-inactivo">Inactivo</span>{% endif %}
+        {% if docente.email %}<br><small class="texto-suave">{{ docente.email }}</small>{% endif %}
+        {% if docente.legajo %}<br><small class="texto-suave">Legajo: {{ docente.legajo }}</small>{% endif %}
+        {% if docente.telefono %}<br><small class="texto-suave">{{ docente.telefono }}</small>{% endif %}
       </td>
       <td>
         {% if docente.carreras %}
@@ -56,7 +58,7 @@
           <div><small>{{ carrera.nombre }}</small></div>
           {% endfor %}
         {% else %}
-          <small style="color:#999;">Sin carreras</small>
+          <small class="texto-suave">Sin carreras</small>
         {% endif %}
       </td>
       <td>
@@ -65,7 +67,7 @@
           <div><small>{{ materia.codigoSiu or 'S/C' }} - {{ materia.nombre }}</small></div>
           {% endfor %}
         {% else %}
-          <small style="color:#999;">Sin materias</small>
+          <small class="texto-suave">Sin materias</small>
         {% endif %}
       </td>
       <td>
@@ -74,7 +76,7 @@
           <div><small>{{ dias.get(franja.dia_semana, '?') }} {{ franja.hora_inicio }}-{{ franja.hora_fin }}</small></div>
           {% endfor %}
         {% else %}
-          <small style="color:#999;">Sin disponibilidad</small>
+          <small class="texto-suave">Sin disponibilidad</small>
         {% endif %}
       </td>
       <td>
@@ -83,23 +85,51 @@
           <div><small>{{ aula.nombre }}{% if aula.locacion %} - {{ aula.locacion.nombre }}{% endif %}</small></div>
           {% endfor %}
         {% else %}
-          <small style="color:#999;">Sin preferencias</small>
+          <small class="texto-suave">Sin preferencias</small>
         {% endif %}
       </td>
-      <td style="white-space:nowrap;">
-        <a href="{{ url_for('main.editar_docente', id=docente.id_docente) }}" class="btn btn-sm btn-secondary">Editar</a>
-        <form method="POST" action="{{ url_for('main.eliminar_docente', id=docente.id_docente) }}" style="display:inline;" data-confirm="¿Eliminar este docente?">
-          <button class="btn btn-danger btn-sm">Eliminar</button>
-        </form>
+      <td class="sin-salto">
+        <div class="acciones-tabla">
+          <a href="{{ url_for('main.editar_docente', id=docente.id_docente) }}"
+             class="btn btn-secondary btn-sm btn-icono"
+             title="Editar docente" aria-label="Editar docente">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" aria-hidden="true">
+              <path d="M12 20h9"/>
+              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>
+            </svg>
+          </a>
+          <form method="POST" action="{{ url_for('main.eliminar_docente', id=docente.id_docente) }}" data-confirm="¿Eliminar este docente?" class="en-linea">
+            <button class="btn btn-danger btn-sm">Eliminar</button>
+          </form>
+        </div>
       </td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
-{% else %}
-<div class="card" style="text-align:center; color:#888; padding:40px;">
-  No hay docentes registrados. <a href="{{ url_for('main.nuevo_docente') }}">Crear uno</a>.
 </div>
+{% else %}
+{{ estado_vacio(
+  "No hay docentes registrados",
+  "Creá el primer docente para asignar materias y disponibilidad horaria.",
+  "Crear docente",
+  url_for('main.nuevo_docente')
+) }}
 {% endif %}
 {{ controles_paginacion(paginacion) }}
+<script>
+(function () {
+  var input = document.getElementById("archivoDocentes");
+  var nombre = document.getElementById("nombreArchivoDocentes");
+  var boton = document.getElementById("botonImportarDocentes");
+  if (!input || !nombre || !boton) return;
+  input.addEventListener("change", function () {
+    var archivo = input.files && input.files[0];
+    nombre.textContent = archivo ? archivo.name : "Sin archivo";
+    nombre.classList.toggle("texto-suave", !archivo);
+    boton.disabled = !archivo;
+  });
+})();
+</script>
 {% endblock %}

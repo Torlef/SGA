@@ -225,6 +225,49 @@ class TestValidacionDocente:
         assert Docente.query.count() == 0
         assert "repetida" in response.get_data(as_text=True)
 
+    def test_rechaza_franja_preferida_con_horas_invertidas(
+        self, client, seed_data, carrera_materia_periodo, aula_con_equipamiento
+    ):
+        datos = datos_docente(
+            carrera_materia_periodo["carrera"],
+            carrera_materia_periodo["materia"],
+            aula_con_equipamiento["aula"],
+        )
+        datos["preferido_inicio[]"] = ["12:00"]
+        datos["preferido_fin[]"] = ["08:00"]
+
+        response = client.post("/docentes/nuevo", data=datos)
+
+        assert response.status_code == 200
+        assert Docente.query.count() == 0
+        assert "horarios preferidos" in response.get_data(as_text=True)
+
+    def test_editar_rechaza_franja_preferida_invertida(
+        self, client, seed_data, carrera_materia_periodo, aula_con_equipamiento
+    ):
+        docente = crear_docente(
+            client,
+            carrera_materia_periodo["carrera"],
+            carrera_materia_periodo["materia"],
+            aula_con_equipamiento["aula"],
+        )
+        datos = datos_docente(
+            carrera_materia_periodo["carrera"],
+            carrera_materia_periodo["materia"],
+            aula_con_equipamiento["aula"],
+        )
+        datos["preferido_inicio[]"] = ["12:00"]
+        datos["preferido_fin[]"] = ["08:00"]
+        datos["disponibilidad_inicio[]"] = ["12:00"]
+        datos["disponibilidad_fin[]"] = ["08:00"]
+
+        response = client.post(
+            f"/docentes/{docente.id_docente}/editar", data=datos
+        )
+
+        assert response.status_code == 200
+        assert "horarios preferidos" in response.get_data(as_text=True)
+
     def test_fusiona_franjas_superpuestas(
         self, client, seed_data, carrera_materia_periodo, aula_con_equipamiento
     ):

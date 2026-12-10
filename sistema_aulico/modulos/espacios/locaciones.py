@@ -21,6 +21,28 @@ from data.respaldos import _crear_respaldo
 from modulos.programacion.logica import hora_a_minutos
 
 
+def _render_formulario_locacion(
+    locacion: Locacion | None,
+    errores: dict[str, str] | None = None,
+) -> ResponseReturnValue:
+    """Renderiza el formulario de locacion con errores por campo.
+
+    Args:
+        locacion: Locacion en edicion, o None para alta.
+        errores: Mensajes de error por campo.
+
+    Returns:
+        ResponseReturnValue: Formulario renderizado.
+    """
+    erroresCampos = errores or {}
+    return render_template(
+        "spaces/locacion_form.html",
+        locacion=locacion,
+        errores_campos=erroresCampos,
+        errores_resumen=list(dict.fromkeys(erroresCampos.values())),
+    )
+
+
 def _error_horarios_formulario() -> str | None:
     """Valida los horarios cargados en el formulario de locacion.
 
@@ -97,12 +119,15 @@ def nueva_locacion() -> ResponseReturnValue:
         direccion = request.form["direccion"].strip()
         preferenciaUso = request.form.get("preferencia_uso", "").strip()
         if Locacion.query.filter_by(nombre=nombre).first():
-            flash("Ya existe una locación con ese nombre.", "error")
-            return redirect(url_for("main.nueva_locacion"))
+            return _render_formulario_locacion(
+                None,
+                {"nombre": "Ya existe una locación con ese nombre."},
+            )
         errorHorarios = _error_horarios_formulario()
         if errorHorarios:
-            flash(errorHorarios, "error")
-            return render_template("spaces/locacion_form.html", locacion=None)
+            return _render_formulario_locacion(
+                None, {"horarios": errorHorarios}
+            )
         loc = Locacion(
             nombre=nombre,
             direccion=direccion,
@@ -115,14 +140,18 @@ def nueva_locacion() -> ResponseReturnValue:
             db.session.commit()
         except IntegrityError:
             db.session.rollback()
-            flash(
-                "No se pudo crear la locación: revisá los horarios cargados.",
-                "error",
+            return _render_formulario_locacion(
+                None,
+                {
+                    "horarios": (
+                        "No se pudo crear la locación: revisá los horarios "
+                        "cargados."
+                    )
+                },
             )
-            return render_template("spaces/locacion_form.html", locacion=None)
         flash(f"Locación '{nombre}' creada correctamente.", "success")
         return redirect(url_for("main.locaciones"))
-    return render_template("spaces/locacion_form.html", locacion=None)
+    return _render_formulario_locacion(None)
 
 
 @bp.route("/locaciones/<int:id>/editar", methods=["GET", "POST"])
@@ -142,12 +171,13 @@ def editar_locacion(id: int) -> ResponseReturnValue:
             Locacion.nombre == nombre, Locacion.id_locacion != id
         ).first()
         if duplicada:
-            flash("Ya existe otra locación con ese nombre.", "error")
-            return redirect(url_for("main.editar_locacion", id=id))
+            return _render_formulario_locacion(
+                loc,
+                {"nombre": "Ya existe otra locación con ese nombre."},
+            )
         errorHorarios = _error_horarios_formulario()
         if errorHorarios:
-            flash(errorHorarios, "error")
-            return redirect(url_for("main.editar_locacion", id=id))
+            return _render_formulario_locacion(loc, {"horarios": errorHorarios})
         loc.nombre = nombre
         loc.direccion = request.form["direccion"].strip()
         loc.preferencia_uso = (
@@ -159,15 +189,18 @@ def editar_locacion(id: int) -> ResponseReturnValue:
             db.session.commit()
         except IntegrityError:
             db.session.rollback()
-            flash(
-                "No se pudo actualizar la locación: "
-                "revisá los horarios cargados.",
-                "error",
+            return _render_formulario_locacion(
+                loc,
+                {
+                    "horarios": (
+                        "No se pudo actualizar la locación: revisá los "
+                        "horarios cargados."
+                    )
+                },
             )
-            return redirect(url_for("main.editar_locacion", id=id))
         flash("Locación actualizada.", "success")
         return redirect(url_for("main.locaciones"))
-    return render_template("spaces/locacion_form.html", locacion=loc)
+    return _render_formulario_locacion(loc)
 
 
 @bp.route("/locaciones/<int:id>/eliminar", methods=["GET", "POST"])

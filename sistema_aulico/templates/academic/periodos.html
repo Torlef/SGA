@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina, estado_vacio %}
 {% block title %}Períodos{% endblock %}
 {% block content %}
-<h1>Períodos</h1>
+{{ encabezado_pagina('Períodos') }}
 
-<div class="card" style="margin-bottom:20px;">
-  <h2 style="margin-top:0;">Nuevo período</h2>
-  <p style="color:#666; font-size:0.9rem; margin-bottom:12px;">
+<div class="card separacion-inferior-amplia">
+  <h2 class="sin-margen-superior">Nuevo período</h2>
+  <p class="texto-ayuda separacion-inferior">
     El nombre se genera automáticamente según el año y el tipo:
     <strong>Anual 2026</strong>, <strong>1er cuatrimestre 2026</strong> o
     <strong>2do cuatrimestre 2026</strong>. Las fechas deben pertenecer al
@@ -14,18 +15,18 @@
   <form method="POST" action="{{ url_for('main.nuevo_periodo') }}">
     <div class="form-row">
       <div class="form-group">
-        <label>Año *</label>
+        <label for="anio-nuevo">Año *</label>
         <select name="anio" id="anio-nuevo" required
-                onchange="actualizarFechasPeriodo('nuevo', true)">
+                data-change="actualizarFechasPeriodo" data-args='["nuevo", true]'>
           {% for anio in anios %}
           <option value="{{ anio }}" {{ 'selected' if anio == anios[0] }}>{{ anio }}</option>
           {% endfor %}
         </select>
       </div>
       <div class="form-group">
-        <label>Tipo *</label>
+        <label for="tipo-nuevo">Tipo *</label>
         <select name="tipo" id="tipo-nuevo" required
-                onchange="actualizarFechasPeriodo('nuevo', true)">
+                data-change="actualizarFechasPeriodo" data-args='["nuevo", true]'>
           {% for valor, nombre in tipos_periodo.items() %}
           <option value="{{ valor }}" {{ 'selected' if valor == 1 }}>{{ nombre }}</option>
           {% endfor %}
@@ -34,11 +35,11 @@
     </div>
     <div class="form-row">
       <div class="form-group">
-        <label>Fecha inicio *</label>
+        <label for="inicio-nuevo">Fecha inicio *</label>
         <input type="date" name="fecha_inicio" id="inicio-nuevo" required>
       </div>
       <div class="form-group">
-        <label>Fecha fin *</label>
+        <label for="fin-nuevo">Fecha fin *</label>
         <input type="date" name="fecha_fin" id="fin-nuevo" required>
       </div>
     </div>
@@ -50,7 +51,8 @@
 {% for periodo in periodos %}
 <form id="form-periodo-{{ periodo.idPeriodo }}" method="POST" action="{{ url_for('main.editar_periodo', id=periodo.idPeriodo) }}"></form>
 {% endfor %}
-<table>
+<div class="tabla-scroll">
+  <table>
   <thead>
     <tr>
       <th>Período</th>
@@ -67,8 +69,7 @@
     <tr>
       <td><strong>{{ periodo.nombre }}</strong></td>
       <td>
-        <select form="form-periodo-{{ clave }}" name="anio" id="anio-{{ clave }}" required
-                onchange="actualizarFechasPeriodo('{{ clave }}', false)" style="width:100px;">
+        <select form="form-periodo-{{ clave }}" name="anio" id="anio-{{ clave }}" required data-change="actualizarFechasPeriodo" data-args='["{{ clave }}", false]' class="campo-corto" aria-label="Año del período">
           {% if periodo.anio not in anios %}
           <option value="{{ periodo.anio }}" selected>{{ periodo.anio }}</option>
           {% endif %}
@@ -79,23 +80,27 @@
       </td>
       <td>
         <select form="form-periodo-{{ clave }}" name="tipo" id="tipo-{{ clave }}"
-                onchange="actualizarFechasPeriodo('{{ clave }}', false)">
+                data-change="actualizarFechasPeriodo" data-args='["{{ clave }}", false]' aria-label="Tipo de período">
           {% for valor, nombre in tipos_periodo.items() %}
           <option value="{{ valor }}" {{ 'selected' if periodo.cuatrimestre == valor }}>{{ nombre }}</option>
           {% endfor %}
         </select>
       </td>
-      <td><input form="form-periodo-{{ clave }}" type="date" name="fecha_inicio" id="inicio-{{ clave }}" value="{{ periodo.fecha_inicio or '' }}" required></td>
-      <td><input form="form-periodo-{{ clave }}" type="date" name="fecha_fin" id="fin-{{ clave }}" value="{{ periodo.fecha_fin or '' }}" required></td>
+      <td><input form="form-periodo-{{ clave }}" type="date" name="fecha_inicio" id="inicio-{{ clave }}" value="{{ periodo.fecha_inicio or '' }}" required aria-label="Fecha de inicio"></td>
+      <td><input form="form-periodo-{{ clave }}" type="date" name="fecha_fin" id="fin-{{ clave }}" value="{{ periodo.fecha_fin or '' }}" required aria-label="Fecha de fin"></td>
       <td><button form="form-periodo-{{ clave }}" type="submit" class="btn btn-secondary btn-sm">Guardar</button></td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
-{% else %}
-<div class="card" style="text-align:center; color:#888; padding:40px;">
-  No hay períodos registrados.
 </div>
+{% else %}
+{{ estado_vacio(
+  "No hay períodos registrados",
+  "Creá un período académico para asignar fechas y organizar la cursada.",
+  "Nuevo período",
+  url_for('main.nuevo_periodo')
+) }}
 {% endif %}
 
 <script>

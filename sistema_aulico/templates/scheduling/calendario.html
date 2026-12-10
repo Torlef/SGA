@@ -1,57 +1,76 @@
 {% extends "base.html" %}
-{% from "_macros.html" import selector_locacion, selector_periodo %}
+{% from "_macros.html" import selector_locacion, selector_periodo, encabezado_pagina %}
 {% block title %}Calendario{% endblock %}
 {% block content %}
-<h1>Calendario de Asignaciones</h1>
+{{ encabezado_pagina('Calendario de Asignaciones') }}
 
 <form method="GET" class="filtros">
   {{ selector_locacion(locaciones, filtroLocacion) }}
   {{ selector_periodo(periodos, filtroPeriodo) }}
-  <div class="form-group" style="display:flex; align-items:end;">
-    <label style="display:flex; align-items:center; gap:8px;">
-      <input type="checkbox" name="sin_aula" value="1" {{ 'checked' if filtroSinAula }} onchange="this.form.submit()">
-      Solo sin aula
+  <div class="form-group campo-minimo">
+    <label class="toggle" title="Muestra solo clases sin aula asignada">
+      <input type="checkbox" name="sin_aula" value="1" {{ 'checked' if filtroSinAula }} data-auto-submit>
+      <span class="switch"></span>
+      <span class="toggle-text">
+        <strong>Solo sin aula</strong>
+        <small>Virtuales o sin espacio asignado</small>
+      </span>
     </label>
   </div>
   <a href="{{ url_for('main.calendario') }}" class="btn btn-secondary">Limpiar</a>
   <a href="{{ url_ics }}" class="btn btn-primary">Exportar .ics</a>
-  <button type="button" class="btn btn-secondary" onclick="window.print()">Imprimir</button>
+  <button type="button" class="btn btn-secondary" data-imprimir>Imprimir</button>
 </form>
 
-<div id="alertasCalendario" style="margin-bottom:20px;"></div>
+<div id="alertasCalendario" class="separacion-inferior-amplia"></div>
 
-<div class="card" style="margin-top:20px; padding:16px;">
+<div class="card panel-calendario">
+  <div id="calendarioSkeleton" class="calendario-skeleton" aria-hidden="true">
+    <div class="skeleton-bloque skeleton-calendario-barra"></div>
+    <div class="skeleton-calendario-grilla">
+      {% for _ in range(35) %}
+      <div class="skeleton-bloque skeleton-calendario-celda"></div>
+      {% endfor %}
+    </div>
+  </div>
   <div id="calendario"
        data-eventos-url="{{ url_for('main.api_asignaciones_json') }}"></div>
+  <div id="calendarioCargando" class="cargando-calendario oculto"
+       role="status" aria-live="polite">
+    <span class="spinner" aria-hidden="true"></span>
+    <span>Cargando calendario...</span>
+  </div>
 </div>
 
-<div id="modalDetalle" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center;">
-  <div style="background:white; border-radius:12px; padding:24px; max-width:500px; width:90%; box-shadow:0 8px 32px rgba(0,0,0,0.3);">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-      <h2 id="modalTitulo" style="margin:0; color:#8B1A1A;"></h2>
-      <button onclick="cerrarModal()" style="background:none; border:none; font-size:1.5rem; cursor:pointer; color:#888;">&times;</button>
+<div id="modalDetalle" class="modal-overlay" role="dialog"
+     aria-modal="true" aria-labelledby="detalleTitulo">
+  <div class="modal-card modal-card-calendario">
+    <div class="barra-titulo">
+      <h2 id="detalleTitulo" class="sin-margen"></h2>
+      <button type="button" data-accion="cerrarModal" class="btn-cerrar" aria-label="Cerrar">&times;</button>
     </div>
-    <div id="modalContenido" style="line-height:1.8; font-size:0.95rem;"></div>
-    <div style="margin-top:20px; display:flex; gap:10px;">
+    <div id="modalContenido" class="modal-contenido"></div>
+    <div class="acciones separacion-superior-amplia">
       <a id="btnEditar" href="#" class="btn btn-primary">Editar asignación</a>
-      <button onclick="cerrarModal()" class="btn btn-secondary">Cerrar</button>
+      <button type="button" data-accion="cerrarModal" class="btn btn-secondary">Cerrar</button>
     </div>
   </div>
 </div>
 
-<div style="margin-top:20px; display:flex; gap:16px; font-size:0.85rem; align-items:center;">
+<div class="leyenda-calendario">
   <strong>Referencias:</strong>
-  <span style="color:#555;">Los colores se asignan automáticamente por materia. Hacé click en un evento y usá el selector de color para personalizarlo.</span>
+  <span class="texto-suave">Los colores se asignan automáticamente por materia. Hacé click en un evento y usá el selector de color para personalizarlo.</span>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.10/locales/es.global.min.js"></script>
+<script src="{{ url_for('static', filename='vendor/fullcalendar/index.global.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/fullcalendar/locales/es.global.min.js') }}"></script>
 <script>
 (function() {
   var calendarEl = document.getElementById('calendario');
   var alertasDiv = document.getElementById('alertasCalendario');
   var eventosUrl = calendarEl.dataset.eventosUrl;
   var colorUrlActual = '';
+  var calendarioCargado = false;
 
   function esc(valor) {
     if (valor === null || valor === undefined) return '';
@@ -67,6 +86,13 @@
     initialView: 'dayGridMonth',
     locale: 'es',
     height: 'auto',
+    loading: function (cargando) {
+      var indicador = document.getElementById('calendarioCargando');
+      if (indicador) indicador.classList.toggle('oculto', !cargando);
+      if (!cargando) calendarioCargado = true;
+      var skeleton = document.getElementById('calendarioSkeleton');
+      if (skeleton) skeleton.classList.toggle('oculto', calendarioCargado);
+    },
     headerToolbar: {
       left: 'prev,next today',
       center: 'title',
@@ -96,7 +122,7 @@
           alertasDiv.innerHTML = '';
           
           if (data.errores && data.errores.length > 0) {
-            var htmlErrores = '<div class="flash error" style="margin-bottom:10px;"><strong>Errores de datos:</strong><ul style="margin:8px 0 0 20px;">';
+            var htmlErrores = '<div class="flash error separacion-inferior-chica"><strong>Errores de datos:</strong><ul class="lista-ayuda">';
             data.errores.forEach(function(error) {
               htmlErrores += '<li>' + esc(error.mensaje) + '</li>';
             });
@@ -105,7 +131,7 @@
           }
           
           if (data.conflictos && data.conflictos.length > 0) {
-            var htmlConflictos = '<div class="flash warning" style="margin-bottom:10px;"><strong>Conflictos de horarios detectados:</strong><ul style="margin:8px 0 0 20px;">';
+            var htmlConflictos = '<div class="flash warning separacion-inferior-chica"><strong>Conflictos de horarios detectados:</strong><ul class="lista-ayuda">';
             data.conflictos.forEach(function(conflicto) {
               htmlConflictos += '<li>' + esc(conflicto.mensaje) + '</li>';
             });
@@ -114,12 +140,15 @@
           }
           
           successCallback(data.eventos);
+          calendarioCargado = true;
+          var skeleton = document.getElementById('calendarioSkeleton');
+          if (skeleton) skeleton.classList.add('oculto');
         })
         .catch(function(error) { failureCallback(error); });
     },
     eventClick: function(info) {
       var props = info.event.extendedProps;
-      document.getElementById('modalTitulo').textContent = props.materia;
+      document.getElementById('detalleTitulo').textContent = props.materia;
 
       var tipo = ['grado', 'posgrado', 'evento'].indexOf(props.tipo_uso) >= 0
         ? props.tipo_uso
@@ -128,38 +157,38 @@
       var idMateria = parseInt(props.idMateria, 10) || 0;
       colorUrlActual = props.colorUrl || '';
 
-      var html = '<table style="width:100%; border-collapse:collapse;">';
-      html += '<tr><td style="padding:6px 0; color:#888; width:140px;">Código:</td><td style="padding:6px 0;"><strong>' + esc(props.codigo || '—') + '</strong></td></tr>';
-      html += '<tr><td style="padding:6px 0; color:#888;">Tipo:</td><td style="padding:6px 0;"><span class="badge badge-' + tipo + '">' + esc(tipo.charAt(0).toUpperCase() + tipo.slice(1)) + '</span>';
-      if (props.tipoComision) html += ' <span style="color:#666;">(' + esc(props.tipoComision) + ')</span>';
+      var html = '<table class="detalle-evento">';
+      html += '<tr><td class="campo-detalle-ancho">Código:</td><td class="celda-detalle"><strong>' + esc(props.codigo || '—') + '</strong></td></tr>';
+      html += '<tr><td class="campo-detalle">Tipo:</td><td class="celda-detalle"><span class="badge badge-' + tipo + '">' + esc(tipo.charAt(0).toUpperCase() + tipo.slice(1)) + '</span>';
+      if (props.tipoComision) html += ' <span class="texto-suave">(' + esc(props.tipoComision) + ')</span>';
       html += '</td></tr>';
-      html += '<tr><td style="padding:6px 0; color:#888;">Aula:</td><td style="padding:6px 0;"><strong>' + esc(props.aula) + '</strong> — ' + esc(props.locacion || '—') + '</td></tr>';
-      html += '<tr><td style="padding:6px 0; color:#888;">Modalidad:</td><td style="padding:6px 0;">' + esc(props.modalidad || 'presencial') + '</td></tr>';
+      html += '<tr><td class="campo-detalle">Aula:</td><td class="celda-detalle"><strong>' + esc(props.aula) + '</strong> — ' + esc(props.locacion || '—') + '</td></tr>';
+      html += '<tr><td class="campo-detalle">Modalidad:</td><td class="celda-detalle">' + esc(props.modalidad || 'presencial') + '</td></tr>';
       if (props.dias_virtuales) {
         var dias = {1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb', 7: 'Dom'};
         var virtuales = String(props.dias_virtuales).split(',').map(function (dia) {
           return dias[parseInt(dia, 10)] || dia;
         }).join(', ');
-        html += '<tr><td style="padding:6px 0; color:#888;">Días virtuales:</td><td style="padding:6px 0;">' + esc(virtuales) + '</td></tr>';
+        html += '<tr><td class="campo-detalle">Días virtuales:</td><td class="celda-detalle">' + esc(virtuales) + '</td></tr>';
       }
       var frecuencias = {1: 'Semanal', 2: 'Bisemanal', 3: 'Trisemanal', 4: 'Cada 4 semanas'};
-      html += '<tr><td style="padding:6px 0; color:#888;">Frecuencia:</td><td style="padding:6px 0;">' + esc(frecuencias[props.frecuencia_semanas] || 'Semanal') + '</td></tr>';
-      html += '<tr><td style="padding:6px 0; color:#888;">Horario:</td><td style="padding:6px 0;">' + esc(info.event.start.toLocaleTimeString('es-AR', {hour:'2-digit', minute:'2-digit'})) + ' – ' + esc(info.event.end.toLocaleTimeString('es-AR', {hour:'2-digit', minute:'2-digit'})) + '</td></tr>';
-      html += '<tr><td style="padding:6px 0; color:#888;">Docente:</td><td style="padding:6px 0;">' + esc(props.docente || '—') + '</td></tr>';
-      if (props.auxiliar) html += '<tr><td style="padding:6px 0; color:#888;">Auxiliar:</td><td style="padding:6px 0;">' + esc(props.auxiliar) + '</td></tr>';
-      if (props.capacidad) html += '<tr><td style="padding:6px 0; color:#888;">Capacidad aula:</td><td style="padding:6px 0;">' + esc(props.capacidad) + ' personas</td></tr>';
-      html += '<tr><td style="padding:6px 0; color:#888;">Asistentes:</td><td style="padding:6px 0;">' + esc(props.asistentes) + '</td></tr>';
-      if (props.cupo) html += '<tr><td style="padding:6px 0; color:#888;">Cupo:</td><td style="padding:6px 0;">' + esc(props.cupo) + '</td></tr>';
-      if (props.promociona) html += '<tr><td style="padding:6px 0; color:#888;">Promociona:</td><td style="padding:6px 0;">' + esc(props.promociona) + '</td></tr>';
-      if (props.prioridad_secretaria) html += '<tr><td style="padding:6px 0; color:#888;">Prioridad:</td><td style="padding:6px 0;"><span class="badge" style="background:#fff3e0;color:#e65100;">Sec. Académica</span></td></tr>';
+      html += '<tr><td class="campo-detalle">Frecuencia:</td><td class="celda-detalle">' + esc(frecuencias[props.frecuencia_semanas] || 'Semanal') + '</td></tr>';
+      html += '<tr><td class="campo-detalle">Horario:</td><td class="celda-detalle">' + esc(info.event.start.toLocaleTimeString('es-AR', {hour:'2-digit', minute:'2-digit'})) + ' – ' + esc(info.event.end.toLocaleTimeString('es-AR', {hour:'2-digit', minute:'2-digit'})) + '</td></tr>';
+      html += '<tr><td class="campo-detalle">Docente:</td><td class="celda-detalle">' + esc(props.docente || '—') + '</td></tr>';
+      if (props.auxiliar) html += '<tr><td class="campo-detalle">Auxiliar:</td><td class="celda-detalle">' + esc(props.auxiliar) + '</td></tr>';
+      if (props.capacidad) html += '<tr><td class="campo-detalle">Capacidad aula:</td><td class="celda-detalle">' + esc(props.capacidad) + ' personas</td></tr>';
+      html += '<tr><td class="campo-detalle">Asistentes:</td><td class="celda-detalle">' + esc(props.asistentes) + '</td></tr>';
+      if (props.cupo) html += '<tr><td class="campo-detalle">Cupo:</td><td class="celda-detalle">' + esc(props.cupo) + '</td></tr>';
+      if (props.promociona) html += '<tr><td class="campo-detalle">Promociona:</td><td class="celda-detalle">' + esc(props.promociona) + '</td></tr>';
+      if (props.prioridad_secretaria) html += '<tr><td class="campo-detalle">Prioridad:</td><td class="celda-detalle"><span class="badge aviso-warning">Sec. Académica</span></td></tr>';
       if (idMateria) {
-        html += '<tr><td style="padding:6px 0; color:#888;">Color:</td><td style="padding:6px 0;"><input type="color" id="colorMateria" value="' + color + '" style="width:40px; height:30px; border:none; cursor:pointer;"> <button onclick="cambiarColor()" class="btn btn-sm btn-secondary" style="margin-left:8px;">Guardar color</button></td></tr>';
+        html += '<tr><td class="campo-detalle">Color:</td><td class="celda-detalle"><input type="color" id="colorMateria" value="' + color + '" class="campo-color"> <button type="button" data-accion="cambiarColor" class="btn btn-sm btn-secondary separacion-izquierda-amplia">Guardar color</button></td></tr>';
       }
       html += '</table>';
 
       document.getElementById('modalContenido').innerHTML = html;
       document.getElementById('btnEditar').href = props.editUrl || '#';
-      document.getElementById('modalDetalle').style.display = 'flex';
+      document.getElementById('modalDetalle').classList.add('visible');
     },
     eventDidMount: function(info) {
       var props = info.event.extendedProps;
@@ -189,7 +218,7 @@
   calendar.render();
   
   window.cerrarModal = function() {
-    document.getElementById('modalDetalle').style.display = 'none';
+    document.getElementById('modalDetalle').classList.remove('visible');
   };
   
   document.getElementById('modalDetalle').addEventListener('click', function(e) {
@@ -214,12 +243,12 @@
     .then(function(data) {
       if (data.ok) {
         calendar.refetchEvents();
-        alert('Color actualizado correctamente.');
+        mostrarAviso('Color actualizado correctamente.', 'success');
       } else {
-        alert('Error: ' + (data.mensaje || 'desconocido'));
+        mostrarAviso('Error: ' + (data.mensaje || 'desconocido'), 'error');
       }
     })
-    .catch(function(err) { alert('Error de red: ' + err); });
+    .catch(function(err) { mostrarAviso('Error de red: ' + err, 'error'); });
   };
 })();
 </script>

@@ -27,10 +27,6 @@ HOST_SERVIDOR = "127.0.0.1"
 HILOS_SERVIDOR = 4
 REVISION_INICIAL = "340218fe79b2"
 LONGITUD_CLAVE_SECRETA = 32
-LONGITUD_PASSWORD_ADMIN = 12
-LOGIN_INTENTOS_DEFECTO = 5
-LOGIN_VENTANA_SEGUNDOS = 300
-LOGIN_BLOQUEO_SEGUNDOS = 300
 CACHE_CONFLICTOS_TTL = 60
 RETRASO_APERTURA_NAVEGADOR = 1.5
 PUERTO_PREDETERMINADO = 5000
@@ -69,11 +65,7 @@ def create_app() -> Flask:
         )
     app.config["SECRET_KEY"] = secretKey
     app.config["CSRF_ENABLED"] = True
-    app.config["AUTH_ENABLED"] = True
     app.config["MAX_CONTENT_LENGTH"] = LIMITE_SUBIDA_BYTES
-    app.config["LOGIN_MAX_INTENTOS"] = LOGIN_INTENTOS_DEFECTO
-    app.config["LOGIN_VENTANA"] = LOGIN_VENTANA_SEGUNDOS
-    app.config["LOGIN_BLOQUEO"] = LOGIN_BLOQUEO_SEGUNDOS
     app.config["CACHE_CONFLICTOS_TTL"] = CACHE_CONFLICTOS_TTL
     configurar_cookies(app)
 
@@ -91,7 +83,6 @@ def create_app() -> Flask:
         _run_migrations(dbPath)
         _normalizar_colores_materias()
         _seed_data()
-        _seed_admin()
         _advertir_duplicados()
         _respaldar_al_iniciar()
 
@@ -171,35 +162,6 @@ def _normalizar_colores_materias() -> None:
     if cambiados:
         db.session.commit()
         LOGGER.info("[MIGRATE] Colores de materias normalizados: %s", cambiados)
-
-
-def _seed_admin() -> None:
-    """Crea un usuario inicial de direccion si no hay usuarios.
-
-    La contrasena se toma de ``SGA_ADMIN_PASSWORD`` o se genera una
-    aleatoria y se registra una sola vez al crear el usuario.
-    """
-    from data.modelos import Usuario
-
-    if Usuario.query.count() > 0:
-        return
-
-    nombre = os.environ.get("SGA_ADMIN_USER", "admin")
-    password = os.environ.get("SGA_ADMIN_PASSWORD")
-    generada = False
-
-    if not password:
-        password = secrets.token_urlsafe(LONGITUD_PASSWORD_ADMIN)
-        generada = True
-
-    admin = Usuario(nombre=nombre, rol="direccion", activo=True)
-    admin.set_password(password)
-    db.session.add(admin)
-    db.session.commit()
-
-    LOGGER.info("[OK] Usuario inicial '%s' creado.", nombre)
-    if generada:
-        LOGGER.warning("[WARN] Contraseña inicial generada: %s", password)
 
 
 def _advertir_duplicados() -> None:

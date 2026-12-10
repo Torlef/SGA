@@ -3,7 +3,6 @@ import sqlite3
 import types
 from datetime import date
 
-from flask import session
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
@@ -15,7 +14,6 @@ from data.modelos import (
     Equipamiento,
     HorarioLocacion,
     Locacion,
-    Usuario,
     db,
 )
 from modulos.admin import respaldos
@@ -409,17 +407,12 @@ def test_listar_respaldos_ignora_archivos_invalidos(app, monkeypatch, tmp_path):
     assert respaldos._listar_respaldos() == []
 
 
-def test_auditoria_respaldo_usa_usuario_de_sesion(app):
-    usuario = Usuario(nombre="auditor", password_hash="hash", rol="direccion")
-    db.session.add(usuario)
-    db.session.commit()
-
-    with app.test_request_context():
-        session["usuario_id"] = usuario.id_usuario
-        respaldos._registrar_auditoria_backup("crear", "backup_x.db")
+def test_auditoria_respaldo_registra_la_accion(app):
+    respaldos._registrar_auditoria_backup("crear", "backup_x.db")
 
     registro = AuditoriaBackup.query.one()
-    assert registro.usuario_nombre == "auditor"
+    assert registro.accion == "crear"
+    assert registro.archivo == "backup_x.db"
 
 
 def test_copiar_base_con_destino_invalido(app, tmp_path):
