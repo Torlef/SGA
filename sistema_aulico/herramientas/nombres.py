@@ -14,10 +14,9 @@ from pathlib import Path
 MAXIMO_SEPARADORES = 2
 ARCHIVOS_PRODUCCION = (
     "app.py",
-    "paths.py",
-    "models",
-    "routes",
-    "services",
+    "core",
+    "data",
+    "modulos",
     "herramientas",
 )
 

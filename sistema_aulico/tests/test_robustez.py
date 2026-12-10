@@ -10,7 +10,7 @@ import sqlite3
 from datetime import date
 
 from app import _normalizar_colores_materias
-from models.database import (
+from data.modelos import (
     Asignacion,
     AsignacionEquipamientoRequerido,
     AuditoriaBackup,
@@ -23,8 +23,8 @@ from models.database import (
     Materia,
     db,
 )
-from services.logica import verificar_disponibilidad
-from services.reportes import generar_reporte_completo, generar_reporte_excel
+from modulos.programacion.logica import verificar_disponibilidad
+from modulos.reportes.reportes import generar_reporte_completo
 
 
 def _assert_vista_eliminacion(vista, aula, asignacion):
@@ -120,7 +120,7 @@ def test_normaliza_colores_hsl_a_hexadecimal(app, carrera_materia_periodo):
 def test_importar_guarda_datos_fuera_de_la_sesion(
     client, monkeypatch, tmp_path
 ):
-    from routes import importacion as rutas
+    from modulos.programacion import importacion as rutas
 
     monkeypatch.setattr(rutas, "get_data_path", lambda: str(tmp_path))
     monkeypatch.setattr(
@@ -147,7 +147,7 @@ def test_importar_guarda_datos_fuera_de_la_sesion(
 
 
 def test_guardar_y_cargar_importacion_en_archivo(app, monkeypatch, tmp_path):
-    from routes import importacion as rutas
+    from modulos.programacion import importacion as rutas
 
     monkeypatch.setattr(rutas, "get_data_path", lambda: str(tmp_path))
 
@@ -252,9 +252,12 @@ def test_diagnostico_detecta_inconsistencias(
 
 
 def test_crear_respaldo_de_base(app, monkeypatch, tmp_path):
-    from routes import respaldos
+    from data import respaldos as servicio_respaldos
+    from modulos.admin import respaldos
 
-    monkeypatch.setattr(respaldos, "get_data_path", lambda: str(tmp_path))
+    monkeypatch.setattr(
+        servicio_respaldos, "get_data_path", lambda: str(tmp_path)
+    )
     origen = os.path.join(str(tmp_path), "origen.db")
     conexion = sqlite3.connect(origen)
     conexion.execute("CREATE TABLE datos (valor TEXT)")
@@ -326,7 +329,7 @@ def test_paginacion_de_docentes(client, seed_data):
 def test_importacion_real_end_to_end(client, monkeypatch, tmp_path):
     from openpyxl import Workbook
 
-    from routes import importacion as rutas
+    from modulos.programacion import importacion as rutas
 
     monkeypatch.setattr(rutas, "get_data_path", lambda: str(tmp_path))
 
@@ -392,7 +395,7 @@ def test_importacion_real_end_to_end(client, monkeypatch, tmp_path):
 def test_importacion_sin_carrera_usa_sin_asignar(client, monkeypatch, tmp_path):
     from openpyxl import Workbook
 
-    from routes import importacion as rutas
+    from modulos.programacion import importacion as rutas
 
     monkeypatch.setattr(rutas, "get_data_path", lambda: str(tmp_path))
 
@@ -479,8 +482,8 @@ def test_reporte_por_locacion_incluye_hoja_virtuales(
     db.session.add(virtual)
     db.session.commit()
 
-    resultado = generar_reporte_excel(
-        periodo.idPeriodo, locacion.id_locacion, str(tmp_path)
+    resultado = generar_reporte_completo(
+        periodo.idPeriodo, [locacion.id_locacion], str(tmp_path)
     )
 
     assert resultado is not None
@@ -491,9 +494,12 @@ def test_reporte_por_locacion_incluye_hoja_virtuales(
 
 
 def test_pagina_backups_muestra_listado(client, monkeypatch, tmp_path):
-    from routes import respaldos
 
-    monkeypatch.setattr(respaldos, "get_data_path", lambda: str(tmp_path))
+    from data import respaldos as servicio_respaldos
+
+    monkeypatch.setattr(
+        servicio_respaldos, "get_data_path", lambda: str(tmp_path)
+    )
     response = client.get("/backups")
     html = response.get_data(as_text=True)
 
@@ -502,9 +508,12 @@ def test_pagina_backups_muestra_listado(client, monkeypatch, tmp_path):
 
 
 def test_restaurar_respaldo(app, monkeypatch, tmp_path):
-    from routes import respaldos
+    from data import respaldos as servicio_respaldos
+    from modulos.admin import respaldos
 
-    monkeypatch.setattr(respaldos, "get_data_path", lambda: str(tmp_path))
+    monkeypatch.setattr(
+        servicio_respaldos, "get_data_path", lambda: str(tmp_path)
+    )
     directorio = os.path.join(str(tmp_path), "backups")
     os.makedirs(directorio)
 
@@ -542,9 +551,12 @@ def test_restaurar_respaldo(app, monkeypatch, tmp_path):
 
 
 def test_restaurar_aborta_si_falla_respaldo_previo(app, monkeypatch, tmp_path):
-    from routes import respaldos
+    from data import respaldos as servicio_respaldos
+    from modulos.admin import respaldos
 
-    monkeypatch.setattr(respaldos, "get_data_path", lambda: str(tmp_path))
+    monkeypatch.setattr(
+        servicio_respaldos, "get_data_path", lambda: str(tmp_path)
+    )
     directorio = os.path.join(str(tmp_path), "backups")
     os.makedirs(directorio)
 
@@ -583,9 +595,12 @@ def test_restaurar_aborta_si_falla_respaldo_previo(app, monkeypatch, tmp_path):
 
 
 def test_restaurar_rechaza_respaldo_corrupto(app, monkeypatch, tmp_path):
-    from routes import respaldos
+    from data import respaldos as servicio_respaldos
+    from modulos.admin import respaldos
 
-    monkeypatch.setattr(respaldos, "get_data_path", lambda: str(tmp_path))
+    monkeypatch.setattr(
+        servicio_respaldos, "get_data_path", lambda: str(tmp_path)
+    )
     directorio = os.path.join(str(tmp_path), "backups")
     os.makedirs(directorio)
 
@@ -612,9 +627,12 @@ def test_restaurar_rechaza_respaldo_corrupto(app, monkeypatch, tmp_path):
 
 
 def test_restaurar_aborta_si_la_base_esta_bloqueada(app, monkeypatch, tmp_path):
-    from routes import respaldos
+    from data import respaldos as servicio_respaldos
+    from modulos.admin import respaldos
 
-    monkeypatch.setattr(respaldos, "get_data_path", lambda: str(tmp_path))
+    monkeypatch.setattr(
+        servicio_respaldos, "get_data_path", lambda: str(tmp_path)
+    )
     directorio = os.path.join(str(tmp_path), "backups")
     os.makedirs(directorio)
 
@@ -657,7 +675,7 @@ def test_restaurar_aborta_si_la_base_esta_bloqueada(app, monkeypatch, tmp_path):
 def test_cache_de_conflictos_se_invalida(
     app, asignacion_ejemplo, carrera_materia_periodo, aula_con_equipamiento
 ):
-    from routes.panel import (
+    from modulos.admin.panel import (
         CACHE_CONFLICTOS,
         _invalidar_cache_conflictos,
         _total_conflictos_cacheado,
@@ -695,7 +713,7 @@ def test_cache_de_conflictos_se_invalida(
 def test_importar_preview_detecta_conflictos(
     client, monkeypatch, tmp_path, asignacion_ejemplo, carrera_materia_periodo
 ):
-    from routes import importacion as rutas
+    from modulos.programacion import importacion as rutas
 
     monkeypatch.setattr(rutas, "get_data_path", lambda: str(tmp_path))
     monkeypatch.setattr(
@@ -1065,7 +1083,9 @@ def test_alembic_migra_una_base_existente(tmp_path):
     ruta_db = os.path.join(str(tmp_path), "existente.db")
 
     config = Config(os.path.join(raiz, "alembic.ini"))
-    config.set_main_option("script_location", os.path.join(raiz, "migrations"))
+    config.set_main_option(
+        "script_location", os.path.join(raiz, "data", "migrations")
+    )
     config.set_main_option("sqlalchemy.url", f"sqlite:///{ruta_db}")
 
     command.upgrade(config, "340218fe79b2")
@@ -1106,7 +1126,9 @@ def test_alembic_crea_esquema_en_base_nueva(tmp_path):
     ruta_db = os.path.join(str(tmp_path), "nueva.db")
 
     config = Config(os.path.join(raiz, "alembic.ini"))
-    config.set_main_option("script_location", os.path.join(raiz, "migrations"))
+    config.set_main_option(
+        "script_location", os.path.join(raiz, "data", "migrations")
+    )
     config.set_main_option("sqlalchemy.url", f"sqlite:///{ruta_db}")
 
     command.upgrade(config, "head")
@@ -1123,3 +1145,47 @@ def test_alembic_crea_esquema_en_base_nueva(tmp_path):
 
     assert "id_docente" in columnas
     assert versiones
+
+
+def test_restaurar_respaldo_con_wal_activo(app, monkeypatch, tmp_path):
+    from data import respaldos as servicio_respaldos
+    from modulos.admin import respaldos
+
+    monkeypatch.setattr(
+        servicio_respaldos, "get_data_path", lambda: str(tmp_path)
+    )
+    live = os.path.join(str(tmp_path), "live.db")
+
+    conexion = sqlite3.connect(live)
+    conexion.execute("PRAGMA journal_mode=WAL")
+    conexion.execute("CREATE TABLE datos (valor TEXT)")
+    conexion.execute("INSERT INTO datos (valor) VALUES ('antes')")
+    conexion.commit()
+    conexion.close()
+
+    anterior = app.config["SQLALCHEMY_DATABASE_URI"]
+    app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{live}"
+    try:
+        respaldo = respaldos._crear_respaldo("test_wal")
+        assert respaldo is not None
+
+        conexion = sqlite3.connect(live)
+        conexion.execute("PRAGMA journal_mode=WAL")
+        conexion.execute("INSERT INTO datos (valor) VALUES ('despues')")
+        conexion.commit()
+        conexion.close()
+
+        ok, mensaje = respaldos._restaurar_respaldo(os.path.basename(respaldo))
+        assert respaldos._verificar_base_sqlite(live) is True
+    finally:
+        app.config["SQLALCHEMY_DATABASE_URI"] = anterior
+
+    conexion = sqlite3.connect(live)
+    valores = [fila[0] for fila in conexion.execute("SELECT valor FROM datos")]
+    integridad = conexion.execute("PRAGMA integrity_check").fetchone()[0]
+    conexion.close()
+
+    assert ok is True
+    assert "restaurado" in mensaje
+    assert valores == ["antes"]
+    assert integridad == "ok"

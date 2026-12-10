@@ -31,10 +31,9 @@ LARGO_MAXIMO = 80
 
 RUTAS_PRODUCCION = (
     BASE / "app.py",
-    BASE / "paths.py",
-    BASE / "models",
-    BASE / "routes",
-    BASE / "services",
+    BASE / "core",
+    BASE / "data",
+    BASE / "modulos",
     BASE / "herramientas",
 )
 RUTAS_PRUEBAS = (BASE / "tests",)
@@ -490,8 +489,8 @@ def _generar_markdown(archivos: list[Archivo]) -> str:
         "",
         "## Alcance",
         "",
-        "- Produccion: `app.py`, `paths.py`, `models/`, `routes/` y "
-        "`services/`, incluida `herramientas/`.",
+        "- Produccion: `app.py`, `core/`, `data/`, `modulos/` y "
+        "`herramientas/`.",
         "- Pruebas: `tests/`. No se exigen docstrings ni type hints, pero "
         "si se controlan formato, longitud, Ruff y seguridad.",
         "- Fuera de alcance: `venv/`, `dist/` y `build/`. Las migraciones "

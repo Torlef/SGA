@@ -2,8 +2,8 @@
 
 from datetime import date
 
-from models.database import Asignacion, Aula, Periodo, db
-from services.logica import (
+from data.modelos import Asignacion, Aula, Periodo, db
+from modulos.programacion.logica import (
     detectar_conflictos_periodo,
     verificar_capacidad,
     verificar_disponibilidad,

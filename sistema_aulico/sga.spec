@@ -8,11 +8,11 @@ a = Analysis(
     binaries=[],
     datas=[
         ('templates', 'templates'),
-        ('models', 'models'),
-        ('routes', 'routes'),
-        ('services', 'services'),
+        ('static', 'static'),
+        ('core', 'core'),
+        ('data', 'data'),
+        ('modulos', 'modulos'),
         ('alembic.ini', '.'),
-        ('migrations', 'migrations'),
     ],
     hiddenimports=[
         'flask',

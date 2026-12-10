@@ -61,44 +61,40 @@ sistema_aulico/
 ├── app.py                      # Punto de entrada Flask
 ├── requirements.txt            # Dependencias Python
 ├── requirements-dev.txt        # Dependencias de desarrollo (pytest, Ruff, Black)
+├── alembic.ini                 # Configuracion de migraciones
 ├── gestion_aulica.db           # Base de datos SQLite (se crea sola)
-├── models/
-│   └── database.py             # Modelos SQLAlchemy (16 modelos)
-├── routes/
-│   ├── __init__.py             # Registro de modulos de rutas
-│   ├── autenticacion.py        # Login, CSRF, roles, perfil y usuarios
-│   ├── comun.py                # Blueprint, constantes y helpers
-│   ├── panel.py                # Dashboard y cache de conflictos
-│   ├── reportes.py             # Generacion y descarga de reportes
-│   ├── respaldos.py            # Respaldos, restauracion y auditoria
-│   ├── errores.py              # Paginas de error HTTP
-│   └── locaciones.py, aulas.py, docentes.py, academia.py,
-│       asignaciones.py, conflictos.py, importacion.py,
-│       diagnostico.py, calendario.py   # Rutas por dominio
-├── services/
-│   ├── logica.py               # Lógica de negocio y reglas (RN-01 a RN-09)
-│   ├── parser_excel.py         # Parser flexible de Excel (3 formatos)
-│   ├── reportes.py             # Generador de reportes Excel
-│   ├── registro.py             # Logging rotativo a archivo y consola
-│   └── seguridad.py            # Cookies y cabeceras de seguridad
+├── core/                       # Infraestructura y utilidades compartidas
+│   ├── blueprint.py            # Blueprint principal "main"
+│   ├── constantes.py           # Constantes globales
+│   ├── utilidades.py           # Helpers de formularios
+│   ├── paths.py                # Rutas de ejecucion y PyInstaller
+│   ├── seguridad.py            # Cookies y cabeceras
+│   ├── registro.py             # Logging rotativo
+│   └── colores.py              # Colores de materias y calendario
+├── data/
+│   ├── modelos.py              # Modelos SQLAlchemy (17 modelos)
+│   ├── respaldos.py            # Servicio de copia, purga y auditoria
+│   └── migrations/             # Migraciones Alembic
+├── modulos/
+│   ├── autenticacion/          # Login, CSRF, roles, perfil y usuarios
+│   ├── espacios/               # Locaciones, aulas, equipamientos y estados
+│   ├── academico/              # Carreras, materias, docentes y periodos
+│   ├── programacion/           # Asignaciones, conflictos, calendario e importacion
+│   ├── reportes/               # Reportes generales y por docente
+│   └── admin/                  # Respaldos, panel, errores y salud
 ├── templates/
 │   ├── base.html               # Template base con CSS y JS embebido
-│   ├── index.html              # Dashboard
-│   ├── perfil.html             # Cambio de contrasena propio
+│   ├── _macros.html            # Macros compartidas
 │   ├── error.html              # Paginas de error HTTP
-│   ├── locaciones.html         # Listado de locaciones
-│   ├── locacion_form.html      # Formulario de locación
-│   ├── aulas.html              # Listado de aulas
-│   ├── aula_form.html          # Formulario de aula
-│   ├── aulas_estados.html      # Estados de aula por periodo
-│   ├── equipamientos.html      # Catálogo de equipamientos
-│   ├── asignaciones.html       # Listado de asignaciones
-│   ├── asignacion_form.html    # Formulario de asignación
-│   ├── calendario.html         # Calendario mensual interactivo
-│   ├── conflictos.html         # Panel de conflictos horarios
-│   ├── importar.html           # Upload de Excel
-│   ├── importar_preview.html   # Preview de importación
-│   └── reportes.html           # Gestión de reportes
+│   ├── auth/                   # Login, perfil y usuarios
+│   ├── spaces/                 # Locaciones, aulas y equipamientos
+│   ├── academic/               # Docentes, materias, carreras y periodos
+│   ├── scheduling/             # Asignaciones, calendario, importacion y diagnostico
+│   ├── reporting/              # Reportes
+│   └── admin/                  # Panel y respaldos
+├── static/                     # Logo oficial UNRN
+├── tests/                      # Suite pytest
+├── herramientas/               # Calidad, complejidad y nombres
 └── reportes/                   # Reportes Excel generados
 ```
 
@@ -169,7 +165,7 @@ El sistema crea automáticamente: Carrera, Periodo, Locaciones, Aulas, Materias 
 
 ## Calendario mensual
 
-El calendario muestra todas las asignaciones en una vista mensual interactiva.
+El calendario muestra todas las asignaciones en una vista mensual interactiva. Permite exportar las asignaciones filtradas a `.ics` para importarlas en Google Calendar u Outlook, y ofrece una vista imprimible. La barra superior permite elegir tema automático, claro, oscuro o alto contraste.
 
 ### Funcionalidades
 - Vista mensual y semanal con navegación entre meses

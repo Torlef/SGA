@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from models.database import Asignacion
+from data.modelos import Asignacion
 
 
 def _payload_evento(periodo, aula, **cambios):

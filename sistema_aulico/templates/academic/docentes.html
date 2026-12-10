@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% from "_macros.html" import controles_paginacion with context %}
+{% block title %}Docentes{% endblock %}
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; gap:12px; flex-wrap:wrap;">
+  <h1 style="margin:0;">Docentes</h1>
+  <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+    <a href="{{ url_for('main.planilla_docentes') }}" class="btn btn-secondary">Descargar planilla</a>
+    <form method="POST" action="{{ url_for('main.planilla_docentes') }}" enctype="multipart/form-data" style="display:flex; gap:8px; align-items:center; margin:0;">
+      <input type="file" name="archivo" accept=".xlsx" required>
+      <button class="btn btn-secondary">Importar planilla</button>
+    </form>
+    <a href="{{ url_for('main.nuevo_docente') }}" class="btn btn-primary">Nuevo docente</a>
+  </div>
+</div>
+<p style="color:#666; font-size:0.9rem; margin-top:-6px;">
+  La planilla permite crear y modificar docentes en lote. Las columnas Carreras y
+  Materias aceptan nombres o códigos separados por punto y coma; las que no se
+  encuentren se informan como advertencia.
+</p>
+
+<form method="GET" class="filtros">
+  <div class="form-group">
+    <label>Buscar por nombre</label>
+    <input type="text" name="q" value="{{ filtro_q or '' }}" placeholder="Ej: Pérez">
+  </div>
+  <button type="submit" class="btn btn-secondary">Filtrar</button>
+  <a href="{{ url_for('main.docentes') }}" class="btn btn-secondary">Limpiar</a>
+</form>
+
+{% if docentes %}
+<table>
+  <thead>
+    <tr>
+      <th>Docente</th>
+      <th>Carreras</th>
+      <th>Materias</th>
+      <th>Disponibilidad</th>
+      <th>Aulas preferidas</th>
+      <th>Acciones</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for docente in docentes %}
+    <tr>
+      <td>
+        <strong>{{ docente.nombre }}</strong>
+        {% if not docente.activo %}<span class="badge" style="background:#888;">Inactivo</span>{% endif %}
+        {% if docente.email %}<br><small style="color:#666;">{{ docente.email }}</small>{% endif %}
+        {% if docente.legajo %}<br><small style="color:#666;">Legajo: {{ docente.legajo }}</small>{% endif %}
+        {% if docente.telefono %}<br><small style="color:#666;">{{ docente.telefono }}</small>{% endif %}
+      </td>
+      <td>
+        {% if docente.carreras %}
+          {% for carrera in docente.carreras %}
+          <div><small>{{ carrera.nombre }}</small></div>
+          {% endfor %}
+        {% else %}
+          <small style="color:#999;">Sin carreras</small>
+        {% endif %}
+      </td>
+      <td>
+        {% if docente.materias %}
+          {% for materia in docente.materias %}
+          <div><small>{{ materia.codigoSiu or 'S/C' }} - {{ materia.nombre }}</small></div>
+          {% endfor %}
+        {% else %}
+          <small style="color:#999;">Sin materias</small>
+        {% endif %}
+      </td>
+      <td>
+        {% if docente.disponibilidades %}
+          {% for franja in docente.disponibilidades %}
+          <div><small>{{ dias.get(franja.dia_semana, '?') }} {{ franja.hora_inicio }}-{{ franja.hora_fin }}</small></div>
+          {% endfor %}
+        {% else %}
+          <small style="color:#999;">Sin disponibilidad</small>
+        {% endif %}
+      </td>
+      <td>
+        {% if docente.aulas_preferidas %}
+          {% for aula in docente.aulas_preferidas %}
+          <div><small>{{ aula.nombre }}{% if aula.locacion %} - {{ aula.locacion.nombre }}{% endif %}</small></div>
+          {% endfor %}
+        {% else %}
+          <small style="color:#999;">Sin preferencias</small>
+        {% endif %}
+      </td>
+      <td style="white-space:nowrap;">
+        <a href="{{ url_for('main.editar_docente', id=docente.id_docente) }}" class="btn btn-sm btn-secondary">Editar</a>
+        <form method="POST" action="{{ url_for('main.eliminar_docente', id=docente.id_docente) }}" style="display:inline;" data-confirm="¿Eliminar este docente?">
+          <button class="btn btn-danger btn-sm">Eliminar</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="card" style="text-align:center; color:#888; padding:40px;">
+  No hay docentes registrados. <a href="{{ url_for('main.nuevo_docente') }}">Crear uno</a>.
+</div>
+{% endif %}
+{{ controles_paginacion(paginacion) }}
+{% endblock %}

@@ -1,6 +1,6 @@
 """Tests del editor de materias."""
 
-from models.database import Asignacion, Carrera, Docente, Materia, db
+from data.modelos import Asignacion, Carrera, Docente, Materia, db
 
 
 def crear_docente_modelo(nombre="Docente Materia"):

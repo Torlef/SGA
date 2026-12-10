@@ -14,15 +14,13 @@ Cubre todas las reglas de negocio y funciones:
     - virtualizar_asignacion
     - deshacer_virtualizacion
     - detectar_conflictos_periodo
-    - calcular_estado_aula
     - sugerir_aulas
 """
 
 from datetime import date
 
-from models.database import Asignacion, DisponibilidadDocente, Docente, db
-from services.logica import (
-    calcular_estado_aula,
+from data.modelos import Asignacion, DisponibilidadDocente, Docente, db
+from modulos.programacion.logica import (
     codigo_asignacion,
     deshacer_virtualizacion,
     detectar_conflictos_periodo,
@@ -611,32 +609,6 @@ class TestDetectarConflictosPeriodo:
 
         conflictos = detectar_conflictos_periodo(periodo.idPeriodo)
         assert len(conflictos) == 0
-
-
-class TestCalcularEstadoAula:
-    """Tests para calcular_estado_aula()."""
-
-    def test_aula_ocupada(self, app, asignacion_ejemplo):
-        estado = calcular_estado_aula(
-            asignacion_ejemplo.id_aula, asignacion_ejemplo.idPeriodo
-        )
-        assert estado == "ocupada"
-
-    def test_aula_disponible(self, app, asignacion_ejemplo):
-        asignacion_ejemplo.virtualizada = True
-        db.session.commit()
-        estado = calcular_estado_aula(
-            asignacion_ejemplo.id_aula, asignacion_ejemplo.idPeriodo
-        )
-        assert estado == "disponible"
-
-    def test_aula_no_asignada(
-        self, app, aula_con_equipamiento, carrera_materia_periodo
-    ):
-        aula = aula_con_equipamiento["aula"]
-        periodo = carrera_materia_periodo["periodo"]
-        estado = calcular_estado_aula(aula.id_aula, periodo.idPeriodo)
-        assert estado == "no_asignada"
 
 
 class TestSugerirAulas:

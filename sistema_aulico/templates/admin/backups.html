@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Respaldos{% endblock %}
+{% block content %}
+<h1>Respaldos de la base</h1>
+<p style="color:#666; margin-bottom:16px;">
+  Se crea un respaldo automático antes de eliminar locaciones o aulas.
+  Restaurar un respaldo reemplaza todos los datos actuales.
+</p>
+
+<div class="card" style="margin-bottom:16px;">
+  <h2 style="margin-top:0;">Crear respaldo manual</h2>
+  <form method="POST" action="{{ url_for('main.crear_backup') }}"
+        data-confirm="¿Crear un respaldo de la base ahora?">
+    <label style="font-weight:normal; display:block; margin-bottom:8px;">
+      <input type="checkbox" name="confirmar" value="si" required style="width:auto;">
+      Confirmo la creación del respaldo
+    </label>
+    <button class="btn btn-primary">Crear respaldo ahora</button>
+  </form>
+</div>
+
+{% if respaldos %}
+<table>
+  <thead>
+    <tr><th>Archivo</th><th>Fecha</th><th>Tamaño</th><th>Acciones</th></tr>
+  </thead>
+  <tbody>
+    {% for respaldo in respaldos %}
+    <tr>
+      <td><small>{{ respaldo.nombre }}</small></td>
+      <td>{{ respaldo.fecha.strftime('%d/%m/%Y %H:%M') }}</td>
+      <td>{{ (respaldo.tamano / 1024) | round(1) }} KB</td>
+      <td>
+        <form method="POST" action="{{ url_for('main.restaurar_backup', nombre=respaldo.nombre) }}"
+              data-confirm="Se reemplazarán todos los datos actuales por este respaldo. ¿Continuar?">
+          <label style="font-weight:normal; display:block; margin-bottom:6px;">
+            <input type="checkbox" name="confirmar" value="si" required style="width:auto;">
+            Confirmo la restauración
+          </label>
+          <button class="btn btn-danger btn-sm">Restaurar</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="card" style="text-align:center; color:#888; padding:40px;">
+  No hay respaldos disponibles. Se crean automáticamente antes de eliminar locaciones o aulas.
+</div>
+{% endif %}
+
+{% if auditoria %}
+<div class="card" style="margin-top:20px;">
+  <h2>Auditoría de respaldos</h2>
+  <table>
+    <thead>
+      <tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Archivo</th><th>Detalle</th></tr>
+    </thead>
+    <tbody>
+      {% for registro in auditoria %}
+      <tr>
+        <td>{{ registro.fecha.strftime('%d/%m/%Y %H:%M') if registro.fecha else '—' }}</td>
+        <td>{{ registro.usuario_nombre }}</td>
+        <td>{{ registro.accion }}</td>
+        <td><small>{{ registro.archivo }}</small></td>
+        <td><small>{{ registro.detalle or '—' }}</small></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

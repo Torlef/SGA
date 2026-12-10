@@ -13,7 +13,14 @@ Cubre los arreglos de bajo riesgo aplicados sobre:
 
 from datetime import date
 
-from models.database import (
+from core.colores import (
+    color_para_codigo as _color_para_codigo,
+)
+from core.colores import (
+    es_color_valido as _es_color_valido,
+)
+from core.utilidades import _link_virtual_valido
+from data.modelos import (
     Asignacion,
     Aula,
     AulaEquipamiento,
@@ -23,19 +30,12 @@ from models.database import (
     Periodo,
     db,
 )
-from routes.asignaciones import _errores_datos_asignacion
-from routes.comun import _link_virtual_valido
-from services.colores import (
-    color_para_codigo as _color_para_codigo,
-)
-from services.colores import (
-    es_color_valido as _es_color_valido,
-)
-from services.logica import (
+from modulos.programacion.logica import (
     deshacer_virtualizacion,
     detectar_conflictos_periodo,
     sugerir_horarios,
 )
+from modulos.programacion.validacion import _errores_datos_asignacion
 
 
 def crear_asignacion_virtual():

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "_macros.html" import selector_locacion %}
+{% block title %}Aulas{% endblock %}
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+  <h1 style="margin:0;">Aulas</h1>
+  <a href="{{ url_for('main.nueva_aula') }}" class="btn btn-primary">Nueva aula</a>
+</div>
+
+<form method="GET" class="filtros">
+  {{ selector_locacion(locaciones, filtro_locacion) }}
+  <div class="form-group">
+    <label>Capacidad mínima</label>
+    <input type="number" name="capacidad_min" value="{{ filtro_capacidad or '' }}" placeholder="Ej: 30" style="width:120px;">
+  </div>
+  <button type="submit" class="btn btn-secondary">Filtrar</button>
+  <a href="{{ url_for('main.aulas') }}" class="btn btn-secondary">Limpiar</a>
+</form>
+
+{% if aulas %}
+<table>
+  <thead>
+    <tr>
+      <th>Nombre</th>
+      <th>Locación</th>
+      <th>Capacidad</th>
+      <th>Extensible</th>
+      <th>Equipamiento</th>
+      <th>Acciones</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for aula in aulas %}
+    <tr>
+      <td><strong>{{ aula.nombre }}</strong>
+        {% if aula.esPosgrado %}<span class="badge badge-posgrado" style="background:#f3e5f5;color:#6a1b9a;margin-left:4px;">Posgrado</span>{% endif %}
+      </td>
+      <td>{{ aula.locacion.nombre }}</td>
+      <td>{{ aula.capacidad }} personas</td>
+      <td>
+        {% if aula.abrible %}
+          <span class="badge badge-ok">Sí{% if aula.aula_adyacente %} (adj: {{ aula.aula_adyacente.nombre }}){% endif %}</span>
+        {% else %}No{% endif %}
+      </td>
+      <td style="font-size:0.8rem;">
+        {% if aula.equipamientos %}
+          {% for e in aula.equipamientos %}
+            <span class="badge badge-grado">{{ e.equipamiento.nombre }} ×{{ e.cantidad }}</span>
+          {% endfor %}
+        {% else %}—{% endif %}
+      </td>
+      <td>
+        <a href="{{ url_for('main.editar_aula', id=aula.id_aula) }}" class="btn btn-secondary btn-sm">Editar</a>
+        <a href="{{ url_for('main.eliminar_aula', id=aula.id_aula) }}" class="btn btn-danger btn-sm">Eliminar</a>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="card" style="text-align:center; color:#888; padding:40px;">
+  No hay aulas que coincidan con los filtros.
+</div>
+{% endif %}
+{% endblock %}

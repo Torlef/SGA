@@ -6,7 +6,6 @@ Cubre todas las funciones del parser:
     - parsear_horario
     - parsear_dia
     - normalizar_locacion
-    - detectar_virtual
     - extraer_anio_plan
     - extraer_metadata
 """
@@ -15,9 +14,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from services.parser_excel import (
+from modulos.programacion.parser_excel import (
     detectar_modalidad,
-    detectar_virtual,
     extraer_anio_plan,
     extraer_metadata,
     limpiar_nombre_materia,
@@ -264,34 +262,6 @@ class TestNormalizarLocacion:
 
     def test_con_espacios_extra(self):
         assert normalizar_locacion("  anasagasti  ") == "Anasagasti"
-
-
-class TestDetectarVirtual:
-    """Tests para detectar_virtual()."""
-
-    def test_virtual_en_lugar(self):
-        assert detectar_virtual("VIRTUAL", None, None) is True
-
-    def test_virtual_en_aula(self):
-        assert detectar_virtual(None, "Aula Virtual", None) is True
-
-    def test_virtual_en_materia(self):
-        assert detectar_virtual(None, None, "Seminario Virtual") is True
-
-    def test_no_virtual(self):
-        assert detectar_virtual("Anasagasti", "B103", "Programación I") is False
-
-    def test_todos_none(self):
-        assert detectar_virtual(None, None, None) is False
-
-    def test_virtual_minusculas(self):
-        assert detectar_virtual("virtual", None, None) is True
-
-    def test_virtual_mayusculas(self):
-        assert detectar_virtual("VIRTUAL", None, None) is True
-
-    def test_no_string_ignorado(self):
-        assert detectar_virtual(123, 456, 789) is False
 
 
 class TestExtraerAnioPlan:

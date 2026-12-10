@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}Importar Excel{% endblock %}
+{% block content %}
+<h1>Importar materias desde Excel</h1>
+
+<div class="card">
+  <form method="POST" enctype="multipart/form-data" id="formImportar">
+    <div class="form-group">
+      <label>Archivo Excel (.xlsx) *</label>
+      
+      <div id="dropZone" style="
+        border: 3px dashed #8B1A1A;
+        border-radius: 12px;
+        padding: 40px 20px;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        background: #fafafa;
+        margin-bottom: 15px;
+      ">
+        <div id="dropIcon" style="font-size: 48px; margin-bottom: 10px; color: #8B1A1A;">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>
+        </div>
+        <div id="dropText" style="font-size: 1.1rem; color: #555;">
+          <strong>Arrastrá el archivo Excel acá</strong><br>
+          <span style="font-size: 0.9rem; color: #888;">o hacé click para seleccionar</span>
+        </div>
+        <input type="file" name="archivo" id="inputArchivo" accept=".xlsx" required style="display: none;">
+      </div>
+      
+      <div id="archivoSeleccionado" style="
+        display: none;
+        padding: 12px 15px;
+        background: #e8f5e9;
+        border-radius: 8px;
+        border-left: 4px solid #4caf50;
+        margin-bottom: 15px;
+      ">
+        <span style="color: #2e7d32; font-weight: 500;">[OK] </span>
+        <span id="nombreArchivo" style="color: #333;"></span>
+        <button type="button" id="btnQuitar" style="
+          float: right;
+          background: none;
+          border: none;
+          color: #c62828;
+          cursor: pointer;
+          font-size: 1.1rem;
+          padding: 0 5px;
+        ">X</button>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Carrera (opcional, se detecta automáticamente del Excel)</label>
+      <select name="idCarrera">
+        <option value="">Detectar del Excel</option>
+        {% for carrera in carreras %}
+        <option value="{{ carrera.idCarrera }}">{{ carrera.nombre }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group" style="display:flex; align-items:center; gap:10px;">
+      <input type="checkbox" name="noBorrar" id="noBorrar" style="width:auto;" checked>
+      <label for="noBorrar" style="margin:0;">No borrar datos existentes (importación aditiva)</label>
+    </div>
+
+    <div style="display:flex; gap:10px; margin-top:20px;">
+      <button type="submit" class="btn btn-primary" id="btnSubir" disabled>Subir y previsualizar</button>
+      <a href="{{ url_for('main.index') }}" class="btn btn-secondary">Cancelar</a>
+    </div>
+  </form>
+</div>
+
+<div class="card" style="margin-top:20px;">
+  <h2>Instrucciones</h2>
+  <ul style="font-size:0.9rem; color:#555; line-height:1.8; margin-left:20px;">
+    <li>El archivo debe ser formato .xlsx (Excel moderno)</li>
+    <li>El sistema detecta automáticamente la carrera y el período del encabezado</li>
+    <li>Se crearán automáticamente las locaciones, aulas y materias que no existan</li>
+    <li>Las materias virtuales se detectan si el lugar o aula contiene "Virtual"</li>
+    <li>Los datos existentes no se borran (importación aditiva)</li>
+    <li>Si el archivo está abierto en Excel, cerralo antes de subirlo: el
+      sistema avisa si el archivo está bloqueado o no se puede leer</li>
+  </ul>
+</div>
+
+<script>
+(function() {
+  var dropZone = document.getElementById('dropZone');
+  var inputArchivo = document.getElementById('inputArchivo');
+  var archivoSeleccionado = document.getElementById('archivoSeleccionado');
+  var nombreArchivo = document.getElementById('nombreArchivo');
+  var btnQuitar = document.getElementById('btnQuitar');
+  var btnSubir = document.getElementById('btnSubir');
+  var dropIcon = document.getElementById('dropIcon');
+  var dropText = document.getElementById('dropText');
+
+  dropZone.addEventListener('click', function() {
+    inputArchivo.click();
+  });
+
+  dropZone.addEventListener('dragover', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    dropZone.style.background = '#fff3e0';
+    dropZone.style.borderColor = '#ff9800';
+    dropIcon.innerHTML = '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>';
+    dropIcon.style.color = '#ff9800';
+  });
+
+  dropZone.addEventListener('dragleave', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    dropZone.style.background = '#fafafa';
+    dropZone.style.borderColor = '#8B1A1A';
+    dropIcon.innerHTML = '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>';
+    dropIcon.style.color = '#8B1A1A';
+  });
+
+  dropZone.addEventListener('drop', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    dropZone.style.background = '#fafafa';
+    dropZone.style.borderColor = '#8B1A1A';
+    dropIcon.innerHTML = '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>';
+    dropIcon.style.color = '#8B1A1A';
+    
+    var files = e.dataTransfer.files;
+    if (files.length > 0) {
+      var file = files[0];
+      if (file.name.endsWith('.xlsx')) {
+        inputArchivo.files = files;
+        mostrarArchivo(file.name);
+      } else {
+        alert('El archivo debe ser formato .xlsx');
+      }
+    }
+  });
+
+  inputArchivo.addEventListener('change', function() {
+    if (inputArchivo.files.length > 0) {
+      mostrarArchivo(inputArchivo.files[0].name);
+    }
+  });
+
+  function mostrarArchivo(nombre) {
+    nombreArchivo.textContent = nombre;
+    archivoSeleccionado.style.display = 'block';
+    dropZone.style.display = 'none';
+    btnSubir.disabled = false;
+  }
+
+  btnQuitar.addEventListener('click', function() {
+    inputArchivo.value = '';
+    archivoSeleccionado.style.display = 'none';
+    dropZone.style.display = 'block';
+    btnSubir.disabled = true;
+  });
+})();
+</script>
+{% endblock %}

@@ -13,13 +13,11 @@ from pathlib import Path
 COMPLEJIDAD_MAXIMA = 10
 DIRECTORIOS_ANALIZADOS = (
     "app.py",
-    "paths.py",
-    "models",
-    "routes",
-    "services",
+    "core",
+    "data",
+    "modulos",
     "herramientas",
     "tests",
-    "migrations",
 )
 
 

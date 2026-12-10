@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from models.database import Asignacion, Periodo, db
+from data.modelos import Asignacion, Periodo, db
 
 
 def _payload_sesiones(aula, periodo, sesiones, materia="MULT01"):
@@ -220,25 +220,23 @@ class TestPeriodos:
         response = client.post(
             "/periodos",
             data={
-                "nombre": "Periodo Especial 2026",
                 "anio": "2026",
-                "cuatrimestre": "1",
+                "tipo": "1",
                 "fecha_inicio": "2026-02-02",
                 "fecha_fin": "2026-06-19",
             },
         )
 
         assert response.status_code == 302
-        periodo = Periodo.query.filter_by(nombre="Periodo Especial 2026").one()
+        periodo = Periodo.query.filter_by(nombre="1er cuatrimestre 2026").one()
         assert periodo.fecha_inicio == date(2026, 2, 2)
         assert periodo.fecha_fin == date(2026, 6, 19)
 
         response = client.post(
             f"/periodos/{periodo.idPeriodo}/editar",
             data={
-                "nombre": periodo.nombre,
                 "anio": "2026",
-                "cuatrimestre": "1",
+                "tipo": "1",
                 "fecha_inicio": "2026-02-09",
                 "fecha_fin": "2026-06-26",
             },
@@ -270,7 +268,7 @@ class TestConflictosConFrecuencia:
     def test_bisemanales_alternas_no_conflictuan(
         self, app, seed_data, carrera_materia_periodo, aula_con_equipamiento
     ):
-        from services.logica import detectar_conflictos_periodo
+        from modulos.programacion.logica import detectar_conflictos_periodo
 
         aula = aula_con_equipamiento["aula"]
         periodo = carrera_materia_periodo["periodo"]
@@ -306,7 +304,7 @@ class TestConflictosConFrecuencia:
     def test_bisemanales_que_coinciden_conflictuan(
         self, app, seed_data, carrera_materia_periodo, aula_con_equipamiento
     ):
-        from services.logica import detectar_conflictos_periodo
+        from modulos.programacion.logica import detectar_conflictos_periodo
 
         aula = aula_con_equipamiento["aula"]
         periodo = carrera_materia_periodo["periodo"]

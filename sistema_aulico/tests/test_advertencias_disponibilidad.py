@@ -1,7 +1,7 @@
 """Tests de advertencias retroactivas de disponibilidad docente."""
 
-from models.database import DisponibilidadDocente, Docente, db
-from services.logica import detectar_advertencias_disponibilidad
+from data.modelos import DisponibilidadDocente, Docente, db
+from modulos.programacion.logica import detectar_advertencias_disponibilidad
 
 
 def _asignar_docente(asignacion, inicio="08:00", fin="10:00"):
