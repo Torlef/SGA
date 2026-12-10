@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Materias{% endblock %}
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+  <h1 style="margin:0;">Materias</h1>
+  <a href="{{ url_for('main.nueva_materia') }}" class="btn btn-primary">Nueva materia</a>
+</div>
+
+<form method="GET" class="filtros">
+  <div class="form-group">
+    <label>Carrera</label>
+    <select name="carrera" onchange="this.form.submit()">
+      <option value="">Todas</option>
+      {% for carrera in carreras %}
+      <option value="{{ carrera.idCarrera }}" {{ 'selected' if filtro_carrera == carrera.idCarrera }}>{{ carrera.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label>Año de plan</label>
+    <select name="anioPlan" onchange="this.form.submit()">
+      <option value="">Todos</option>
+      {% for anio in anios_plan %}
+      <option value="{{ anio }}" {{ 'selected' if filtro_anio_plan == anio }}>{{ anio }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <a href="{{ url_for('main.materias') }}" class="btn btn-secondary">Limpiar</a>
+</form>
+
+{% if sin_docentes or sin_codigo or sin_carrera or codigos_duplicados or nombres_duplicados %}
+<div class="card" style="border-left:4px solid #e65100;">
+  <h2 style="color:#e65100; margin-top:0;">Avisos de datos</h2>
+  <ul style="margin-left:20px; color:#555;">
+    {% if sin_docentes %}<li>{{ sin_docentes|length }} materia(s) sin docentes asignados.</li>{% endif %}
+    {% if sin_codigo %}<li>{{ sin_codigo|length }} materia(s) sin código.</li>{% endif %}
+    {% if sin_carrera %}<li>{{ sin_carrera|length }} materia(s) en “Sin carrera / Sin asignar”. <a href="{{ url_for('main.materias_sin_carrera') }}">Reasignar</a></li>{% endif %}
+    {% if codigos_duplicados %}<li>Hay {{ codigos_duplicados|length }} código(s) repetido(s).</li>{% endif %}
+    {% if nombres_duplicados %}<li>Hay {{ nombres_duplicados|length }} nombre(s) repetido(s).</li>{% endif %}
+  </ul>
+</div>
+{% endif %}
+
+{% if materias %}
+<table>
+  <thead>
+    <tr><th>Código</th><th>Materia</th><th>Carrera</th><th>Año plan</th><th>Docentes</th><th>Acciones</th></tr>
+  </thead>
+  <tbody>
+    {% for materia in materias %}
+    <tr>
+      <td>{{ materia.codigoSiu or '—' }}</td>
+      {% set etiquetas_modalidad = {'presencial': 'Presencial', 'virtual': 'Virtual', 'hibrida': 'Híbrida'} %}
+      <td><strong>{{ materia.nombre }}</strong> <span class="badge badge-{{ materia.modalidad }}">{{ etiquetas_modalidad.get(materia.modalidad, materia.modalidad) }}</span><br><small style="color:#888;">{{ materia.regimen }}{% if materia.cupo %} · cupo {{ materia.cupo }}{% endif %}</small></td>
+      <td>{{ materia.carrera.nombre if materia.carrera else '—' }}</td>
+      <td>{{ materia.anioPlan if materia.anioPlan else '—' }}</td>
+      <td>
+        {% if materia.docentes %}
+          {% for docente in materia.docentes %}<div><small>{{ docente.nombre }}</small></div>{% endfor %}
+        {% else %}
+          <small style="color:#c62828;">Sin docentes</small>
+        {% endif %}
+      </td>
+      <td><a href="{{ url_for('main.editar_materia', id=materia.idMateria) }}" class="btn btn-secondary btn-sm">Editar</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="card" style="text-align:center; color:#888; padding:40px;">
+  No hay materias registradas.
+</div>
+{% endif %}
+{% endblock %}

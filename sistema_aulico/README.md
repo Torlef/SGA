@@ -1,11 +1,11 @@
 # Sistema de Gestión Áulica
 **UNRN · Sede Andina San Carlos de Bariloche · Ingeniería en Computación**  
-Alumnos: Navone, Torletti, Catalan · Profesora: Britos · Materia: Ingeniería de Software
+Alumnos: Navone, Torletti, Catalán · Profesora: Britos · Materia: Ingeniería de Software
 
 ---
 
 ## Requisitos
-- Python 3.10 o superior
+- Python 3.11 o superior
 - pip
 
 ---
@@ -60,18 +60,32 @@ http://127.0.0.1:5000
 sistema_aulico/
 ├── app.py                      # Punto de entrada Flask
 ├── requirements.txt            # Dependencias Python
+├── requirements-dev.txt        # Dependencias de desarrollo (pytest, Ruff, Black)
 ├── gestion_aulica.db           # Base de datos SQLite (se crea sola)
 ├── models/
-│   └── database.py             # Modelos SQLAlchemy (12 modelos)
+│   └── database.py             # Modelos SQLAlchemy (16 modelos)
 ├── routes/
-│   └── rutas.py                # Rutas Flask (controladores)
+│   ├── __init__.py             # Registro de modulos de rutas
+│   ├── autenticacion.py        # Login, CSRF, roles, perfil y usuarios
+│   ├── comun.py                # Blueprint, constantes y helpers
+│   ├── panel.py                # Dashboard y cache de conflictos
+│   ├── reportes.py             # Generacion y descarga de reportes
+│   ├── respaldos.py            # Respaldos, restauracion y auditoria
+│   ├── errores.py              # Paginas de error HTTP
+│   └── locaciones.py, aulas.py, docentes.py, academia.py,
+│       asignaciones.py, conflictos.py, importacion.py,
+│       diagnostico.py, calendario.py   # Rutas por dominio
 ├── services/
 │   ├── logica.py               # Lógica de negocio y reglas (RN-01 a RN-09)
 │   ├── parser_excel.py         # Parser flexible de Excel (3 formatos)
-│   └── reportes.py             # Generador de reportes Excel
+│   ├── reportes.py             # Generador de reportes Excel
+│   ├── registro.py             # Logging rotativo a archivo y consola
+│   └── seguridad.py            # Cookies y cabeceras de seguridad
 ├── templates/
 │   ├── base.html               # Template base con CSS y JS embebido
 │   ├── index.html              # Dashboard
+│   ├── perfil.html             # Cambio de contrasena propio
+│   ├── error.html              # Paginas de error HTTP
 │   ├── locaciones.html         # Listado de locaciones
 │   ├── locacion_form.html      # Formulario de locación
 │   ├── aulas.html              # Listado de aulas
@@ -101,15 +115,16 @@ sistema_aulico/
 | RF-14 / RN-02 | Verificación de horario de locación (bloquea) | (hecho) |
 | RF-15 / RN-03 | Advertencia de capacidad (no bloquea) | (hecho) |
 | RF-16 | Advertencia de equipamiento insuficiente | (hecho) |
+| Asignaciones completas | Cupo, auxiliar, promoción, nota, modalidad y tipo de comisión editables | (hecho) |
 | RF-17 | Sugerencia automática de aulas disponibles (AJAX) | (hecho) |
 | RF-18 / RN-04 | Prioridad de Secretaría Académica (flag) | (hecho) |
-| RF-19 / RN-08 | Aulas abribles (registro de adyacente) | (hecho) |
+| RF-19 / RN-08 | Aulas abribles (adyacente y adyacente 2, capacidad sumada) | (hecho) |
 | RF-21 a RF-23 | Virtualización y reversión de clases | (hecho) |
 | RF-25 a RF-27 | Calendario mensual interactivo (FullCalendar.js) | (hecho) |
 | RF-28 | Exportación a CSV | (hecho) |
-| RF-29 | Acceso diferenciado (pendiente auth) | (pendiente) |
+| RF-29 | Acceso diferenciado con roles (dirección, secretaría, docente) | (hecho) |
 | RNF-09 | Persistencia en SQLite | (hecho) |
-| Importación Excel | Parser flexible para 3 formatos de Excel | (hecho) |
+| Importación Excel | Parser flexible, carrera seleccionable y opción "Sin carrera" | (hecho) |
 | Detección de conflictos | Panel con conflictos en horarios (visible sin filtro) | (hecho) |
 | Dashboard con estadísticas | Incluye contador de conflictos encontrados | (hecho) |
 | Materias virtuales | Sin aula física, con link manual de Zoom/Meet | (hecho) |
@@ -118,6 +133,18 @@ sistema_aulico/
 | Reportes Excel | Generación de reportes con hojas por cuatrimestre+locación | (hecho) |
 | Colores por materia | Asignación automática de colores únicos en calendario | (hecho) |
 | Validación equipamiento | Previene equipamiento duplicado en aulas | (hecho) |
+| Docentes | Carreras, materias, aulas preferidas, disponibilidad y horarios preferidos; valida choques y franjas | (hecho) |
+| Materias | Editor de código, nombre, carrera y docentes con avisos de datos incompletos | (hecho) |
+| Clases virtuales | Se marcan por asignación; no ocupan disponibilidad física y van a hoja "Virtuales" | (hecho) |
+| Aulas combinadas | Hasta dos aulas adyacentes se desactivan mientras se usa la combinada | (hecho) |
+| Eliminación segura | Vista de alcance y doble confirmación para locaciones y aulas | (hecho) |
+| Seguridad | CSRF, login, roles, rate limiting, cookies `HttpOnly`/`SameSite`, cabeceras y límite de subida de 10 MB | (hecho) |
+| Perfil | Cada usuario cambia su propia contraseña desde `/perfil` | (hecho) |
+| Errores | Páginas propias para 400, 403, 404, 413 y 500 | (hecho) |
+| Operación | Waitress fuera de `--debug`, log rotativo `sga.log` y SQLite en WAL con claves foráneas | (hecho) |
+| Migraciones | Alembic con revisión inicial y migraciones incrementales | (hecho) |
+| Diagnóstico | Horarios/aulas duplicadas, colores, períodos y docentes sin disponibilidad | (hecho) |
+| Respaldos | Copia antes de borrar, al iniciar cada 24 h, restauración desde `/backups` y auditoría | (hecho) |
 
 ---
 
@@ -174,6 +201,20 @@ Al iniciar por primera vez, el sistema carga automáticamente:
 - 4 tipos de equipamiento base (Proyector, Computadoras, Aire acondicionado, Pizarrón)
 
 Las aulas se cargan vía importación de Excel.
+
+---
+
+## Desarrollo
+
+```bash
+# Instalar dependencias de desarrollo (pytest, Ruff, Black y PyInstaller)
+pip install -r requirements-dev.txt
+
+# Ejecutar los tests
+pytest tests/ -v
+```
+
+La configuración de formato y lint está en `pyproject.toml`.
 
 ---
 

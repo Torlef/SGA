@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{% block title %}Sistema de Gestión Áulica{% endblock %} - UNRN</title>
   <style>
     :root {
@@ -89,6 +90,8 @@
     .badge-posgrado { background: #f3e5f5; color: #6a1b9a; }
     .badge-evento   { background: #e8f5e9; color: #2e7d32; }
     .badge-virtual  { background: #fff8e1; color: #f57f17; }
+    .badge-presencial { background: #e3f2fd; color: #1565c0; }
+    .badge-hibrida  { background: #f3e5f5; color: #6a1b9a; }
     .badge-ok       { background: #e8f5e9; color: #2e7d32; }
     .badge-libre    { background: #e8f5e9; color: #2e7d32; }
     .badge-ocupada  { background: #ffebee; color: #c62828; }
@@ -128,18 +131,35 @@
 </head>
 <body>
 <nav>
+  {% set endpoint = request.endpoint or '' %}
   <span class="brand">Gestion Aulica</span>
-  <a href="{{ url_for('main.index') }}" {% if request.endpoint == 'main.index' %}class="active"{% endif %}>Inicio</a>
-  <a href="{{ url_for('main.locaciones') }}" {% if 'locacion' in request.endpoint %}class="active"{% endif %}>Locaciones</a>
-  <a href="{{ url_for('main.aulas') }}" {% if 'aula' in request.endpoint and 'asig' not in request.endpoint and 'estado' not in request.endpoint %}class="active"{% endif %}>Aulas</a>
-  <a href="{{ url_for('main.estados_aulas') }}" {% if 'estado' in request.endpoint %}class="active"{% endif %}>Estados</a>
-  <a href="{{ url_for('main.equipamientos') }}" {% if 'equipamiento' in request.endpoint %}class="active"{% endif %}>Equipamientos</a>
-  <a href="{{ url_for('main.asignaciones') }}" {% if 'asignacion' in request.endpoint or 'virtualiz' in request.endpoint %}class="active"{% endif %}>Asignaciones</a>
-  <a href="{{ url_for('main.calendario') }}" {% if request.endpoint == 'main.calendario' %}class="active"{% endif %}>Calendario</a>
-  <a href="{{ url_for('main.importar') }}" {% if 'importar' in request.endpoint %}class="active"{% endif %}>Importar</a>
-  <a href="{{ url_for('main.conflictos') }}" {% if 'conflicto' in request.endpoint or 'reasignar' in request.endpoint %}class="active"{% endif %}>Conflictos</a>
-  <a href="{{ url_for('main.reportes') }}" {% if 'reporte' in request.endpoint %}class="active"{% endif %}>Reportes</a>
-  <a href="{{ url_for('main.exportar_csv') }}" style="margin-left:auto;">Exportar CSV</a>
+  <a href="{{ url_for('main.index') }}" {% if endpoint == 'main.index' %}class="active"{% endif %}>Inicio</a>
+  <a href="{{ url_for('main.locaciones') }}" {% if 'locacion' in endpoint %}class="active"{% endif %}>Locaciones</a>
+  <a href="{{ url_for('main.aulas') }}" {% if 'aula' in endpoint and 'asig' not in endpoint and 'estado' not in endpoint %}class="active"{% endif %}>Aulas</a>
+  <a href="{{ url_for('main.estados_aulas') }}" {% if 'estado' in endpoint %}class="active"{% endif %}>Estados</a>
+  <a href="{{ url_for('main.equipamientos') }}" {% if 'equipamiento' in endpoint %}class="active"{% endif %}>Equipamientos</a>
+  <a href="{{ url_for('main.docentes') }}" {% if 'docente' in endpoint %}class="active"{% endif %}>Docentes</a>
+  <a href="{{ url_for('main.materias') }}" {% if 'materia' in endpoint %}class="active"{% endif %}>Materias</a>
+  <a href="{{ url_for('main.periodos') }}" {% if 'periodo' in endpoint %}class="active"{% endif %}>Períodos</a>
+  <a href="{{ url_for('main.asignaciones') }}" {% if 'asignacion' in endpoint or 'virtualiz' in endpoint %}class="active"{% endif %}>Asignaciones</a>
+  <a href="{{ url_for('main.calendario') }}" {% if endpoint == 'main.calendario' %}class="active"{% endif %}>Calendario</a>
+  <a href="{{ url_for('main.importar') }}" {% if 'importar' in endpoint %}class="active"{% endif %}>Importar</a>
+  <a href="{{ url_for('main.conflictos') }}" {% if 'conflicto' in endpoint or 'reasignar' in endpoint %}class="active"{% endif %}>Conflictos</a>
+  <a href="{{ url_for('main.reportes') }}" {% if 'reporte' in endpoint %}class="active"{% endif %}>Reportes</a>
+  <a href="{{ url_for('main.diagnostico') }}" {% if 'diagnostico' in endpoint %}class="active"{% endif %}>Diagnóstico</a>
+  {% if current_user and current_user.rol == 'direccion' %}
+  <a href="{{ url_for('main.usuarios') }}" {% if 'usuario' in endpoint %}class="active"{% endif %}>Usuarios</a>
+  <a href="{{ url_for('main.backups') }}" {% if 'backup' in endpoint %}class="active"{% endif %}>Respaldos</a>
+  {% endif %}
+  <a href="{{ url_for('main.exportar_csv') }}">Exportar CSV</a>
+  {% if current_user %}
+  <span style="margin-left:auto; font-size:0.85rem;">{{ current_user.nombre }} ({{ current_user.rol }}) |
+    <a href="{{ url_for('main.perfil') }}">Perfil</a> |
+    <a href="{{ url_for('main.logout') }}">Salir</a>
+  </span>
+  {% else %}
+  <a href="{{ url_for('main.login') }}" style="margin-left:auto;">Iniciar sesión</a>
+  {% endif %}
 </nav>
 
 <div class="container">
@@ -151,5 +171,40 @@
 
   {% block content %}{% endblock %}
 </div>
+<script>
+(function () {
+  var meta = document.querySelector('meta[name="csrf-token"]');
+  if (!meta) return;
+  var token = meta.getAttribute("content");
+
+  function agregarToken(form) {
+    if (!form || (form.method || "").toLowerCase() === "get") return;
+    if (form.querySelector('input[name="_csrf_token"]')) return;
+    var input = document.createElement("input");
+    input.type = "hidden";
+    input.name = "_csrf_token";
+    input.value = token;
+    form.appendChild(input);
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var formularios = document.querySelectorAll("form");
+    for (var i = 0; i < formularios.length; i++) {
+      agregarToken(formularios[i]);
+    }
+  });
+
+  var fetchOriginal = window.fetch;
+  if (fetchOriginal) {
+    window.fetch = function (url, opciones) {
+      opciones = opciones || {};
+      var headers = new Headers(opciones.headers || {});
+      headers.set("X-CSRFToken", token);
+      opciones.headers = headers;
+      return fetchOriginal(url, opciones);
+    };
+  }
+})();
+</script>
 </body>
 </html>

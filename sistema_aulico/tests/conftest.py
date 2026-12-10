@@ -7,20 +7,31 @@ Proporciona fixtures reutilizables para:
     - Datos de prueba comunes
 """
 
-import pytest
-import sys
 import os
+import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+import pytest
 
-from flask import Flask
-from models.database import (
-    db, Locacion, HorarioLocacion, Aula, Equipamiento,
-    AulaEquipamiento, Asignacion, Carrera, Materia, Periodo
-)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
 from datetime import date
 
-BASE_DIR = os.path.join(os.path.dirname(__file__), '..')
+from flask import Flask
+
+from models.database import (
+    Asignacion,
+    Aula,
+    AulaEquipamiento,
+    Carrera,
+    Equipamiento,
+    HorarioLocacion,
+    Locacion,
+    Materia,
+    Periodo,
+    db,
+)
+
+BASE_DIR = os.path.join(os.path.dirname(__file__), "..")
 
 
 @pytest.fixture
@@ -30,10 +41,7 @@ def app():
     Returns:
         Flask: Instancia configurada con BD en memoria.
     """
-    app = Flask(
-        __name__,
-        template_folder=os.path.join(BASE_DIR, 'templates')
-    )
+    app = Flask(__name__, template_folder=os.path.join(BASE_DIR, "templates"))
     app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///:memory:"
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
     app.config["SECRET_KEY"] = "test-secret-key"
@@ -41,7 +49,8 @@ def app():
 
     db.init_app(app)
 
-    from routes.rutas import bp
+    from routes import bp
+
     app.register_blueprint(bp)
 
     with app.app_context():
@@ -84,35 +93,36 @@ def seed_data(app):
     loc1 = Locacion(
         nombre="Anasagasti",
         direccion="Anasagasti 1463",
-        preferencia_uso="Ingenierías"
+        preferencia_uso="Ingenierías",
     )
-    loc2 = Locacion(
-        nombre="Tacuarí",
-        direccion="Tacuarí 170"
-    )
+    loc2 = Locacion(nombre="Tacuarí", direccion="Tacuarí 170")
     db.session.add_all([loc1, loc2])
     db.session.flush()
 
     for loc in [loc1, loc2]:
         for dia in range(1, 6):
-            db.session.add(HorarioLocacion(
+            db.session.add(
+                HorarioLocacion(
+                    id_locacion=loc.id_locacion,
+                    dia_semana=dia,
+                    hora_apertura="08:00",
+                    hora_cierre="22:00",
+                )
+            )
+        db.session.add(
+            HorarioLocacion(
                 id_locacion=loc.id_locacion,
-                dia_semana=dia,
+                dia_semana=6,
                 hora_apertura="08:00",
-                hora_cierre="22:00"
-            ))
-        db.session.add(HorarioLocacion(
-            id_locacion=loc.id_locacion,
-            dia_semana=6,
-            hora_apertura="08:00",
-            hora_cierre="14:00"
-        ))
+                hora_cierre="14:00",
+            )
+        )
     db.session.flush()
     db.session.commit()
 
     return {
         "locaciones": [loc1, loc2],
-        "equipamientos": [proyector, pcs, pizarron]
+        "equipamientos": [proyector, pcs, pizarron],
     }
 
 
@@ -134,7 +144,7 @@ def aula_con_equipamiento(app, seed_data):
         nombre="B103",
         id_locacion=locacion.id_locacion,
         capacidad=40,
-        esPosgrado=False
+        esPosgrado=False,
     )
     db.session.add(aula)
     db.session.flush()
@@ -142,16 +152,12 @@ def aula_con_equipamiento(app, seed_data):
     aula_equip = AulaEquipamiento(
         id_aula=aula.id_aula,
         id_equipamiento=proyector.id_equipamiento,
-        cantidad=1
+        cantidad=1,
     )
     db.session.add(aula_equip)
     db.session.commit()
 
-    return {
-        "aula": aula,
-        "locacion": locacion,
-        "equipamiento": proyector
-    }
+    return {"aula": aula, "locacion": locacion, "equipamiento": proyector}
 
 
 @pytest.fixture
@@ -170,7 +176,7 @@ def aula_posgrado(app, seed_data):
         nombre="Sala Posgrado",
         id_locacion=locacion.id_locacion,
         capacidad=20,
-        esPosgrado=True
+        esPosgrado=True,
     )
     db.session.add(aula)
     db.session.commit()
@@ -195,24 +201,16 @@ def carrera_materia_periodo(app):
         codigoSiu="B1234",
         nombre="Programación I",
         idCarrera=carrera.idCarrera,
-        regimen="cuatrimestral"
+        regimen="cuatrimestral",
     )
     db.session.add(materia)
     db.session.flush()
 
-    periodo = Periodo(
-        nombre="2do cuatrimestre 2025",
-        anio=2025,
-        cuatrimestre=2
-    )
+    periodo = Periodo(nombre="2do cuatrimestre 2025", anio=2025, cuatrimestre=2)
     db.session.add(periodo)
     db.session.commit()
 
-    return {
-        "carrera": carrera,
-        "materia": materia,
-        "periodo": periodo
-    }
+    return {"carrera": carrera, "materia": materia, "periodo": periodo}
 
 
 @pytest.fixture
@@ -247,7 +245,7 @@ def asignacion_ejemplo(app, aula_con_equipamiento, carrera_materia_periodo):
         idMateria=materia.idMateria,
         idPeriodo=periodo.idPeriodo,
         tipoComision="Teórico",
-        cupo=40
+        cupo=40,
     )
     db.session.add(asignacion)
     db.session.commit()

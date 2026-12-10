@@ -22,7 +22,7 @@
     <div class="form-row">
       <div class="form-group">
         <label>Capacidad (personas) *</label>
-        <input type="number" name="capacidad" required min="1" value="{{ aula.capacidad if aula else '' }}">
+        <input type="number" name="capacidad" required min="1" max="{{ cupo_maximo }}" value="{{ aula.capacidad if aula else '' }}">
       </div>
       <div class="form-group" style="display:flex; align-items:center; gap:10px; padding-top:24px;">
         <input type="checkbox" name="abrible" id="abrible" style="width:auto;" {{ 'checked' if aula and aula.abrible }}>
@@ -34,19 +34,34 @@
         <input type="checkbox" name="esPosgrado" id="esPosgrado" style="width:auto;" {{ 'checked' if aula and aula.esPosgrado }}>
         <label for="esPosgrado" style="margin:0;">Aula de posgrado (prioridad para cursos de posgrado)</label>
       </div>
-      <div class="form-group"></div>
     </div>
-    <div class="form-group">
-      <label>Aula adyacente (opcional)</label>
-      <select name="id_aula_adyacente">
-        <option value="">Ninguna</option>
-        {% for a in todas_aulas %}
-        <option value="{{ a.id_aula }}" {{ 'selected' if aula and aula.id_aula_adyacente == a.id_aula }}>
-          {{ a.nombre }} ({{ a.locacion.nombre }})
-        </option>
-        {% endfor %}
-      </select>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Aula adyacente 1 (opcional)</label>
+        <select name="id_aula_adyacente">
+          <option value="">Ninguna</option>
+          {% for a in todas_aulas %}
+          <option value="{{ a.id_aula }}" {{ 'selected' if aula and aula.id_aula_adyacente == a.id_aula }}>
+            {{ a.nombre }} ({{ a.locacion.nombre }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Aula adyacente 2 (opcional)</label>
+        <select name="id_aula_adyacente2">
+          <option value="">Ninguna</option>
+          {% for a in todas_aulas %}
+          <option value="{{ a.id_aula }}" {{ 'selected' if aula and aula.id_aula_adyacente2 == a.id_aula }}>
+            {{ a.nombre }} ({{ a.locacion.nombre }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
     </div>
+    <p style="color:#666; font-size:0.85rem; margin-top:-8px;">
+      Si esta aula es la combinada (por ejemplo 202), seleccioná las aulas que se desactivan mientras se usa (por ejemplo 202-A y 202-B).
+    </p>
 
     <h2 style="margin:20px 0 12px;">Equipamiento disponible</h2>
     <div id="equip-container">
@@ -63,7 +78,7 @@
           </div>
           <div class="form-group" style="margin:0;">
             <label>Cantidad</label>
-            <input type="number" name="equip_cantidad[]" min="1" value="{{ ae.cantidad }}" required>
+            <input type="number" name="equip_cantidad[]" min="1" max="20" value="{{ ae.cantidad }}" required>
           </div>
           <button type="button" onclick="this.closest('.equip-row').remove()" class="btn btn-danger btn-sm">X</button>
         </div>
@@ -104,7 +119,7 @@ function agregarEquip() {
   div.style = 'display:grid; grid-template-columns: 2fr 1fr auto; gap:10px; margin-bottom:8px; align-items:end;';
   div.innerHTML = `
     <div class="form-group" style="margin:0;"><label>Equipamiento</label><select name="equip_id[]" onchange="validarSelect(this)">${equipOpts}</select></div>
-    <div class="form-group" style="margin:0;"><label>Cantidad</label><input type="number" name="equip_cantidad[]" min="1" value="1" required></div>
+    <div class="form-group" style="margin:0;"><label>Cantidad</label><input type="number" name="equip_cantidad[]" min="1" max="20" value="1" required></div>
     <button type="button" onclick="this.closest('.equip-row').remove()" class="btn btn-danger btn-sm">X</button>`;
   c.appendChild(div);
 }

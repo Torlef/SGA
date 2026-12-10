@@ -1,0 +1,289 @@
+"""Tests del editor de materias."""
+
+from models.database import Asignacion, Carrera, Docente, Materia, db
+
+
+def crear_docente_modelo(nombre="Docente Materia"):
+    docente = Docente(nombre=nombre)
+    db.session.add(docente)
+    db.session.commit()
+    return docente
+
+
+class TestEditorMaterias:
+    def test_listado_avisa_materias_sin_docentes(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        response = client.get("/materias")
+        html = response.get_data(as_text=True)
+
+        assert response.status_code == 200
+        assert "sin docentes" in html.lower()
+
+    def test_filtra_y_muestra_anio_plan(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        carrera = carrera_materia_periodo["carrera"]
+        db.session.add(
+            Materia(
+                codigoSiu="ANIO1",
+                nombre="Materia de Primer Año",
+                idCarrera=carrera.idCarrera,
+                modalidad="presencial",
+                anioPlan=1,
+            )
+        )
+        db.session.add(
+            Materia(
+                codigoSiu="ANIO2",
+                nombre="Materia de Segundo Año",
+                idCarrera=carrera.idCarrera,
+                modalidad="presencial",
+                anioPlan=2,
+            )
+        )
+        db.session.commit()
+
+        html = client.get("/materias?anioPlan=1").get_data(as_text=True)
+
+        assert "ANIO1" in html
+        assert "ANIO2" not in html
+        assert "Año plan" in html
+
+    def test_crear_materia_con_carrera_y_docentes(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        carrera = carrera_materia_periodo["carrera"]
+        docente = crear_docente_modelo()
+
+        response = client.post(
+            "/materias/nueva",
+            data={
+                "codigoSiu": "NEW101",
+                "nombre": "Materia Nueva",
+                "idCarrera": str(carrera.idCarrera),
+                "regimen": "cuatrimestral",
+                "modalidad": "presencial",
+                "docentes": [str(docente.id_docente)],
+            },
+        )
+
+        assert response.status_code == 302
+        materia = Materia.query.filter_by(codigoSiu="NEW101").one()
+        assert materia.idCarrera == carrera.idCarrera
+        assert [d.id_docente for d in materia.docentes] == [docente.id_docente]
+
+    def test_rechaza_codigo_duplicado(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        carrera = carrera_materia_periodo["carrera"]
+        materia = carrera_materia_periodo["materia"]
+
+        response = client.post(
+            "/materias/nueva",
+            data={
+                "codigoSiu": materia.codigoSiu,
+                "nombre": "Otro nombre",
+                "idCarrera": str(carrera.idCarrera),
+                "regimen": "cuatrimestral",
+                "modalidad": "presencial",
+            },
+        )
+
+        assert response.status_code == 200
+        assert "código" in response.get_data(as_text=True).lower()
+        assert Materia.query.filter_by(codigoSiu=materia.codigoSiu).count() == 1
+
+    def test_rechaza_nombre_duplicado(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        carrera = carrera_materia_periodo["carrera"]
+        materia = carrera_materia_periodo["materia"]
+
+        response = client.post(
+            "/materias/nueva",
+            data={
+                "codigoSiu": "OTRO101",
+                "nombre": materia.nombre,
+                "idCarrera": str(carrera.idCarrera),
+                "regimen": "cuatrimestral",
+                "modalidad": "presencial",
+            },
+        )
+
+        assert response.status_code == 200
+        assert "nombre" in response.get_data(as_text=True).lower()
+        assert Materia.query.filter_by(codigoSiu="OTRO101").first() is None
+
+    def test_crear_materia_con_cupo(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        carrera = carrera_materia_periodo["carrera"]
+
+        response = client.post(
+            "/materias/nueva",
+            data={
+                "codigoSiu": "CUPO01",
+                "nombre": "Materia con Cupo",
+                "idCarrera": str(carrera.idCarrera),
+                "regimen": "cuatrimestral",
+                "modalidad": "presencial",
+                "cupo": "150",
+            },
+        )
+
+        assert response.status_code == 302
+        assert Materia.query.filter_by(codigoSiu="CUPO01").one().cupo == 150
+
+    def test_rechaza_cupo_mayor_a_200(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        carrera = carrera_materia_periodo["carrera"]
+
+        response = client.post(
+            "/materias/nueva",
+            data={
+                "codigoSiu": "CUPO02",
+                "nombre": "Materia Cupo Excedido",
+                "idCarrera": str(carrera.idCarrera),
+                "regimen": "cuatrimestral",
+                "modalidad": "presencial",
+                "cupo": "201",
+            },
+        )
+
+        assert response.status_code == 200
+        assert "cupo" in response.get_data(as_text=True).lower()
+        assert Materia.query.filter_by(codigoSiu="CUPO02").first() is None
+
+    def test_crear_materia_virtual_se_muestra_en_el_listado(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        carrera = carrera_materia_periodo["carrera"]
+
+        response = client.post(
+            "/materias/nueva",
+            data={
+                "codigoSiu": "VIRT01",
+                "nombre": "Materia Virtual",
+                "idCarrera": str(carrera.idCarrera),
+                "regimen": "cuatrimestral",
+                "modalidad": "virtual",
+            },
+        )
+
+        assert response.status_code == 302
+        materia = Materia.query.filter_by(codigoSiu="VIRT01").one()
+        assert materia.modalidad == "virtual"
+        assert materia.esVirtual is True
+        listado = client.get("/materias").get_data(as_text=True)
+        assert "badge-virtual" in listado
+
+    def test_crear_materia_hibrida_se_muestra_en_el_listado(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        carrera = carrera_materia_periodo["carrera"]
+
+        response = client.post(
+            "/materias/nueva",
+            data={
+                "codigoSiu": "HIB01",
+                "nombre": "Materia Híbrida",
+                "idCarrera": str(carrera.idCarrera),
+                "regimen": "cuatrimestral",
+                "modalidad": "hibrida",
+            },
+        )
+
+        assert response.status_code == 302
+        materia = Materia.query.filter_by(codigoSiu="HIB01").one()
+        assert materia.modalidad == "hibrida"
+        assert materia.esVirtual is False
+        listado = client.get("/materias").get_data(as_text=True)
+        assert "badge-hibrida" in listado
+
+    def test_crear_materia_sin_modalidad_es_bloqueante(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        carrera = carrera_materia_periodo["carrera"]
+
+        response = client.post(
+            "/materias/nueva",
+            data={
+                "codigoSiu": "SINMOD",
+                "nombre": "Materia Sin Modalidad",
+                "idCarrera": str(carrera.idCarrera),
+                "regimen": "cuatrimestral",
+            },
+        )
+
+        assert response.status_code == 200
+        assert "modalidad" in response.get_data(as_text=True).lower()
+        assert Materia.query.filter_by(codigoSiu="SINMOD").first() is None
+
+    def test_editar_materia_cambia_modalidad(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        materia = carrera_materia_periodo["materia"]
+        datos = {
+            "codigoSiu": materia.codigoSiu,
+            "nombre": materia.nombre,
+            "idCarrera": str(materia.idCarrera),
+            "regimen": materia.regimen,
+            "modalidad": "virtual",
+        }
+
+        response = client.post(
+            f"/materias/{materia.idMateria}/editar", data=datos
+        )
+        assert response.status_code == 302
+        actualizada = db.session.get(Materia, materia.idMateria)
+        assert actualizada.modalidad == "virtual"
+        assert actualizada.esVirtual is True
+
+        datos["modalidad"] = "presencial"
+        response = client.post(
+            f"/materias/{materia.idMateria}/editar", data=datos
+        )
+        assert response.status_code == 302
+        actualizada = db.session.get(Materia, materia.idMateria)
+        assert actualizada.modalidad == "presencial"
+        assert actualizada.esVirtual is False
+
+    def test_editar_materia_actualiza_asignaciones(
+        self, client, seed_data, carrera_materia_periodo, asignacion_ejemplo
+    ):
+        materia = carrera_materia_periodo["materia"]
+        docente = crear_docente_modelo()
+
+        otra_carrera = Carrera(nombre="Carrera Nueva", codigo="CN")
+        db.session.add(otra_carrera)
+        db.session.commit()
+
+        response = client.post(
+            f"/materias/{materia.idMateria}/editar",
+            data={
+                "codigoSiu": "EDIT101",
+                "nombre": "Materia Editada",
+                "idCarrera": str(otra_carrera.idCarrera),
+                "regimen": "anual",
+                "modalidad": "presencial",
+                "docentes": [str(docente.id_docente)],
+            },
+        )
+
+        assert response.status_code == 302
+        actualizada = db.session.get(Materia, materia.idMateria)
+        assert actualizada.codigoSiu == "EDIT101"
+        assert actualizada.nombre == "Materia Editada"
+        assert actualizada.idCarrera == otra_carrera.idCarrera
+        assert actualizada.regimen == "anual"
+        assert [d.id_docente for d in actualizada.docentes] == [
+            docente.id_docente
+        ]
+
+        asignacion = db.session.get(
+            Asignacion, asignacion_ejemplo.id_asignacion
+        )
+        assert asignacion.materia_codigo == "EDIT101"
+        assert asignacion.idCarrera == otra_carrera.idCarrera

@@ -1,6 +1,6 @@
 """Tests para los modelos de base de datos (models/database.py).
 
-Cubre la creacion y serializacion to_dict() de los 12 modelos:
+Cubre la creacion y serializacion to_dict() de los 16 modelos:
     - Locacion
     - HorarioLocacion
     - Equipamiento
@@ -11,24 +11,41 @@ Cubre la creacion y serializacion to_dict() de los 12 modelos:
     - Carrera
     - Materia
     - Periodo
-    - AulaEstado
+    - Docente
+    - DisponibilidadDocente
+    - DocenteHorarioPreferido
+    - Usuario
+    - AuditoriaBackup
     - Reporte
 """
 
-import pytest
 from models.database import (
-    db, Locacion, HorarioLocacion, Equipamiento, AulaEquipamiento,
-    Aula, Asignacion, AsignacionEquipamientoRequerido, Carrera,
-    Materia, Periodo, AulaEstado, Reporte
+    AsignacionEquipamientoRequerido,
+    AuditoriaBackup,
+    Aula,
+    AulaEquipamiento,
+    Carrera,
+    DisponibilidadDocente,
+    Docente,
+    DocenteHorarioPreferido,
+    Equipamiento,
+    HorarioLocacion,
+    Locacion,
+    Materia,
+    Periodo,
+    Reporte,
+    Usuario,
+    db,
 )
-from datetime import date, datetime
 
 
 class TestLocacion:
     """Tests para el modelo Locacion."""
 
     def test_crear_locacion(self, app):
-        loc = Locacion(nombre="Test", direccion="Calle 123", preferencia_uso="Test")
+        loc = Locacion(
+            nombre="Test", direccion="Calle 123", preferencia_uso="Test"
+        )
         db.session.add(loc)
         db.session.commit()
         assert loc.id_locacion is not None
@@ -54,9 +71,9 @@ class TestHorarioLocacion:
         loc = seed_data["locaciones"][0]
         horario = HorarioLocacion(
             id_locacion=loc.id_locacion,
-            dia_semana=1,
+            dia_semana=7,
             hora_apertura="08:00",
-            hora_cierre="22:00"
+            hora_cierre="22:00",
         )
         db.session.add(horario)
         db.session.commit()
@@ -66,15 +83,15 @@ class TestHorarioLocacion:
         loc = seed_data["locaciones"][0]
         horario = HorarioLocacion(
             id_locacion=loc.id_locacion,
-            dia_semana=1,
+            dia_semana=7,
             hora_apertura="08:00",
-            hora_cierre="22:00"
+            hora_cierre="22:00",
         )
         db.session.add(horario)
         db.session.commit()
         data = horario.to_dict()
-        assert data["dia_semana"] == 1
-        assert data["dia_nombre"] == "Lunes"
+        assert data["dia_semana"] == 7
+        assert data["dia_nombre"] == "Domingo"
         assert data["hora_apertura"] == "08:00"
 
 
@@ -109,7 +126,7 @@ class TestAulaEquipamiento:
         ae = AulaEquipamiento(
             id_aula=aula.id_aula,
             id_equipamiento=equip.id_equipamiento,
-            cantidad=2
+            cantidad=2,
         )
         db.session.add(ae)
         db.session.commit()
@@ -125,7 +142,7 @@ class TestAulaEquipamiento:
         ae = AulaEquipamiento(
             id_aula=aula.id_aula,
             id_equipamiento=equip.id_equipamiento,
-            cantidad=2
+            cantidad=2,
         )
         db.session.add(ae)
         db.session.commit()
@@ -150,7 +167,7 @@ class TestAula:
             nombre="B103",
             id_locacion=loc.id_locacion,
             capacidad=40,
-            esPosgrado=False
+            esPosgrado=False,
         )
         db.session.add(aula)
         db.session.commit()
@@ -165,7 +182,7 @@ class TestAula:
             nombre="Sala Posgrado",
             id_locacion=loc.id_locacion,
             capacidad=20,
-            esPosgrado=True
+            esPosgrado=True,
         )
         db.session.add(aula)
         db.session.commit()
@@ -203,7 +220,7 @@ class TestAsignacionEquipamientoRequerido:
         aer = AsignacionEquipamientoRequerido(
             id_asignacion=asignacion_ejemplo.id_asignacion,
             id_equipamiento=equip.id_equipamiento,
-            cantidad_requerida=2
+            cantidad_requerida=2,
         )
         db.session.add(aer)
         db.session.commit()
@@ -214,7 +231,7 @@ class TestAsignacionEquipamientoRequerido:
         aer = AsignacionEquipamientoRequerido(
             id_asignacion=asignacion_ejemplo.id_asignacion,
             id_equipamiento=equip.id_equipamiento,
-            cantidad_requerida=2
+            cantidad_requerida=2,
         )
         db.session.add(aer)
         db.session.commit()
@@ -252,11 +269,12 @@ class TestMateria:
             codigoSiu="B9999",
             nombre="Test",
             idCarrera=carrera.idCarrera,
-            regimen="anual"
+            regimen="anual",
         )
         db.session.add(materia)
         db.session.commit()
         assert materia.idMateria is not None
+        assert materia.modalidad == "presencial"
 
     def test_to_dict(self, app, carrera_materia_periodo):
         materia = carrera_materia_periodo["materia"]
@@ -264,6 +282,7 @@ class TestMateria:
         assert data["codigoSiu"] == "B1234"
         assert data["nombre"] == "Programación I"
         assert data["carreraNombre"] == "Ingeniería en Computación"
+        assert data["modalidad"] == "presencial"
 
     def test_repr(self, app, carrera_materia_periodo):
         materia = carrera_materia_periodo["materia"]
@@ -291,47 +310,229 @@ class TestPeriodo:
         assert "2025" in repr(periodo)
 
 
-class TestAulaEstado:
-    """Tests para el modelo AulaEstado."""
+class TestDocente:
+    """Tests para el modelo Docente."""
 
-    def test_crear_estado(self, app, aula_con_equipamiento, carrera_materia_periodo):
+    def test_crear_docente_con_relaciones(
+        self, app, carrera_materia_periodo, aula_con_equipamiento
+    ):
+        carrera = carrera_materia_periodo["carrera"]
+        materia = carrera_materia_periodo["materia"]
         aula = aula_con_equipamiento["aula"]
-        periodo = carrera_materia_periodo["periodo"]
-        estado = AulaEstado(
-            idAula=aula.id_aula,
-            idPeriodo=periodo.idPeriodo,
-            estado="ocupada"
+        docente = Docente(
+            nombre="Ana Perez",
+            email="ana@example.com",
+            telefono="1234",
+            legajo="L-001",
+            observaciones="Perfil",
         )
-        db.session.add(estado)
+        docente.carreras.append(carrera)
+        docente.materias.append(materia)
+        docente.aulas_preferidas.append(aula)
+        docente.disponibilidades.append(
+            DisponibilidadDocente(
+                dia_semana=1,
+                hora_inicio="08:00",
+                hora_fin="12:00",
+            )
+        )
+        docente.horarios_preferidos.append(
+            DocenteHorarioPreferido(
+                dia_semana=2,
+                hora_inicio="14:00",
+                hora_fin="18:00",
+            )
+        )
+        db.session.add(docente)
         db.session.commit()
-        assert estado.idEstado is not None
 
-    def test_to_dict(self, app, aula_con_equipamiento, carrera_materia_periodo):
-        aula = aula_con_equipamiento["aula"]
-        periodo = carrera_materia_periodo["periodo"]
-        estado = AulaEstado(
-            idAula=aula.id_aula,
-            idPeriodo=periodo.idPeriodo,
-            estado="disponible"
-        )
-        db.session.add(estado)
-        db.session.commit()
-        data = estado.to_dict()
-        assert data["estado"] == "disponible"
-        assert data["aulaNombre"] == "B103"
-        assert data["periodoNombre"] == "2do cuatrimestre 2025"
+        assert docente.id_docente is not None
+        assert docente.activo is True
+        assert docente.carreras == [carrera]
+        assert docente.materias == [materia]
+        assert docente.disponibilidades[0].id_disponibilidad is not None
 
-    def test_repr(self, app, aula_con_equipamiento, carrera_materia_periodo):
+    def test_to_dict(self, app, carrera_materia_periodo, aula_con_equipamiento):
+        carrera = carrera_materia_periodo["carrera"]
+        materia = carrera_materia_periodo["materia"]
         aula = aula_con_equipamiento["aula"]
-        periodo = carrera_materia_periodo["periodo"]
-        estado = AulaEstado(
-            idAula=aula.id_aula,
-            idPeriodo=periodo.idPeriodo,
-            estado="ocupada"
+        docente = Docente(nombre="Ana Perez", legajo="L-001")
+        docente.carreras.append(carrera)
+        docente.materias.append(materia)
+        docente.aulas_preferidas.append(aula)
+        docente.disponibilidades.append(
+            DisponibilidadDocente(
+                dia_semana=1,
+                hora_inicio="08:00",
+                hora_fin="12:00",
+            )
         )
-        db.session.add(estado)
+        docente.horarios_preferidos.append(
+            DocenteHorarioPreferido(
+                dia_semana=2,
+                hora_inicio="14:00",
+                hora_fin="18:00",
+            )
+        )
+        db.session.add(docente)
         db.session.commit()
-        assert "ocupada" in repr(estado)
+
+        data = docente.to_dict()
+
+        assert data["nombre"] == "Ana Perez"
+        assert data["legajo"] == "L-001"
+        assert data["carreras"] == ["Ingeniería en Computación"]
+        assert data["materias"] == ["Programación I"]
+        assert data["aulas_preferidas"] == ["B103"]
+        assert data["disponibilidades"][0]["dia_nombre"] == "Lunes"
+        assert data["horarios_preferidos"][0]["hora_inicio"] == "14:00"
+
+    def test_repr(self, app):
+        docente = Docente(nombre="Ana Perez")
+        assert repr(docente) == "<Docente Ana Perez>"
+
+
+class TestDisponibilidadDocente:
+    """Tests para el modelo DisponibilidadDocente."""
+
+    def test_crear_disponibilidad(self, app):
+        docente = Docente(nombre="Ana Perez")
+        db.session.add(docente)
+        db.session.flush()
+        franja = DisponibilidadDocente(
+            id_docente=docente.id_docente,
+            dia_semana=3,
+            hora_inicio="09:00",
+            hora_fin="11:00",
+        )
+        db.session.add(franja)
+        db.session.commit()
+        assert franja.id_disponibilidad is not None
+
+    def test_to_dict(self, app):
+        docente = Docente(nombre="Ana Perez")
+        db.session.add(docente)
+        db.session.flush()
+        franja = DisponibilidadDocente(
+            id_docente=docente.id_docente,
+            dia_semana=3,
+            hora_inicio="09:00",
+            hora_fin="11:00",
+        )
+        db.session.add(franja)
+        db.session.commit()
+
+        data = franja.to_dict()
+
+        assert data["id_docente"] == docente.id_docente
+        assert data["dia_semana"] == 3
+        assert data["dia_nombre"] == "Miércoles"
+        assert data["hora_inicio"] == "09:00"
+        assert data["hora_fin"] == "11:00"
+
+
+class TestDocenteHorarioPreferido:
+    """Tests para el modelo DocenteHorarioPreferido."""
+
+    def test_crear_horario_preferido(self, app):
+        docente = Docente(nombre="Ana Perez")
+        db.session.add(docente)
+        db.session.flush()
+        franja = DocenteHorarioPreferido(
+            id_docente=docente.id_docente,
+            dia_semana=5,
+            hora_inicio="16:00",
+            hora_fin="20:00",
+        )
+        db.session.add(franja)
+        db.session.commit()
+        assert franja.id_preferencia is not None
+
+    def test_to_dict(self, app):
+        docente = Docente(nombre="Ana Perez")
+        db.session.add(docente)
+        db.session.flush()
+        franja = DocenteHorarioPreferido(
+            id_docente=docente.id_docente,
+            dia_semana=5,
+            hora_inicio="16:00",
+            hora_fin="20:00",
+        )
+        db.session.add(franja)
+        db.session.commit()
+
+        data = franja.to_dict()
+
+        assert data["id_docente"] == docente.id_docente
+        assert data["dia_nombre"] == "Viernes"
+        assert data["hora_inicio"] == "16:00"
+        assert data["hora_fin"] == "20:00"
+
+
+class TestUsuario:
+    """Tests para el modelo Usuario."""
+
+    def test_password_se_hashea_y_valida(self, app):
+        usuario = Usuario(nombre="ana", rol="secretaria", activo=True)
+        usuario.set_password("clave-segura")
+        db.session.add(usuario)
+        db.session.commit()
+
+        assert usuario.password_hash != "clave-segura"
+        assert usuario.check_password("clave-segura") is True
+        assert usuario.check_password("otra-clave") is False
+
+    def test_to_dict_no_expone_el_hash(self, app):
+        usuario = Usuario(nombre="ana", rol="secretaria", activo=True)
+        usuario.set_password("clave-segura")
+        db.session.add(usuario)
+        db.session.commit()
+
+        data = usuario.to_dict()
+
+        assert data["nombre"] == "ana"
+        assert data["rol"] == "secretaria"
+        assert data["activo"] is True
+        assert data["fecha_creacion"] is not None
+        assert "password_hash" not in data
+
+    def test_repr(self, app):
+        usuario = Usuario(nombre="ana", rol="direccion")
+        assert repr(usuario) == "<Usuario ana (direccion)>"
+
+
+class TestAuditoriaBackup:
+    """Tests para el modelo AuditoriaBackup."""
+
+    def test_crear_registro(self, app):
+        registro = AuditoriaBackup(
+            usuario_nombre="sistema",
+            accion="crear",
+            archivo="backup_test.db",
+            detalle="Respaldo manual",
+        )
+        db.session.add(registro)
+        db.session.commit()
+        assert registro.id_auditoria is not None
+        assert registro.fecha is not None
+
+    def test_to_dict(self, app):
+        registro = AuditoriaBackup(
+            usuario_nombre="sistema",
+            accion="restaurar",
+            archivo="backup_test.db",
+            detalle="Restauracion manual",
+        )
+        db.session.add(registro)
+        db.session.commit()
+
+        data = registro.to_dict()
+
+        assert data["usuario_nombre"] == "sistema"
+        assert data["accion"] == "restaurar"
+        assert data["archivo"] == "backup_test.db"
+        assert data["detalle"] == "Restauracion manual"
+        assert data["fecha"] is not None
 
 
 class TestReporte:
@@ -344,7 +545,7 @@ class TestReporte:
             idPeriodo=periodo.idPeriodo,
             idLocacion=locacion.id_locacion,
             nombreHoja="Test Hoja",
-            rutaArchivo="/tmp/test.xlsx"
+            rutaArchivo="/tmp/test.xlsx",
         )
         db.session.add(reporte)
         db.session.commit()
@@ -357,7 +558,7 @@ class TestReporte:
             idPeriodo=periodo.idPeriodo,
             idLocacion=locacion.id_locacion,
             nombreHoja="Test Hoja",
-            rutaArchivo="/tmp/test.xlsx"
+            rutaArchivo="/tmp/test.xlsx",
         )
         db.session.add(reporte)
         db.session.commit()
@@ -373,7 +574,7 @@ class TestReporte:
             idPeriodo=periodo.idPeriodo,
             idLocacion=locacion.id_locacion,
             nombreHoja="Test Hoja",
-            rutaArchivo="/tmp/test.xlsx"
+            rutaArchivo="/tmp/test.xlsx",
         )
         db.session.add(reporte)
         db.session.commit()

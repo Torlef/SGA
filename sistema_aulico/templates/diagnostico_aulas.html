@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Resolver aulas duplicadas{% endblock %}
+{% block content %}
+<h1>Aulas duplicadas</h1>
+<p style="color:#666; margin-bottom:16px;">
+  {{ locacion.nombre }} · {{ nombre }}. No puede haber dos aulas con el mismo
+  nombre en una locación. Renombrá las duplicadas para conservar sus
+  asignaciones y equipamiento.
+</p>
+
+<div class="card">
+  <form method="POST">
+    <input type="hidden" name="locacion" value="{{ locacion.id_locacion }}">
+    <input type="hidden" name="nombre" value="{{ nombre }}">
+    <table>
+      <thead>
+        <tr>
+          <th>Conservar</th>
+          <th>ID</th>
+          <th>Asignaciones</th>
+          <th>Equipamientos</th>
+          <th>Nuevo nombre</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for aula in aulas %}
+        <tr>
+          <td>
+            <input type="radio" name="id_aula_conservar" value="{{ aula.id_aula }}"
+                   {{ 'checked' if loop.first }}>
+          </td>
+          <td>{{ aula.id_aula }}</td>
+          <td>{{ conteos.get(aula.id_aula, 0) }}</td>
+          <td>{{ equipamientos.get(aula.id_aula, 0) }}</td>
+          <td>
+            <input type="text" name="nombre_{{ aula.id_aula }}"
+                   value="{{ nombres_sugeridos.get(aula.id_aula, aula.nombre) }}"
+                   style="width:220px;">
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div style="display:flex; gap:10px; margin-top:16px; flex-wrap:wrap;">
+      <button type="submit" name="accion" value="renombrar" class="btn btn-primary">
+        Renombrar duplicadas
+      </button>
+      <button type="submit" name="accion" value="eliminar_vacias" class="btn btn-secondary"
+              onclick="return confirm('Se eliminarán solo las aulas duplicadas sin asignaciones ni equipamiento. ¿Continuar?');">
+        Eliminar duplicadas vacías
+      </button>
+      <a href="{{ url_for('main.diagnostico') }}" class="btn btn-secondary">Volver</a>
+    </div>
+  </form>
+</div>
+
+<p style="color:#666; font-size:0.9rem;">
+  La opción de renombrar conserva las aulas que eligas y sus datos. La de
+  eliminar solo borra duplicadas sin asignaciones ni equipamiento, para no
+  perder información. Se crea un respaldo antes de modificar.
+</p>
+{% endblock %}

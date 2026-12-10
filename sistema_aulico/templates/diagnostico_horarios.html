@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Resolver horarios duplicados{% endblock %}
+{% block content %}
+<h1>Horarios duplicados</h1>
+<p style="color:#666; margin-bottom:16px;">
+  {{ locacion.nombre }} · {{ dia_nombre }}. La locación solo puede tener una
+  ventana de apertura por día. Elegí una para conservar o fusioná todas en una
+  sola ventana.
+</p>
+
+<div class="card">
+  <form method="POST">
+    <input type="hidden" name="locacion" value="{{ locacion.id_locacion }}">
+    <input type="hidden" name="dia" value="{{ dia_semana }}">
+    <table>
+      <thead>
+        <tr>
+          <th>Conservar</th>
+          <th>Apertura</th>
+          <th>Cierre</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for horario in horarios %}
+        <tr>
+          <td>
+            <input type="radio" name="id_horario" value="{{ horario.id_horario }}"
+                   {{ 'checked' if loop.first }}>
+          </td>
+          <td>{{ horario.hora_apertura }}</td>
+          <td>{{ horario.hora_cierre }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div style="display:flex; gap:10px; margin-top:16px; flex-wrap:wrap;">
+      <button type="submit" name="accion" value="conservar" class="btn btn-primary">
+        Conservar el seleccionado
+      </button>
+      <button type="submit" name="accion" value="fusionar" class="btn btn-secondary"
+              onclick="return confirm('¿Fusionar todos los horarios en una sola ventana?');">
+        Fusionar en una sola ventana
+      </button>
+      <a href="{{ url_for('main.diagnostico') }}" class="btn btn-secondary">Volver</a>
+    </div>
+  </form>
+</div>
+
+<p style="color:#666; font-size:0.9rem;">
+  Fusionar conserva la apertura más temprana y el cierre más tardío. Se crea un
+  respaldo de la base antes de modificar.
+</p>
+{% endblock %}

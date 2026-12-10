@@ -11,18 +11,24 @@ Cubre todas las funciones del parser:
     - extraer_metadata
 """
 
-import pytest
 from unittest.mock import MagicMock
+
+import pytest
+
 from services.parser_excel import (
-    normalizar_texto,
-    mapear_columnas,
-    parsear_horario,
-    parsear_dia,
-    normalizar_locacion,
+    detectar_modalidad,
     detectar_virtual,
     extraer_anio_plan,
     extraer_metadata,
+    limpiar_nombre_materia,
+    mapear_columnas,
+    normalizar_locacion,
+    normalizar_modalidad,
+    normalizar_texto,
     normalizar_valor_celda,
+    parsear_dia,
+    parsear_excel,
+    parsear_horario,
 )
 
 
@@ -56,7 +62,20 @@ class TestMapearColumnas:
     """Tests para mapear_columnas()."""
 
     def test_headers_electronica(self):
-        headers = ["CÓDIGO", "MATERIA", "RÉGIMEN", "COMISIÓN", "DÍA", "LUGAR", "AULA", "HORARIO", "CUPO", "DOCENTE", "AUXILIAR", "PROMOCIONA"]
+        headers = [
+            "CÓDIGO",
+            "MATERIA",
+            "RÉGIMEN",
+            "COMISIÓN",
+            "DÍA",
+            "LUGAR",
+            "AULA",
+            "HORARIO",
+            "CUPO",
+            "DOCENTE",
+            "AUXILIAR",
+            "PROMOCIONA",
+        ]
         mapeo = mapear_columnas(headers)
         assert "codigo" in mapeo
         assert "materia" in mapeo
@@ -66,14 +85,35 @@ class TestMapearColumnas:
         assert mapeo["materia"] == 1
 
     def test_headers_computacion_sin_regimen(self):
-        headers = ["Código", "Materia", "Comisión", "Día", "Lugar", "Aula", "Horario", "Cupo", "Docente"]
+        headers = [
+            "Código",
+            "Materia",
+            "Comisión",
+            "Día",
+            "Lugar",
+            "Aula",
+            "Horario",
+            "Cupo",
+            "Docente",
+        ]
         mapeo = mapear_columnas(headers)
         assert "regimen" not in mapeo
         assert "codigo" in mapeo
         assert "materia" in mapeo
 
     def test_headers_itel_con_asignatura(self):
-        headers = ["ASIGNATURA", "CÓDIGO SIU", "RÉGIMEN", "TEOR/PRAC", "DÍA", "LUGAR", "AULA", "HORA", "PROFESOR", "AUXILIAR"]
+        headers = [
+            "ASIGNATURA",
+            "CÓDIGO SIU",
+            "RÉGIMEN",
+            "TEOR/PRAC",
+            "DÍA",
+            "LUGAR",
+            "AULA",
+            "HORA",
+            "PROFESOR",
+            "AUXILIAR",
+        ]
         mapeo = mapear_columnas(headers)
         assert "materia" in mapeo
         assert "codigo" in mapeo
@@ -263,6 +303,12 @@ class TestExtraerAnioPlan:
     def test_segundo_anio(self):
         assert extraer_anio_plan("2° AÑO") == 2
 
+    def test_primer_anio_con_ordinal(self):
+        assert extraer_anio_plan("1º AÑO") == 1
+
+    def test_segundo_anio_con_ordinal(self):
+        assert extraer_anio_plan("2º AÑO") == 2
+
     def test_tercer_anio_con_er(self):
         assert extraer_anio_plan("3er AÑO") == 3
 
@@ -297,6 +343,7 @@ class TestExtraerMetadata:
     def _crear_hoja_mock(self, row2_value, row4_value, max_row=10):
         hoja = MagicMock()
         hoja.max_row = max_row
+
         def cell_side_effect(row, column):
             mock_cell = MagicMock()
             if row == 2 and column == 1:
@@ -306,11 +353,14 @@ class TestExtraerMetadata:
             else:
                 mock_cell.value = None
             return mock_cell
+
         hoja.cell = MagicMock(side_effect=cell_side_effect)
         return hoja
 
     def test_segundo_cuatrimestre_2025(self):
-        hoja = self._crear_hoja_mock("INGENIERIA AMBIENTAL", "2° CUATRIMESTRE 2025")
+        hoja = self._crear_hoja_mock(
+            "INGENIERIA AMBIENTAL", "2° CUATRIMESTRE 2025"
+        )
         metadata = extraer_metadata(hoja)
         assert metadata["carrera"] == "INGENIERIA AMBIENTAL"
         assert metadata["periodo"]["cuatrimestre"] == 2
@@ -318,20 +368,34 @@ class TestExtraerMetadata:
         assert metadata["periodo"]["nombre"] == "2° cuatrimestre 2025"
 
     def test_segundo_cuatrimestre_2025_con_do(self):
-        hoja = self._crear_hoja_mock("LICENCIATURA EN DISENO", "2do CUATRIMESTRE 2025")
+        hoja = self._crear_hoja_mock(
+            "LICENCIATURA EN DISENO", "2do CUATRIMESTRE 2025"
+        )
+        metadata = extraer_metadata(hoja)
+        assert metadata["periodo"]["cuatrimestre"] == 2
+        assert metadata["periodo"]["anio"] == 2025
+
+    def test_segundo_cuatrimestre_2025_con_ordinal(self):
+        hoja = self._crear_hoja_mock(
+            "INGENIERIA EN COMPUTACION", "2º CUATRIMESTRE 2025"
+        )
         metadata = extraer_metadata(hoja)
         assert metadata["periodo"]["cuatrimestre"] == 2
         assert metadata["periodo"]["anio"] == 2025
 
     def test_primer_cuatrimestre_2025(self):
-        hoja = self._crear_hoja_mock("INGENIERIA EN COMPUTACION", "1° CUATRIMESTRE 2025")
+        hoja = self._crear_hoja_mock(
+            "INGENIERIA EN COMPUTACION", "1° CUATRIMESTRE 2025"
+        )
         metadata = extraer_metadata(hoja)
         assert metadata["periodo"]["cuatrimestre"] == 1
         assert metadata["periodo"]["anio"] == 2025
         assert metadata["periodo"]["nombre"] == "1° cuatrimestre 2025"
 
     def test_primer_cuatrimestre_2021_con_er(self):
-        hoja = self._crear_hoja_mock("TECNICATURA EN VIVEROS", "1er CUATRIMESTRE 2021")
+        hoja = self._crear_hoja_mock(
+            "TECNICATURA EN VIVEROS", "1er CUATRIMESTRE 2021"
+        )
         metadata = extraer_metadata(hoja)
         assert metadata["periodo"]["cuatrimestre"] == 1
         assert metadata["periodo"]["anio"] == 2021
@@ -395,3 +459,251 @@ class TestNormalizarValorCelda:
 
     def test_float_comision_2(self):
         assert normalizar_valor_celda(2.0) == "2"
+
+
+class TestModalidad:
+    """Tests para normalizar y detectar la modalidad."""
+
+    def test_virtual_exacto(self):
+        assert normalizar_modalidad("Virtual") == "virtual"
+
+    def test_hibrida_con_tilde(self):
+        assert normalizar_modalidad("Híbrida") == "hibrida"
+
+    def test_mixta_es_hibrida(self):
+        assert normalizar_modalidad("Modalidad mixta") == "hibrida"
+
+    def test_presencial(self):
+        assert normalizar_modalidad("PRESENCIAL") == "presencial"
+
+    def test_lugar_real_no_es_modalidad(self):
+        assert normalizar_modalidad("Anasagasti") is None
+
+    def test_detectar_desde_lugar(self):
+        assert detectar_modalidad("Virtual", None, None) == "virtual"
+
+    def test_detectar_hibrida_desde_lugar(self):
+        assert detectar_modalidad("Híbrida", None, None) == "hibrida"
+
+    def test_detectar_desde_nombre_mayusculas(self):
+        assert (
+            detectar_modalidad(None, None, "Cultura Visual - HIBRIDA")
+            == "hibrida"
+        )
+
+    def test_detectar_presencial_por_defecto(self):
+        assert (
+            detectar_modalidad("San Martin", "7", "Programación I")
+            == "presencial"
+        )
+
+    def test_nombre_con_virtual_no_se_confunde(self):
+        assert (
+            detectar_modalidad(None, None, "Realidad Virtual") == "presencial"
+        )
+
+    def test_limpiar_sufijo_con_guion(self):
+        assert (
+            limpiar_nombre_materia("Cultura Visual - HIBRIDA")
+            == "Cultura Visual"
+        )
+
+    def test_limpiar_sufijo_sin_guion(self):
+        assert (
+            limpiar_nombre_materia("Comunicación y Semiótica PRESENCIAL")
+            == "Comunicación y Semiótica"
+        )
+
+    def test_limpiar_no_rompe_nombre_legitimo(self):
+        assert limpiar_nombre_materia("Realidad Virtual") == "Realidad Virtual"
+
+
+class TestParsearExcelModalidad:
+    """Tests de integracion del parser con modalidad y legajo."""
+
+    def _crear_planilla(self, tmp_path, filas, con_legajo=True):
+        from openpyxl import Workbook
+
+        libro = Workbook()
+        hoja = libro.active
+        hoja.cell(row=2, column=1, value="LICENCIATURA EN DISEÑO AUDIOVISUAL")
+        hoja.cell(row=4, column=1, value="2do CUATRIMESTRE 2025")
+
+        headers = [
+            "ASIGNATURA",
+            "CÓDIGO",
+            "RÉGIMEN",
+            "TEOR/PRAC COMISIÓN",
+            "DÍA",
+            "LUGAR/MODALIDAD",
+            "AULA",
+            "HORARIO",
+            "PROFESOR",
+            "AUXILIAR",
+            "PROMOCIONA",
+            "CUPO",
+        ]
+        if con_legajo:
+            headers.append("LEGAJO")
+
+        for columna, header in enumerate(headers, 1):
+            hoja.cell(row=7, column=columna, value=header)
+
+        for numeroFila, fila in enumerate(filas, 8):
+            for columna, valor in enumerate(fila, 1):
+                hoja.cell(row=numeroFila, column=columna, value=valor)
+
+        ruta = tmp_path / "planilla.xlsx"
+        libro.save(ruta)
+        return str(ruta)
+
+    def _assert_modalidades(self, datos, comisiones):
+        """Verifica nombres de materias y modalidades detectadas."""
+        assert [m["nombre"] for m in datos["materias"]] == [
+            "Comunicación y Semiótica",
+            "Cultura Visual",
+            "Arte Contemporáneo",
+        ]
+        assert [c["modalidad"] for c in comisiones] == [
+            "presencial",
+            "hibrida",
+            "virtual",
+        ]
+        assert comisiones[0]["locacion"] == "San Martin"
+        assert comisiones[1]["locacion"] is None
+        assert comisiones[2]["locacion"] is None
+
+    def _assert_aulas_y_legajos(self, comisiones):
+        """Verifica aulas, indices, legajos y links detectados."""
+        assert [c["aula"] for c in comisiones] == ["7", None, None]
+        assert [c["indice"] for c in comisiones] == [1, 2, 3]
+        assert comisiones[0]["legajo"] == "L-001"
+        assert comisiones[1]["legajo"] is None
+        assert all(c["linkVirtual"] is None for c in comisiones)
+
+    def test_separa_modalidad_de_locacion(self, tmp_path):
+        ruta = self._crear_planilla(
+            tmp_path,
+            [
+                [
+                    "Comunicación y Semiótica PRESENCIAL",
+                    "EL553",
+                    "C",
+                    "1",
+                    "Viernes",
+                    "San Martin",
+                    "7",
+                    "14 a 18",
+                    "Docente Uno",
+                    "Auxiliar Uno",
+                    "NO",
+                    40,
+                    "L-001",
+                ],
+                [
+                    "Cultura Visual - HIBRIDA",
+                    "EL554",
+                    "C",
+                    "1",
+                    "Lunes",
+                    "Híbrida",
+                    None,
+                    "10 a 12",
+                    "Docente Dos",
+                    "",
+                    "NO",
+                    30,
+                    None,
+                ],
+                [
+                    "Arte Contemporáneo VIRTUAL",
+                    "EL555",
+                    "C",
+                    "1",
+                    "Martes",
+                    "Virtual",
+                    None,
+                    "10 a 12",
+                    "Docente Tres",
+                    "",
+                    "NO",
+                    20,
+                    None,
+                ],
+            ],
+        )
+
+        datos = parsear_excel(ruta)
+        comisiones = [
+            comision
+            for materia in datos["materias"]
+            for comision in materia["comisiones"]
+        ]
+
+        self._assert_modalidades(datos, comisiones)
+        self._assert_aulas_y_legajos(comisiones)
+
+    def test_sin_columna_legajo_no_falla(self, tmp_path):
+        ruta = self._crear_planilla(
+            tmp_path,
+            [
+                [
+                    "Programación I",
+                    "B1234",
+                    "C",
+                    "1",
+                    "Lunes",
+                    "Anasagasti",
+                    "B103",
+                    "10 a 12",
+                    "Docente",
+                    "",
+                    "NO",
+                    30,
+                ],
+            ],
+            con_legajo=False,
+        )
+
+        datos = parsear_excel(ruta)
+        comision = datos["materias"][0]["comisiones"][0]
+        assert comision["legajo"] is None
+        assert comision["modalidad"] == "presencial"
+
+    def test_anio_plan_toma_encabezado_previo(self, tmp_path):
+        from openpyxl import Workbook
+
+        libro = Workbook()
+        hoja = libro.active
+        hoja.cell(row=2, column=1, value="LICENCIATURA EN DISENO")
+        hoja.cell(row=4, column=1, value="2º CUATRIMESTRE 2025")
+        hoja.cell(row=6, column=1, value="1º AÑO")
+
+        headers = ["CÓDIGO", "MATERIA", "DÍA", "LUGAR", "AULA", "HORARIO"]
+        for columna, header in enumerate(headers, 1):
+            hoja.cell(row=7, column=columna, value=header)
+
+        fila = [
+            "B1234",
+            "Programación I",
+            "Lunes",
+            "Anasagasti",
+            "B103",
+            "10 a 12",
+        ]
+        for columna, valor in enumerate(fila, 1):
+            hoja.cell(row=8, column=columna, value=valor)
+
+        ruta = tmp_path / "anio_plan.xlsx"
+        libro.save(ruta)
+
+        datos = parsear_excel(str(ruta))
+        assert datos["materias"][0]["anioPlan"] == 1
+
+
+def test_parsear_excel_rechaza_archivo_corrupto(tmp_path):
+    ruta = tmp_path / "corrupto.xlsx"
+    ruta.write_bytes(b"no es un excel")
+
+    with pytest.raises(ValueError, match="Excel"):
+        parsear_excel(str(ruta))
