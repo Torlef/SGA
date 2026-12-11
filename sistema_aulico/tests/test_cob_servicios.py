@@ -33,7 +33,7 @@ from modulos.academico.materias import (
     aplicar_reasignacion,
     planificar_reasignacion,
 )
-from modulos.programacion import parser_excel
+from modulos.programacion import parser_excel_filas
 from modulos.programacion.logica import (
     _aula_cumple,
     _incompatibles_por_aula,
@@ -341,7 +341,7 @@ def test_abrir_excel_sin_hojas(monkeypatch):
     libro.sheetnames = []
     libro.active = None
     monkeypatch.setattr(
-        parser_excel, "load_workbook", lambda *args, **kwargs: libro
+        parser_excel_filas, "load_workbook", lambda *args, **kwargs: libro
     )
 
     with pytest.raises(ValueError):

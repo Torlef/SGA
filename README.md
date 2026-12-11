@@ -64,13 +64,19 @@ sistema_aulico/
 ├── core/                       # Infraestructura y utilidades compartidas
 │   ├── blueprint.py            # Blueprint principal "main"
 │   ├── constantes.py           # Constantes globales
-│   ├── utilidades.py           # Helpers de formularios
+│   ├── utilidades.py           # Helpers de formularios y utilidades puras
 │   ├── paths.py                # Rutas de ejecucion y PyInstaller
 │   ├── seguridad.py            # Cookies y cabeceras
 │   ├── registro.py             # Logging rotativo
 │   └── colores.py              # Colores de materias y calendario
 ├── data/
-│   ├── modelos.py              # Modelos SQLAlchemy (16 modelos)
+│   ├── modelos.py              # Agregador de modelos SQLAlchemy
+│   ├── modelos_base.py         # db, configuracion SQLite y DIAS_SEMANA
+│   ├── modelos_espacios.py     # Locaciones, aulas y equipamientos
+│   ├── modelos_programacion.py # Asignaciones y excepciones
+│   ├── modelos_academicos.py   # Carreras, materias, periodos y docentes
+│   ├── modelos_admin.py        # Auditoria y reportes
+│   ├── semillas.py             # Horarios de apertura por defecto
 │   ├── respaldos.py            # Servicio de copia, purga y auditoria
 │   └── migrations/             # Migraciones Alembic
 ├── modulos/
@@ -78,6 +84,17 @@ sistema_aulico/
 │   ├── espacios/               # Locaciones, aulas, equipamientos y estados
 │   ├── academico/              # Carreras, materias, docentes y periodos
 │   ├── programacion/           # Asignaciones, conflictos, calendario e importacion
+│   │   ├── logica.py           # Fachada de reglas
+│   │   ├── reglas/             # Reglas por dominio
+│   │   ├── importacion.py      # Rutas y almacenamiento
+│   │   ├── importacion_comisiones.py
+│   │   ├── importacion_conflictos.py
+│   │   ├── importacion_confirmacion.py
+│   │   ├── parser_excel.py     # Fachada del parser
+│   │   ├── parser_excel_columnas.py
+│   │   ├── parser_excel_valores.py
+│   │   ├── parser_excel_metadata.py
+│   │   └── parser_excel_filas.py
 │   ├── reportes/               # Reportes generales y por docente
 │   └── admin/                  # Respaldos, panel, errores y salud
 ├── templates/
