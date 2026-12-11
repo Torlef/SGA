@@ -122,6 +122,45 @@ def _materias_sin_color() -> list[Materia]:
     ]
 
 
+def _materias_sin_asignaciones() -> list[Materia]:
+    """Lista las materias que no tienen ninguna asignacion programada.
+
+    Returns:
+        list: Materias sin asignaciones, ordenadas por nombre.
+    """
+    ids = {
+        fila[0]
+        for fila in db.session.query(Asignacion.idMateria)
+        .filter(Asignacion.idMateria.isnot(None))
+        .all()
+    }
+    return [
+        materia
+        for materia in Materia.query.order_by(Materia.nombre).all()
+        if materia.idMateria not in ids
+    ]
+
+
+def _asignaciones_sin_materia() -> list[Asignacion]:
+    """Lista las clases sin materia vinculada.
+
+    Los eventos institucionales se excluyen porque no pertenecen al catalogo
+    de materias. Las clases de grado o posgrado sin materia no pueden usar el
+    color de la materia en el calendario.
+
+    Returns:
+        list: Asignaciones academicas sin materia, ordenadas por ID.
+    """
+    return (
+        Asignacion.query.filter(
+            Asignacion.idMateria.is_(None),
+            Asignacion.tipo_uso != "evento",
+        )
+        .order_by(Asignacion.id_asignacion)
+        .all()
+    )
+
+
 def _asignacion_invalida(asignacion: Asignacion) -> bool:
     """Indica si una asignacion tiene dias o fechas inconsistentes.
 
@@ -195,6 +234,8 @@ def diagnostico() -> ResponseReturnValue:
         horarios_duplicados=_horarios_duplicados(locaciones),
         aulas_duplicadas=_aulas_duplicadas(locaciones),
         materias_sin_color=_materias_sin_color(),
+        materias_sin_asignaciones=_materias_sin_asignaciones(),
+        asignaciones_sin_materia=_asignaciones_sin_materia(),
         asignaciones_sin_periodo=Asignacion.query.filter(
             Asignacion.idPeriodo.is_(None)
         ).all(),

@@ -978,8 +978,8 @@
       @page { margin: 14mm; }
       .sidebar, .topbar, .filtros, .flash-region, .btn, #modalDetalle,
       .modal-overlay, .sidebar-overlay, .leyenda-calendario,
-      .barra-acciones-calendario, #calendario .fc-toolbar,
-      .cargando-calendario, .tabla-scroll .btn {
+      .barra-acciones-calendario, .navegacion-calendario,
+      #calendario .fc-toolbar, .cargando-calendario, .tabla-scroll .btn {
         display: none !important;
       }
       .solo-impresion { display: block; margin-bottom: 14px; }
@@ -1280,11 +1280,42 @@
       min-width: 320px;
       margin-bottom: 10px;
     }
-    .campo-color {
-      width: 40px;
-      height: 30px;
-      border: none;
+    .campo-color,
+    .campo-color-materia {
+      padding: 3px;
+      border: 1px solid var(--borde);
+      border-radius: var(--radio-sm);
+      background: var(--superficie);
       cursor: pointer;
+    }
+    .campo-color {
+      width: 52px;
+      height: 34px;
+    }
+    .campo-color-materia {
+      width: 100%;
+      height: 44px;
+    }
+    .campo-color::-webkit-color-swatch-wrapper,
+    .campo-color-materia::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+    .campo-color::-webkit-color-swatch,
+    .campo-color-materia::-webkit-color-swatch {
+      border: none;
+      border-radius: calc(var(--radio-sm) - 2px);
+    }
+    .campo-color::-moz-color-swatch,
+    .campo-color-materia::-moz-color-swatch {
+      border: none;
+      border-radius: calc(var(--radio-sm) - 2px);
+    }
+    .valor-color {
+      display: block;
+      margin-top: 4px;
+      font-family: monospace;
+      font-size: 0.8rem;
+      color: var(--texto-suave);
     }
     .card-angosta { max-width: 520px; }
     .card-formulario { max-width: 640px; }
@@ -1328,6 +1359,22 @@
     .modal-contenido { line-height: 1.8; font-size: 0.95rem; }
     .modal-scroll { max-height: 70vh; overflow: auto; }
     .panel-calendario { margin-top: 20px; padding: 16px; position: relative; }
+    .navegacion-calendario {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      font-size: 0.85rem;
+    }
+    .navegacion-calendario label { color: var(--texto-suave); }
+    .navegacion-calendario select {
+      padding: 4px 8px;
+      border: 1px solid var(--borde);
+      border-radius: var(--radio-sm);
+      background: var(--superficie);
+      color: var(--texto);
+    }
     .leyenda-calendario {
       margin-top: 20px;
       display: flex;
@@ -1651,6 +1698,18 @@
     }
     #calendario.fc .fc-event.evento-modalidad-hibrida {
       border-left-color: #64b5f6;
+    }
+    @keyframes desliz-vista {
+      from { opacity: 0.35; transform: translateX(10px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    #calendario.fc .fc-view-harness.vista-desliz {
+      animation: desliz-vista 0.22s ease-out;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #calendario.fc .fc-view-harness.vista-desliz {
+        animation: none;
+      }
     }
     #calendario.fc .fc-daygrid-day-frame { min-height: 74px; }
     #calendario.fc .fc-daygrid-day-events { margin-top: 0; }

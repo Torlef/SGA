@@ -21,6 +21,14 @@
     <div class="lbl">Materias sin color válido</div>
   </div>
   <div class="stat-card">
+    <div class="num {{ 'texto-aviso' if materias_sin_asignaciones else 'texto-exito' }}">{{ materias_sin_asignaciones|length }}</div>
+    <div class="lbl">Materias sin asignaciones</div>
+  </div>
+  <div class="stat-card">
+    <div class="num {{ 'texto-aviso' if asignaciones_sin_materia else 'texto-exito' }}">{{ asignaciones_sin_materia|length }}</div>
+    <div class="lbl">Asignaciones sin materia</div>
+  </div>
+  <div class="stat-card">
     <div class="num {{ 'texto-error' if asignaciones_sin_periodo else 'texto-exito' }}">{{ asignaciones_sin_periodo|length }}</div>
     <div class="lbl">Asignaciones sin período</div>
   </div>
@@ -101,6 +109,52 @@
 </div>
 {% endif %}
 
+{% if materias_sin_asignaciones %}
+<div class="card">
+  <h2>Materias sin asignaciones</h2>
+  <p class="texto-suave">
+    Existen en el catálogo pero no tienen ninguna clase programada. La modalidad
+    es independiente: una materia virtual también puede tener 0 asignaciones.
+  </p>
+  <ul class="sangria-izquierda">
+    {% for materia in materias_sin_asignaciones %}
+    <li><a href="{{ url_for('main.editar_materia', id=materia.idMateria) }}">{{ materia.codigoSiu or 'S/C' }} - {{ materia.nombre }}</a></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if asignaciones_sin_materia %}
+<div class="card">
+  <h2>Asignaciones sin materia</h2>
+  <p class="texto-suave">
+    Una asignación puede no tener materia cuando es un evento institucional:
+    en ese caso es válido y no se lista acá. En una clase de grado o posgrado,
+    en cambio, falta vincular la materia y el calendario no puede usar su color
+    hasta que la asignación apunte a una materia del catálogo.
+  </p>
+  <div class="tabla-scroll">
+    <table>
+    <thead><tr><th>ID</th><th>Materia/Evento</th><th>Día</th><th>Horario</th><th>Acción</th></tr></thead>
+    <tbody>
+      {% for asignacion in asignaciones_sin_materia %}
+      <tr>
+        <td>{{ asignacion.id_asignacion }}</td>
+        <td>{{ asignacion.materia_codigo or asignacion.evento_codigo or '—' }}</td>
+        <td>{{ dias.get(asignacion.dia_semana, asignacion.dia_semana) }}</td>
+        <td>{{ asignacion.hora_inicio }} - {{ asignacion.hora_fin }}</td>
+        <td>
+          <a class="btn btn-secondary btn-sm"
+             href="{{ url_for('main.editar_asignacion', id=asignacion.id_asignacion) }}">Editar</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endif %}
+
 {% if asignaciones_sin_periodo or asignaciones_invalidas or sin_aula_presencial %}
 <div class="card">
   <h2>Asignaciones a revisar</h2>
@@ -158,7 +212,7 @@
 </div>
 {% endif %}
 
-{% if not (horarios_duplicados or aulas_duplicadas or materias_sin_color or asignaciones_sin_periodo or asignaciones_invalidas or sin_aula_presencial or docentes_sin_disponibilidad or virtuales_sin_link) %}
+{% if not (horarios_duplicados or aulas_duplicadas or materias_sin_color or materias_sin_asignaciones or asignaciones_sin_materia or asignaciones_sin_periodo or asignaciones_invalidas or sin_aula_presencial or docentes_sin_disponibilidad or virtuales_sin_link) %}
 {{ estado_vacio(
   "No se encontraron inconsistencias",
   "Los datos de materias, aulas, horarios y asignaciones están completos.",

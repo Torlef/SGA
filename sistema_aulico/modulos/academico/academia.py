@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
 from core.blueprint import bp
+from core.colores import color_para_codigo, es_color_valido
 from core.constantes import CUPO_MAXIMO, MODALIDADES_VALIDAS
 from core.utilidades import (
     _entero_opcional,
@@ -75,7 +76,29 @@ def _datos_formulario_materia() -> dict[str, Any]:
         "modalidad": modalidad,
         "esVirtual": modalidad == "virtual",
         "cupo": _entero_opcional(request.form.get("cupo")),
+        "color": request.form.get("color", "").strip() or None,
     }
+
+
+def _color_materia(
+    datos: dict[str, Any],
+    materia: Materia | None = None,
+) -> str:
+    """Resuelve el color del formulario o genera uno válido.
+
+    Args:
+        datos: Datos leídos del formulario.
+        materia: Materia en edición, o None para alta.
+
+    Returns:
+        str: Color hexadecimal válido.
+    """
+    color = datos.get("color")
+    if color:
+        return color
+    if materia is not None and es_color_valido(materia.color):
+        return materia.color
+    return color_para_codigo(datos["codigoSiu"] or datos["nombre"])
 
 
 def _error_materia(
@@ -532,12 +555,15 @@ def nueva_materia() -> ResponseReturnValue:
     """
     if request.method == "POST":
         datos = _datos_formulario_materia()
+        datos["color"] = _color_materia(datos)
         error = _error_materia(
             datos["codigoSiu"],
             datos["nombre"],
             cupo=datos["cupo"],
             modalidad=datos["modalidad"],
         )
+        if not es_color_valido(datos["color"]):
+            error = "El color debe ser hexadecimal (#RRGGBB)."
         if not datos["idCarrera"]:
             error = "Debés seleccionar una carrera."
         error = error or _error_docentes_materia()
@@ -570,6 +596,7 @@ def editar_materia(id: int) -> ResponseReturnValue:
     materia = db.get_or_404(Materia, id)
     if request.method == "POST":
         datos = _datos_formulario_materia()
+        datos["color"] = _color_materia(datos, materia)
         error = _error_materia(
             datos["codigoSiu"],
             datos["nombre"],
@@ -577,6 +604,8 @@ def editar_materia(id: int) -> ResponseReturnValue:
             cupo=datos["cupo"],
             modalidad=datos["modalidad"],
         )
+        if not es_color_valido(datos["color"]):
+            error = "El color debe ser hexadecimal (#RRGGBB)."
         if not datos["idCarrera"]:
             error = "Debés seleccionar una carrera."
         error = error or _error_docentes_materia()
