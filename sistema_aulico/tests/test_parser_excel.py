@@ -14,6 +14,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from core.utilidades import normalizar_texto
 from modulos.programacion.parser_excel import (
     detectar_modalidad,
     extraer_anio_plan,
@@ -22,7 +23,6 @@ from modulos.programacion.parser_excel import (
     mapear_columnas,
     normalizar_locacion,
     normalizar_modalidad,
-    normalizar_texto,
     normalizar_valor_celda,
     parsear_dia,
     parsear_excel,

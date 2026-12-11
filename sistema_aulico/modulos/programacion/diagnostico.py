@@ -20,6 +20,7 @@ from core.constantes import (
     DIAS_POR_SEMANA,
     MINIMO_DUPLICADOS,
 )
+from core.utilidades import normalizar_texto
 from data.modelos import (
     DIAS_SEMANA,
     Asignacion,
@@ -31,7 +32,6 @@ from data.modelos import (
     db,
 )
 from data.respaldos import _crear_respaldo
-from modulos.programacion.parser_excel import normalizar_texto
 
 
 def _locaciones_por_id() -> dict[int, Locacion]:

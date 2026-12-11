@@ -12,8 +12,8 @@ from typing import Any
 from sqlalchemy import func
 
 from core.colores import es_color_valido
+from core.utilidades import normalizar_texto
 from data.modelos import Asignacion, Carrera, Docente, Materia, db
-from modulos.programacion.parser_excel import normalizar_texto
 
 
 def _buscar_materia_destino(

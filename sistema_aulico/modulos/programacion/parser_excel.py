@@ -14,7 +14,6 @@ Soporta variaciones en:
 from __future__ import annotations
 
 import re
-import unicodedata
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
@@ -23,6 +22,8 @@ from zipfile import BadZipFile
 from openpyxl import Workbook, load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 from openpyxl.worksheet.worksheet import Worksheet
+
+from core.utilidades import normalizar_texto
 
 PATRONES_COLUMNAS: dict[str, list[str]] = {
     "codigo": ["codigo", "cod", "siu"],
@@ -82,26 +83,6 @@ MINIMO_CELDAS_FILA = 2
 LONGITUD_MINIMA_MATERIA = 3
 FILA_CARRERA_METADATA = 2
 FILA_PERIODO_METADATA = 4
-
-
-def normalizar_texto(texto: object) -> str:
-    """Normaliza un texto quitando acentos y espacios extra.
-
-    Args:
-        texto: Valor a normalizar.
-
-    Returns:
-        str: Texto en minusculas, sin acentos ni espacios extra. Retorna
-            una cadena vacia si el valor no es un string.
-    """
-    if not texto or not isinstance(texto, str):
-        return ""
-    texto = texto.strip().lower()
-    texto = unicodedata.normalize("NFKD", texto)
-    texto = "".join(
-        caracter for caracter in texto if not unicodedata.combining(caracter)
-    )
-    return re.sub(r"\s+", " ", texto)
 
 
 def mapear_columnas(filaHeaders: Iterable[object]) -> dict[str, int]:

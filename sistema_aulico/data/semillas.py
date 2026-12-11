@@ -1,4 +1,4 @@
-"""Horarios de apertura por defecto para locaciones nuevas."""
+"""Datos iniciales y semillas de la base del SGA."""
 
 from __future__ import annotations
 

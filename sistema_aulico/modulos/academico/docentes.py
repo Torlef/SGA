@@ -16,7 +16,7 @@ from core.constantes import (
     PAGINACION_MAXIMA,
     PAGINACION_POR_DEFECTO,
 )
-from core.utilidades import _ids_formulario
+from core.utilidades import _ids_formulario, hora_a_minutos
 from data.modelos import (
     DIAS_SEMANA,
     Aula,
@@ -31,7 +31,6 @@ from modulos.academico.docentes_excel import (
     generar_planilla_docentes,
     importar_planilla_docentes,
 )
-from modulos.programacion.logica import hora_a_minutos
 
 
 def _datos_formulario_docente() -> dict[str, Any]:

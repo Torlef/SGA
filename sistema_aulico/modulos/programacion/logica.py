@@ -12,6 +12,8 @@ from typing import Any
 
 from sqlalchemy.orm import selectinload
 
+from core.constantes import MINUTOS_POR_HORA
+from core.utilidades import hora_a_minutos
 from data.modelos import (
     DIAS_SEMANA,
     Asignacion,
@@ -25,22 +27,8 @@ from data.modelos import (
     db,
 )
 
-MINUTOS_POR_HORA = 60
 INTERVALO_SUGERENCIA_MINUTOS = 30
 UMBRAL_AULA_SUBUTILIZADA = 0.5
-
-
-def hora_a_minutos(hora_str: str) -> int:
-    """Convierte una hora en formato HH:MM a minutos desde medianoche.
-
-    Args:
-        hora_str: Hora en formato HH:MM (por ejemplo, ``"14:30"``).
-
-    Returns:
-        int: Cantidad de minutos desde medianoche.
-    """
-    horas, minutos = map(int, hora_str.split(":"))
-    return horas * MINUTOS_POR_HORA + minutos
 
 
 def _minutos_a_hora(minutos: int) -> str:

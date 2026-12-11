@@ -38,9 +38,9 @@ from data.modelos import (
     Periodo,
     db,
 )
+from data.semillas import agregar_horarios_default
 from modulos.academico.academia import _carrera_sin_asignar, _materia_por_siu
 from modulos.academico.periodos import _fechas_cuatrimestre, _fechas_periodo
-from modulos.espacios.horarios import agregar_horarios_default
 from modulos.programacion.logica import codigo_asignacion, ocupa_aula
 from modulos.programacion.parser_excel import parsear_excel
 from modulos.programacion.utilidades import _horas_superpuestas

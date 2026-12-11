@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from datetime import date, datetime
 from typing import Any
 
 from flask import request, url_for
 
 from core.blueprint import bp
-from core.constantes import CUPO_MAXIMO
+from core.constantes import CUPO_MAXIMO, MINUTOS_POR_HORA
 
 
 def _entero_opcional(valor: Any) -> int | None:
@@ -109,6 +111,39 @@ def _ids_formulario(campo: str) -> list[int]:
     return [
         int(valor) for valor in request.form.getlist(campo) if valor.isdigit()
     ]
+
+
+def hora_a_minutos(hora_str: str) -> int:
+    """Convierte una hora en formato HH:MM a minutos desde medianoche.
+
+    Args:
+        hora_str: Hora en formato HH:MM (por ejemplo, ``"14:30"``).
+
+    Returns:
+        int: Cantidad de minutos desde medianoche.
+    """
+    horas, minutos = map(int, hora_str.split(":"))
+    return horas * MINUTOS_POR_HORA + minutos
+
+
+def normalizar_texto(texto: object) -> str:
+    """Normaliza un texto quitando acentos y espacios extra.
+
+    Args:
+        texto: Valor a normalizar.
+
+    Returns:
+        str: Texto en minusculas, sin acentos ni espacios extra. Retorna
+            una cadena vacia si el valor no es un string.
+    """
+    if not texto or not isinstance(texto, str):
+        return ""
+    texto = texto.strip().lower()
+    texto = unicodedata.normalize("NFKD", texto)
+    texto = "".join(
+        caracter for caracter in texto if not unicodedata.combining(caracter)
+    )
+    return re.sub(r"\s+", " ", texto)
 
 
 def registrar_contexto_plantillas() -> None:

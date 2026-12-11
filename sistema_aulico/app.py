@@ -18,8 +18,8 @@ from core.paths import get_base_path, get_data_path
 from core.registro import configurar_logging, obtener_logger
 from core.seguridad import configurar_cookies, registrar_cabeceras
 from data.modelos import configurar_sqlite, db
+from data.semillas import agregar_horarios_default
 from modulos import bp
-from modulos.espacios.horarios import agregar_horarios_default
 
 LOGGER = obtener_logger()
 LIMITE_SUBIDA_BYTES = LIMITE_SUBIDA_MB * 1024 * 1024

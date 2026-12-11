@@ -9,10 +9,8 @@ a = Analysis(
     datas=[
         ('templates', 'templates'),
         ('static', 'static'),
-        ('core', 'core'),
-        ('data', 'data'),
-        ('modulos', 'modulos'),
         ('alembic.ini', '.'),
+        ('data/migrations', 'data/migrations'),
     ],
     hiddenimports=[
         'flask',

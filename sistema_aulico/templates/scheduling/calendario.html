@@ -18,9 +18,12 @@
     </label>
   </div>
   <a href="{{ url_for('main.calendario') }}" class="btn btn-secondary">Limpiar</a>
+</form>
+
+<div class="barra-acciones-calendario">
   <a href="{{ url_ics }}" class="btn btn-primary">Exportar .ics</a>
   <button type="button" class="btn btn-secondary" data-imprimir>Imprimir</button>
-</form>
+</div>
 
 <div id="alertasCalendario" class="separacion-inferior-amplia"></div>
 
@@ -33,7 +36,8 @@
       {% endfor %}
     </div>
   </div>
-  <div id="calendario"
+  <div id="calendario" role="region"
+       aria-label="Calendario de asignaciones"
        data-eventos-url="{{ url_for('main.api_asignaciones_json') }}"></div>
   <div id="calendarioCargando" class="cargando-calendario oculto"
        role="status" aria-live="polite">
@@ -59,6 +63,12 @@
 
 <div class="leyenda-calendario">
   <strong>Referencias:</strong>
+  <span class="badge badge-presencial">Presencial</span>
+  <span class="badge badge-virtual">Virtual</span>
+  <span class="badge badge-hibrida">Híbrida</span>
+  <span class="badge badge-grado">Grado</span>
+  <span class="badge badge-posgrado">Posgrado</span>
+  <span class="badge badge-evento">Evento</span>
   <span class="texto-suave">Los colores se asignan automáticamente por materia. Hacé click en un evento y usá el selector de color para personalizarlo.</span>
 </div>
 
@@ -86,6 +96,15 @@
     initialView: 'dayGridMonth',
     locale: 'es',
     height: 'auto',
+    firstDay: 1,
+    fixedWeekCount: false,
+    navLinks: true,
+    nowIndicator: true,
+    slotMinTime: '07:00:00',
+    slotMaxTime: '23:00:00',
+    allDaySlot: false,
+    scrollTime: '08:00:00',
+    noEventsText: 'No hay clases para los filtros seleccionados.',
     loading: function (cargando) {
       var indicador = document.getElementById('calendarioCargando');
       if (indicador) indicador.classList.toggle('oculto', !cargando);
@@ -146,6 +165,20 @@
         })
         .catch(function(error) { failureCallback(error); });
     },
+    eventClassNames: function(arg) {
+      var modalidad = (arg.event.extendedProps.modalidad || 'presencial').toLowerCase();
+      return ['evento-modalidad-' + modalidad];
+    },
+    eventContent: function(arg) {
+      if (arg.view.type === 'listWeek') return;
+      var hora = arg.timeText
+        ? '<span class="fc-event-time">' + esc(arg.timeText) + '</span>'
+        : '';
+      var titulo = '<span class="fc-event-title">' + esc(arg.event.title) + '</span>';
+      return {
+        html: '<div class="evento-calendario">' + hora + titulo + '</div>'
+      };
+    },
     eventClick: function(info) {
       var props = info.event.extendedProps;
       document.getElementById('detalleTitulo').textContent = props.materia;
@@ -157,34 +190,34 @@
       var idMateria = parseInt(props.idMateria, 10) || 0;
       colorUrlActual = props.colorUrl || '';
 
-      var html = '<table class="detalle-evento">';
-      html += '<tr><td class="campo-detalle-ancho">Código:</td><td class="celda-detalle"><strong>' + esc(props.codigo || '—') + '</strong></td></tr>';
-      html += '<tr><td class="campo-detalle">Tipo:</td><td class="celda-detalle"><span class="badge badge-' + tipo + '">' + esc(tipo.charAt(0).toUpperCase() + tipo.slice(1)) + '</span>';
+      var html = '<dl class="detalle-evento">';
+      html += '<div class="detalle-fila"><dt>Código:</dt><dd><strong>' + esc(props.codigo || '—') + '</strong></dd></div>';
+      html += '<div class="detalle-fila"><dt>Tipo:</dt><dd><span class="badge badge-' + tipo + '">' + esc(tipo.charAt(0).toUpperCase() + tipo.slice(1)) + '</span>';
       if (props.tipoComision) html += ' <span class="texto-suave">(' + esc(props.tipoComision) + ')</span>';
-      html += '</td></tr>';
-      html += '<tr><td class="campo-detalle">Aula:</td><td class="celda-detalle"><strong>' + esc(props.aula) + '</strong> — ' + esc(props.locacion || '—') + '</td></tr>';
-      html += '<tr><td class="campo-detalle">Modalidad:</td><td class="celda-detalle">' + esc(props.modalidad || 'presencial') + '</td></tr>';
+      html += '</dd></div>';
+      html += '<div class="detalle-fila"><dt>Aula:</dt><dd><strong>' + esc(props.aula) + '</strong> — ' + esc(props.locacion || '—') + '</dd></div>';
+      html += '<div class="detalle-fila"><dt>Modalidad:</dt><dd>' + esc(props.modalidad || 'presencial') + '</dd></div>';
       if (props.dias_virtuales) {
         var dias = {1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb', 7: 'Dom'};
         var virtuales = String(props.dias_virtuales).split(',').map(function (dia) {
           return dias[parseInt(dia, 10)] || dia;
         }).join(', ');
-        html += '<tr><td class="campo-detalle">Días virtuales:</td><td class="celda-detalle">' + esc(virtuales) + '</td></tr>';
+        html += '<div class="detalle-fila"><dt>Días virtuales:</dt><dd>' + esc(virtuales) + '</dd></div>';
       }
       var frecuencias = {1: 'Semanal', 2: 'Bisemanal', 3: 'Trisemanal', 4: 'Cada 4 semanas'};
-      html += '<tr><td class="campo-detalle">Frecuencia:</td><td class="celda-detalle">' + esc(frecuencias[props.frecuencia_semanas] || 'Semanal') + '</td></tr>';
-      html += '<tr><td class="campo-detalle">Horario:</td><td class="celda-detalle">' + esc(info.event.start.toLocaleTimeString('es-AR', {hour:'2-digit', minute:'2-digit'})) + ' – ' + esc(info.event.end.toLocaleTimeString('es-AR', {hour:'2-digit', minute:'2-digit'})) + '</td></tr>';
-      html += '<tr><td class="campo-detalle">Docente:</td><td class="celda-detalle">' + esc(props.docente || '—') + '</td></tr>';
-      if (props.auxiliar) html += '<tr><td class="campo-detalle">Auxiliar:</td><td class="celda-detalle">' + esc(props.auxiliar) + '</td></tr>';
-      if (props.capacidad) html += '<tr><td class="campo-detalle">Capacidad aula:</td><td class="celda-detalle">' + esc(props.capacidad) + ' personas</td></tr>';
-      html += '<tr><td class="campo-detalle">Asistentes:</td><td class="celda-detalle">' + esc(props.asistentes) + '</td></tr>';
-      if (props.cupo) html += '<tr><td class="campo-detalle">Cupo:</td><td class="celda-detalle">' + esc(props.cupo) + '</td></tr>';
-      if (props.promociona) html += '<tr><td class="campo-detalle">Promociona:</td><td class="celda-detalle">' + esc(props.promociona) + '</td></tr>';
-      if (props.prioridad_secretaria) html += '<tr><td class="campo-detalle">Prioridad:</td><td class="celda-detalle"><span class="badge aviso-warning">Sec. Académica</span></td></tr>';
+      html += '<div class="detalle-fila"><dt>Frecuencia:</dt><dd>' + esc(frecuencias[props.frecuencia_semanas] || 'Semanal') + '</dd></div>';
+      html += '<div class="detalle-fila"><dt>Horario:</dt><dd>' + esc(info.event.start.toLocaleTimeString('es-AR', {hour:'2-digit', minute:'2-digit'})) + ' – ' + esc(info.event.end.toLocaleTimeString('es-AR', {hour:'2-digit', minute:'2-digit'})) + '</dd></div>';
+      html += '<div class="detalle-fila"><dt>Docente:</dt><dd>' + esc(props.docente || '—') + '</dd></div>';
+      if (props.auxiliar) html += '<div class="detalle-fila"><dt>Auxiliar:</dt><dd>' + esc(props.auxiliar) + '</dd></div>';
+      if (props.capacidad) html += '<div class="detalle-fila"><dt>Capacidad aula:</dt><dd>' + esc(props.capacidad) + ' personas</dd></div>';
+      html += '<div class="detalle-fila"><dt>Asistentes:</dt><dd>' + esc(props.asistentes) + '</dd></div>';
+      if (props.cupo) html += '<div class="detalle-fila"><dt>Cupo:</dt><dd>' + esc(props.cupo) + '</dd></div>';
+      if (props.promociona) html += '<div class="detalle-fila"><dt>Promociona:</dt><dd>' + esc(props.promociona) + '</dd></div>';
+      if (props.prioridad_secretaria) html += '<div class="detalle-fila"><dt>Prioridad:</dt><dd><span class="badge aviso-warning">Sec. Académica</span></dd></div>';
+      html += '</dl>';
       if (idMateria) {
-        html += '<tr><td class="campo-detalle">Color:</td><td class="celda-detalle"><input type="color" id="colorMateria" value="' + color + '" class="campo-color"> <button type="button" data-accion="cambiarColor" class="btn btn-sm btn-secondary separacion-izquierda-amplia">Guardar color</button></td></tr>';
+        html += '<div class="detalle-color"><label for="colorMateria">Color de la materia</label><input type="color" id="colorMateria" value="' + color + '" class="campo-color"><button type="button" data-accion="cambiarColor" class="btn btn-sm btn-secondary">Guardar color</button></div>';
       }
-      html += '</table>';
 
       document.getElementById('modalContenido').innerHTML = html;
       document.getElementById('btnEditar').href = props.editUrl || '#';
@@ -200,7 +233,7 @@
         'Horario: ' + info.event.start.toLocaleTimeString('es-AR', {hour:'2-digit', minute:'2-digit'}) + ' – ' + info.event.end.toLocaleTimeString('es-AR', {hour:'2-digit', minute:'2-digit'})
       ].join('\n');
     },
-    dayMaxEvents: 3,
+    dayMaxEvents: 4,
     moreLinkClick: 'popover',
     moreLinkText: function (cantidad) { return '+' + cantidad + ' más'; },
     eventDisplay: 'block',

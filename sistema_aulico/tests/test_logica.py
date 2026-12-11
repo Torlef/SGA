@@ -19,12 +19,12 @@ Cubre todas las reglas de negocio y funciones:
 
 from datetime import date
 
+from core.utilidades import hora_a_minutos
 from data.modelos import Asignacion, DisponibilidadDocente, Docente, db
 from modulos.programacion.logica import (
     codigo_asignacion,
     deshacer_virtualizacion,
     detectar_conflictos_periodo,
-    hora_a_minutos,
     horarios_se_superponen,
     ocupa_aula,
     sugerir_aulas,

@@ -7,6 +7,7 @@ from flask.typing import ResponseReturnValue
 from sqlalchemy.exc import IntegrityError
 
 from core.blueprint import bp
+from core.utilidades import hora_a_minutos
 from data.modelos import (
     DIAS_SEMANA,
     Asignacion,
@@ -18,7 +19,6 @@ from data.modelos import (
     db,
 )
 from data.respaldos import _crear_respaldo
-from modulos.programacion.logica import hora_a_minutos
 
 
 def _render_formulario_locacion(

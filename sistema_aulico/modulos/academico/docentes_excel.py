@@ -9,8 +9,8 @@ from typing import Any, TypeVar
 from openpyxl import Workbook, load_workbook
 from sqlalchemy import func
 
+from core.utilidades import normalizar_texto
 from data.modelos import Carrera, Docente, Materia, db
-from modulos.programacion.parser_excel import normalizar_texto
 
 T = TypeVar("T")
 
