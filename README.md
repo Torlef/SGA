@@ -96,7 +96,7 @@ sistema_aulico/
 │   │   ├── parser_excel_metadata.py
 │   │   └── parser_excel_filas.py
 │   ├── reportes/               # Reportes generales y por docente
-│   └── admin/                  # Respaldos, panel, errores y salud
+│   └── admin/                  # Respaldos, ayuda, panel, errores y salud
 ├── templates/
 │   ├── base.html               # Template base con CSS y JS embebido
 │   ├── _macros.html            # Macros compartidas
@@ -105,7 +105,7 @@ sistema_aulico/
 │   ├── academic/               # Docentes, materias, carreras y periodos
 │   ├── scheduling/             # Asignaciones, calendario, importacion y diagnostico
 │   ├── reporting/              # Reportes
-│   └── admin/                  # Panel y respaldos
+│   └── admin/                  # Panel, respaldos y ayuda
 ├── static/                     # Logo oficial UNRN y FullCalendar local
 ├── tests/                      # Suite pytest
 ├── herramientas/               # Calidad, complejidad y nombres
@@ -137,6 +137,7 @@ sistema_aulico/
 - **Operaciones masivas:** el listado de asignaciones permite mover a un aula, cambiar la modalidad o eliminar varias filas en lote, validando conflictos y sin aplicar cambios parciales.
 - **Filtros y orden:** asignaciones permite filtrar por carrera, docente, modalidad y período, y ordenar por día, materia, docente, aula o carrera conservando los filtros al paginar.
 - **Menú lateral desplegable:** Navegación agrupada en Espacios, Académico, Programación y Administración, con animación de apertura, soporte de teclado y modo off-canvas en pantallas chicas.
+- **Ayuda integrada:** Administración incluye una guía de uso general con inicio, espacios, académico, programación, calendario, diagnóstico, importación, reportes, respaldos y temas.
 - **Año de plan:** el listado de materias muestra una columna "Año plan" y permite filtrar por año.
 - **Modalidad por clase:** cada asignación se marca como presencial, virtual o híbrida. Solo la presencial bloquea el aula; virtual e híbrida pueden conservar un aula de referencia. Una materia híbrida puede combinar sesiones presenciales y virtuales en días distintos. Los reportes completos agregan una hoja "Virtuales".
 - **Carga de varias sesiones:** una pantalla permite cargar de una vez varias sesiones de la misma materia, con distinto día, horario, modalidad, aula, frecuencia y rango de fechas. Rechaza duplicados y superposiciones.
@@ -157,7 +158,7 @@ sistema_aulico/
 - **Seguridad:** Token CSRF en formularios, escape de los datos del calendario, `SGA_SECRET_KEY` por entorno, cookies `HttpOnly` y `SameSite=Lax`, cabeceras de seguridad y límite de subida de 10 MB.
 - **Páginas de error:** Respuestas propias para 400, 403, 404, 413 y 500.
 - **Operación:** Servidor Waitress fuera de `--debug`, log rotativo `sga.log` y SQLite en modo WAL con claves foráneas y `busy_timeout`.
-- **Calendario mensual:** Vista interactiva con FullCalendar local, sin CDN, colores personalizables y eventos presenciales, virtuales e híbridos. Las clases sin aula se muestran como "Virtual (sin aula)" o "Sin aula". Incluye filtro "Solo sin aula" además del filtro por locación.
+- **Calendario mensual:** Vista interactiva con FullCalendar local, sin CDN, colores personalizables por materia o por asignación y eventos presenciales, virtuales e híbridos. Los selectores de mes y año están integrados en el título. Las clases sin aula se muestran como "Virtual (sin aula)" o "Sin aula". Incluye filtro "Solo sin aula" además del filtro por locación.
 - **Importacion desde Excel:** Parser flexible para 3 formatos (drag & drop) con deduplicacion automatica de asignaciones
 - **Carrera seleccionable al importar:** Usar la detectada, elegir una existente o "Sin carrera / Sin asignar"
 - **Cache del dashboard:** El conteo de conflictos se reutiliza 60 segundos y se invalida al guardar cambios
@@ -194,6 +195,7 @@ El calendario muestra todas las asignaciones en una vista mensual interactiva. P
 
 ### Funcionalidades
 - Vista mensual y semanal con navegación entre meses
+- Selectores de mes y año integrados en el título del calendario
 - Cada evento muestra: Materia + Aula + Horario
 - Al pasar el mouse se muestra un resumen con modalidad, aula y horario
 - Click en evento para ver detalles completos (docente, modalidad, capacidad, asistentes, etc.)
@@ -201,8 +203,8 @@ El calendario muestra todas las asignaciones en una vista mensual interactiva. P
 - Filtro "Solo sin aula" para ver únicamente las clases sin espacio físico
 - Botón "Editar asignación" que redirige al formulario de edición
 - Filtros por locación y periodo
-- **Colores personalizables por materia:** Cada materia tiene un color único (generado automáticamente o personalizado por el usuario)
-- **Selector de color en modal:** Click en evento → selector de color → guardar para personalizar
+- **Colores personalizables:** cada materia tiene un color único; los eventos y las asignaciones sin materia pueden tener color propio.
+- **Selector de color en modal:** Click en evento → selector de color → guardar. La etiqueta indica "Color de la materia" o "Color de la asignación" según corresponda.
 
 ### Validaciones automáticas
 El calendario detecta y muestra alertas visuales para:
@@ -364,7 +366,7 @@ tests/
 
 Los tests usan SQLite en memoria para ejecutarse de forma aislada y rápida, sin afectar la base de datos de desarrollo. Los archivos temporales de importación, reportes y respaldos se crean en directorios de pytest (`tmp_path`), nunca en los directorios reales del proyecto.
 
-**Total: 838 tests**
+**Total: 862 tests**
 
 La cobertura se mide con `pytest-cov` sobre `app`, `core`, `data` y `modulos`.
 La corrida completa exige un mínimo de 100 %:

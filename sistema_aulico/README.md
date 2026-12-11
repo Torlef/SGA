@@ -97,7 +97,7 @@ sistema_aulico/
 │   │   ├── parser_excel_metadata.py
 │   │   └── parser_excel_filas.py
 │   ├── reportes/               # Reportes generales y por docente
-│   └── admin/                  # Respaldos, panel, errores y salud
+│   └── admin/                  # Respaldos, ayuda, panel, errores y salud
 ├── templates/
 │   ├── base.html               # Template base con CSS y JS embebido
 │   ├── _macros.html            # Macros compartidas
@@ -106,7 +106,7 @@ sistema_aulico/
 │   ├── academic/               # Docentes, materias, carreras y periodos
 │   ├── scheduling/             # Asignaciones, calendario, importacion y diagnostico
 │   ├── reporting/              # Reportes
-│   └── admin/                  # Panel y respaldos
+│   └── admin/                  # Panel, respaldos y ayuda
 ├── static/                     # Logo oficial UNRN y FullCalendar local
 ├── tests/                      # Suite pytest
 ├── herramientas/               # Calidad, complejidad y nombres
@@ -143,6 +143,8 @@ sistema_aulico/
 | Estados de aula | Vista de ocupación por periodo | (hecho) |
 | Reportes Excel | Generación de reportes con hojas por cuatrimestre+locación | (hecho) |
 | Colores por materia | Asignación automática de colores únicos en calendario | (hecho) |
+| Color propio | Eventos y asignaciones sin materia pueden tener color propio | (hecho) |
+| Ayuda integrada | Guía de uso general desde Administración | (hecho) |
 | Validación equipamiento | Previene equipamiento duplicado en aulas | (hecho) |
 | Docentes | Carreras, materias, aulas preferidas, disponibilidad y horarios preferidos; valida choques y franjas | (hecho) |
 | Materias | Editor de código, nombre, carrera y docentes con avisos de datos incompletos | (hecho) |
@@ -195,12 +197,13 @@ El calendario muestra todas las asignaciones en una vista mensual interactiva. P
 
 ### Funcionalidades
 - Vista mensual y semanal con navegación entre meses
+- Selectores de mes y año integrados en el título del calendario
 - Cada evento muestra: Materia + Aula + Horario
 - Click en evento para ver detalles completos (docente, capacidad, asistentes, etc.)
 - Botón "Editar asignación" que redirige al formulario de edición
 - Filtros por locación y periodo
-- **Colores personalizables por materia:** Cada materia tiene un color único (generado automáticamente o personalizado por el usuario)
-- **Selector de color en modal:** Click en evento → selector de color → guardar para personalizar
+- **Colores personalizables:** cada materia tiene un color único; los eventos y las asignaciones sin materia pueden tener color propio.
+- **Selector de color en modal:** Click en evento → selector de color → guardar. La etiqueta indica "Color de la materia" o "Color de la asignación" según corresponda.
 
 ### Validaciones automáticas
 El calendario detecta y muestra alertas visuales para:

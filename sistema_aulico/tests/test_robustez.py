@@ -432,10 +432,11 @@ def test_importacion_real_end_to_end(client, monkeypatch, tmp_path):
             content_type="multipart/form-data",
         )
     assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert 'name="idCarrera" required' not in html
 
     response = client.post("/importar/confirmar")
     assert response.status_code == 302
-
     assert Carrera.query.filter_by(nombre="Ingeniería de Prueba").first()
     assert Materia.query.filter_by(codigoSiu="TST101").first()
     assert Asignacion.query.filter_by(materia_codigo="TST101").first()
