@@ -287,3 +287,180 @@ class TestEditorMaterias:
         )
         assert asignacion.materia_codigo == "EDIT101"
         assert asignacion.idCarrera == otra_carrera.idCarrera
+
+    def test_formulario_materia_muestra_selector_de_color(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        html = client.get("/materias/nueva").get_data(as_text=True)
+
+        assert 'type="color"' in html
+        assert 'name="color"' in html
+        assert 'class="campo-color-materia"' in html
+        assert "materia-color-valor" in html
+
+    def test_formulario_materia_muestra_color_actual(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        materia = carrera_materia_periodo["materia"]
+        materia.color = "#123456"
+        db.session.commit()
+
+        html = client.get(f"/materias/{materia.idMateria}/editar").get_data(
+            as_text=True
+        )
+
+        assert 'value="#123456"' in html
+        assert ">#123456</output>" in html
+
+    def test_crear_materia_guarda_color(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        carrera = carrera_materia_periodo["carrera"]
+
+        response = client.post(
+            "/materias/nueva",
+            data={
+                "codigoSiu": "COLOR1",
+                "nombre": "Materia con color",
+                "idCarrera": str(carrera.idCarrera),
+                "regimen": "cuatrimestral",
+                "modalidad": "presencial",
+                "color": "#123456",
+            },
+        )
+
+        assert response.status_code == 302
+        materia = Materia.query.filter_by(codigoSiu="COLOR1").one()
+        assert materia.color == "#123456"
+
+    def test_crear_materia_sin_color_genera_hex(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        carrera = carrera_materia_periodo["carrera"]
+
+        response = client.post(
+            "/materias/nueva",
+            data={
+                "codigoSiu": "COLOR2",
+                "nombre": "Materia sin color",
+                "idCarrera": str(carrera.idCarrera),
+                "regimen": "cuatrimestral",
+                "modalidad": "presencial",
+            },
+        )
+
+        assert response.status_code == 302
+        materia = Materia.query.filter_by(codigoSiu="COLOR2").one()
+        assert materia.color.startswith("#")
+        assert len(materia.color) == 7
+
+    def test_crear_materia_rechaza_color_invalido(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        carrera = carrera_materia_periodo["carrera"]
+
+        response = client.post(
+            "/materias/nueva",
+            data={
+                "codigoSiu": "COLOR3",
+                "nombre": "Materia color inválido",
+                "idCarrera": str(carrera.idCarrera),
+                "regimen": "cuatrimestral",
+                "modalidad": "presencial",
+                "color": "rojo",
+            },
+        )
+
+        assert response.status_code == 200
+        assert "hexadecimal" in response.get_data(as_text=True).lower()
+        assert Materia.query.filter_by(codigoSiu="COLOR3").first() is None
+
+    def test_editar_materia_guarda_color(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        materia = carrera_materia_periodo["materia"]
+
+        response = client.post(
+            f"/materias/{materia.idMateria}/editar",
+            data={
+                "codigoSiu": materia.codigoSiu,
+                "nombre": materia.nombre,
+                "idCarrera": str(materia.idCarrera),
+                "regimen": materia.regimen,
+                "modalidad": materia.modalidad,
+                "color": "#abcdef",
+            },
+        )
+
+        assert response.status_code == 302
+        actualizada = db.session.get(Materia, materia.idMateria)
+        assert actualizada.color == "#abcdef"
+
+    def test_editar_materia_conserva_color_si_no_se_envia(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        materia = carrera_materia_periodo["materia"]
+        materia.color = "#112233"
+        db.session.commit()
+
+        response = client.post(
+            f"/materias/{materia.idMateria}/editar",
+            data={
+                "codigoSiu": materia.codigoSiu,
+                "nombre": materia.nombre,
+                "idCarrera": str(materia.idCarrera),
+                "regimen": materia.regimen,
+                "modalidad": materia.modalidad,
+            },
+        )
+
+        assert response.status_code == 302
+        actualizada = db.session.get(Materia, materia.idMateria)
+        assert actualizada.color == "#112233"
+
+    def test_editar_materia_rechaza_color_invalido(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        materia = carrera_materia_periodo["materia"]
+        materia.color = "#112233"
+        db.session.commit()
+
+        response = client.post(
+            f"/materias/{materia.idMateria}/editar",
+            data={
+                "codigoSiu": materia.codigoSiu,
+                "nombre": materia.nombre,
+                "idCarrera": str(materia.idCarrera),
+                "regimen": materia.regimen,
+                "modalidad": materia.modalidad,
+                "color": "rojo",
+            },
+        )
+
+        assert response.status_code == 200
+        assert "hexadecimal" in response.get_data(as_text=True).lower()
+        actualizada = db.session.get(Materia, materia.idMateria)
+        assert actualizada.color == "#112233"
+
+    def test_editar_materia_sin_color_genera_hex(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        materia = carrera_materia_periodo["materia"]
+        materia.color = None
+        db.session.commit()
+
+        response = client.post(
+            f"/materias/{materia.idMateria}/editar",
+            data={
+                "codigoSiu": materia.codigoSiu,
+                "nombre": materia.nombre,
+                "idCarrera": str(materia.idCarrera),
+                "regimen": materia.regimen,
+                "modalidad": materia.modalidad,
+            },
+        )
+
+        assert response.status_code == 302
+        actualizada = db.session.get(Materia, materia.idMateria)
+        assert actualizada.color.startswith("#")
+        assert len(actualizada.color) == 7

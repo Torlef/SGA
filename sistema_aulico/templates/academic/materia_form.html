@@ -36,9 +36,19 @@
       </div>
     </div>
 
-    <div class="form-group">
-      <label for="materia-cupo">Cupo de alumnos</label>
-      <input type="number" name="cupo" id="materia-cupo" min="1" max="{{ cupo_maximo }}" value="{{ materia.cupo if materia and materia.cupo else '' }}" placeholder="Opcional, entre 1 y {{ cupo_maximo }}">
+    <div class="form-row">
+      <div class="form-group">
+        <label for="materia-cupo">Cupo de alumnos</label>
+        <input type="number" name="cupo" id="materia-cupo" min="1" max="{{ cupo_maximo }}" value="{{ materia.cupo if materia and materia.cupo else '' }}" placeholder="Opcional, entre 1 y {{ cupo_maximo }}">
+      </div>
+      <div class="form-group">
+        <label for="materia-color">Color</label>
+        <input type="color" name="color" id="materia-color"
+               class="campo-color-materia"
+               value="{{ materia.color if materia and materia.color else '#8B1A1A' }}">
+        <output id="materia-color-valor" class="valor-color" for="materia-color">{{ materia.color if materia and materia.color else '#8B1A1A' }}</output>
+        <small class="texto-suave">Se usa en el calendario y los reportes.</small>
+      </div>
     </div>
 
     <div class="form-group">
@@ -85,4 +95,15 @@
     </div>
   </form>
 </div>
+
+<script>
+(function() {
+  var selector = document.getElementById('materia-color');
+  var salida = document.getElementById('materia-color-valor');
+  if (!selector || !salida) return;
+  selector.addEventListener('input', function() {
+    salida.textContent = selector.value;
+  });
+})();
+</script>
 {% endblock %}

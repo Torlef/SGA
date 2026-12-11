@@ -248,7 +248,56 @@ def test_diagnostico_detecta_inconsistencias(
 
     assert response.status_code == 200
     assert "Presencial sin aula" in html
+    assert "Asignaciones sin materia" in html
+    assert "SINPERIODO" in html
     assert materia.codigoSiu in html
+
+
+def test_diagnostico_excluye_eventos_sin_materia(
+    client, seed_data, aula_con_equipamiento, carrera_materia_periodo
+):
+    aula = aula_con_equipamiento["aula"]
+    periodo = carrera_materia_periodo["periodo"]
+    evento = Asignacion(
+        id_aula=aula.id_aula,
+        tipo_uso="evento",
+        evento_codigo="EVENTOSINMATERIA",
+        dia_semana=1,
+        hora_inicio="10:00",
+        hora_fin="12:00",
+        fecha_inicio=date(2025, 8, 4),
+        fecha_fin=date(2025, 8, 4),
+        cantidad_asistentes=10,
+        virtualizada=False,
+        idPeriodo=periodo.idPeriodo,
+        modalidad="presencial",
+    )
+    db.session.add(evento)
+    db.session.commit()
+
+    html = client.get("/diagnostico").get_data(as_text=True)
+
+    assert "<h2>Asignaciones sin materia</h2>" not in html
+    assert "EVENTOSINMATERIA" not in html
+
+
+def test_diagnostico_lista_materias_sin_asignaciones(
+    client, seed_data, carrera_materia_periodo
+):
+    carrera = carrera_materia_periodo["carrera"]
+    materia = Materia(
+        codigoSiu="SINASIG",
+        nombre="Materia Sin Asignaciones",
+        idCarrera=carrera.idCarrera,
+        modalidad="virtual",
+    )
+    db.session.add(materia)
+    db.session.commit()
+
+    html = client.get("/diagnostico").get_data(as_text=True)
+
+    assert "Materias sin asignaciones" in html
+    assert "SINASIG" in html
 
 
 def test_crear_respaldo_de_base(app, monkeypatch, tmp_path):

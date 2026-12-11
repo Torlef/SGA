@@ -28,6 +28,12 @@
 <div id="alertasCalendario" class="separacion-inferior-amplia"></div>
 
 <div class="card panel-calendario">
+  <div class="navegacion-calendario">
+    <label for="calendarioMes">Mes</label>
+    <select id="calendarioMes"></select>
+    <label for="calendarioAnio">Año</label>
+    <select id="calendarioAnio"></select>
+  </div>
   <div id="calendarioSkeleton" class="calendario-skeleton" aria-hidden="true">
     <div class="skeleton-bloque skeleton-calendario-barra"></div>
     <div class="skeleton-calendario-grilla">
@@ -81,6 +87,13 @@
   var eventosUrl = calendarEl.dataset.eventosUrl;
   var colorUrlActual = '';
   var calendarioCargado = false;
+  var selectorMes = document.getElementById('calendarioMes');
+  var selectorAnio = document.getElementById('calendarioAnio');
+  var temporizadorCarga = null;
+  var meses = [
+    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+  ];
 
   function esc(valor) {
     if (valor === null || valor === undefined) return '';
@@ -92,6 +105,57 @@
       .replace(/'/g, '&#39;');
   }
 
+  function cargarSelectores() {
+    if (!selectorMes || !selectorAnio) return;
+    if (selectorMes.options.length === 0) {
+      meses.forEach(function (mes, indice) {
+        var opcion = document.createElement('option');
+        opcion.value = String(indice);
+        opcion.textContent = mes;
+        selectorMes.appendChild(opcion);
+      });
+    }
+    var fecha = calendar.getDate();
+    var anio = fecha.getFullYear();
+    if (selectorAnio.options.length === 0) {
+      var base = new Date().getFullYear();
+      for (var i = base - 10; i <= base + 10; i++) {
+        var opcionAnio = document.createElement('option');
+        opcionAnio.value = String(i);
+        opcionAnio.textContent = String(i);
+        selectorAnio.appendChild(opcionAnio);
+      }
+    }
+    var existe = Array.prototype.some.call(
+      selectorAnio.options,
+      function (opcion) { return Number(opcion.value) === anio; }
+    );
+    if (!existe) {
+      var opcionNueva = document.createElement('option');
+      opcionNueva.value = String(anio);
+      opcionNueva.textContent = String(anio);
+      selectorAnio.appendChild(opcionNueva);
+    }
+    selectorMes.value = String(fecha.getMonth());
+    selectorAnio.value = String(anio);
+  }
+
+  function irAFechaSeleccionada() {
+    if (!selectorMes || !selectorAnio) return;
+    var mes = Number(selectorMes.value);
+    var anio = Number(selectorAnio.value);
+    if (isNaN(mes) || isNaN(anio)) return;
+    calendar.gotoDate(new Date(anio, mes, 1));
+  }
+
+  function animarVista() {
+    var harness = calendarEl.querySelector('.fc-view-harness');
+    if (!harness) return;
+    harness.classList.remove('vista-desliz');
+    void harness.offsetWidth;
+    harness.classList.add('vista-desliz');
+  }
+
   var calendar = new FullCalendar.Calendar(calendarEl, {
     initialView: 'dayGridMonth',
     locale: 'es',
@@ -99,6 +163,7 @@
     firstDay: 1,
     fixedWeekCount: false,
     navLinks: true,
+    navLinkDayClick: 'timeGridDay',
     nowIndicator: true,
     slotMinTime: '07:00:00',
     slotMaxTime: '23:00:00',
@@ -107,20 +172,40 @@
     noEventsText: 'No hay clases para los filtros seleccionados.',
     loading: function (cargando) {
       var indicador = document.getElementById('calendarioCargando');
-      if (indicador) indicador.classList.toggle('oculto', !cargando);
-      if (!cargando) calendarioCargado = true;
-      var skeleton = document.getElementById('calendarioSkeleton');
-      if (skeleton) skeleton.classList.toggle('oculto', calendarioCargado);
+      if (!indicador) return;
+      if (cargando) {
+        if (calendarioCargado) {
+          clearTimeout(temporizadorCarga);
+          temporizadorCarga = setTimeout(function () {
+            indicador.classList.remove('oculto');
+          }, 300);
+        } else {
+          indicador.classList.remove('oculto');
+        }
+      } else {
+        clearTimeout(temporizadorCarga);
+        indicador.classList.add('oculto');
+        calendarioCargado = true;
+        var skeleton = document.getElementById('calendarioSkeleton');
+        if (skeleton) skeleton.classList.add('oculto');
+      }
+    },
+    datesSet: function() {
+      cargarSelectores();
+    },
+    viewDidMount: function() {
+      animarVista();
     },
     headerToolbar: {
       left: 'prev,next today',
       center: 'title',
-      right: 'dayGridMonth,timeGridWeek,listWeek'
+      right: 'timeGridDay,timeGridWeek,dayGridMonth,listWeek'
     },
     buttonText: {
       today: 'Hoy',
-      month: 'Mes',
+      day: 'Día',
       week: 'Semana',
+      month: 'Mes',
       listWeek: 'Lista'
     },
     events: function(info, successCallback, failureCallback) {
@@ -249,6 +334,9 @@
   });
   
   calendar.render();
+  if (selectorMes) selectorMes.addEventListener('change', irAFechaSeleccionada);
+  if (selectorAnio) selectorAnio.addEventListener('change', irAFechaSeleccionada);
+  cargarSelectores();
   
   window.cerrarModal = function() {
     document.getElementById('modalDetalle').classList.remove('visible');
@@ -266,10 +354,14 @@
     var colorInput = document.getElementById('colorMateria');
     if (!colorInput || !colorUrlActual) return;
     var nuevoColor = colorInput.value;
+    var token = document.querySelector('meta[name="csrf-token"]');
 
     fetch(colorUrlActual, {
       method: 'POST',
-      headers: {'Content-Type': 'application/json'},
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': token ? token.content : ''
+      },
       body: JSON.stringify({color: nuevoColor})
     })
     .then(function(r) { return r.json(); })
