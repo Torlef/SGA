@@ -39,6 +39,8 @@ class Asignacion(db.Model):
             hibrida, separados por coma.
         frecuencia_semanas: Cada cuantas semanas se repite la clase (1 =
             semanal, 2 = bisemanal, 3 = trisemanal).
+        color: Color hexadecimal propio de la asignacion, usado en eventos y
+            asignaciones sin materia vinculada.
     """
 
     __tablename__ = "asignacion"
@@ -81,6 +83,7 @@ class Asignacion(db.Model):
     dias_virtuales = db.Column(db.String(120), nullable=True)
     modalidad = db.Column(db.String(20), nullable=True, default="presencial")
     frecuencia_semanas = db.Column(db.Integer, nullable=False, default=1)
+    color = db.Column(db.String(20), nullable=True)
 
     docente = db.relationship("Docente", backref="asignaciones")
 
@@ -145,6 +148,7 @@ class Asignacion(db.Model):
             "dias_virtuales": self.dias_virtuales,
             "modalidad": self.modalidad,
             "frecuencia_semanas": self.frecuencia_semanas,
+            "color": self.color,
         }
 
 

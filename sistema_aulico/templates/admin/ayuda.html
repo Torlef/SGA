@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina %}
+{% block title %}Ayuda{% endblock %}
+{% block content %}
+{{ encabezado_pagina(
+  'Ayuda del sistema',
+  'Guía de uso general del Sistema de Gestión Áulica de la UNRN, Sede Andina.'
+) }}
+
+<div class="card separacion-inferior">
+  <h2 class="sin-margen-superior">Contenido</h2>
+  <ul class="lista-ayuda">
+    <li><a href="#inicio">Inicio y panel general</a></li>
+    <li><a href="#espacios">Espacios, locaciones, aulas y equipamientos</a></li>
+    <li><a href="#academico">Carreras, materias, docentes y períodos</a></li>
+    <li><a href="#programacion">Asignaciones, modalidades y sesiones</a></li>
+    <li><a href="#calendario">Calendario, filtros, colores y exportación</a></li>
+    <li><a href="#materia-asignacion">Materia, asignación y eventos</a></li>
+    <li><a href="#diagnostico">Diagnóstico de datos</a></li>
+    <li><a href="#importacion">Importación desde Excel y planilla de docentes</a></li>
+    <li><a href="#reportes">Reportes y respaldos</a></li>
+    <li><a href="#temas">Tema claro y oscuro</a></li>
+  </ul>
+</div>
+
+<div class="card separacion-inferior" id="inicio">
+  <h2>Inicio y panel general</h2>
+  <p>
+    El inicio resume la cantidad de locaciones, aulas, asignaciones y clases
+    virtualizadas. También muestra los conflictos detectados y accesos rápidos
+    para importar, crear asignaciones o revisar conflictos.
+  </p>
+  <p class="texto-ayuda-inferior">
+    Los conflictos del panel se recalculan periódicamente y se actualizan al
+    guardar cambios.
+  </p>
+</div>
+
+<div class="card separacion-inferior" id="espacios">
+  <h2>Espacios, locaciones, aulas y equipamientos</h2>
+  <ul class="lista-ayuda">
+    <li>
+      <strong>Locaciones:</strong> edificios o sedes con dirección y horarios
+      de apertura por día.
+    </li>
+    <li>
+      <strong>Aulas:</strong> espacios dentro de una locación, con capacidad,
+      equipamiento y posibilidad de ser virtuales. El "Aula extensible" admite
+      hasta dos aulas adyacentes que se desactivan mientras se usa el
+      combinado.
+    </li>
+    <li>
+      <strong>Estados de aulas:</strong> indican si el aula está disponible,
+      en mantenimiento o fuera de servicio.
+    </li>
+    <li>
+      <strong>Equipamientos:</strong> recursos que se pueden requerir en una
+      asignación, como proyector o computadoras.
+    </li>
+  </ul>
+  <p class="texto-ayuda-inferior">
+    Al eliminar una locación o un aula se muestra el alcance, se exige doble
+    confirmación y se crea un respaldo automático.
+  </p>
+</div>
+
+<div class="card separacion-inferior" id="academico">
+  <h2>Carreras, materias, docentes y períodos</h2>
+  <ul class="lista-ayuda">
+    <li>
+      <strong>Carreras:</strong> agrupan materias. "Sin carrera" (código
+      <code>SIN</code>) se usa para materias que no dependen de una carrera.
+    </li>
+    <li>
+      <strong>Materias:</strong> tienen código SIU, nombre, régimen, color y
+      docentes responsables y auxiliares. El color de la materia se aplica a
+      todas sus asignaciones.
+    </li>
+    <li>
+      <strong>Docentes:</strong> se cargan con legajo, carrera, materias y
+      disponibilidad horaria. La planilla de docentes permite actualizarlos
+      desde Excel.
+    </li>
+    <li>
+      <strong>Períodos:</strong> combinan año y cuatrimestre (0 anual, 1
+      primero y 2 segundo). Toda asignación necesita un período.
+    </li>
+  </ul>
+</div>
+
+<div class="card separacion-inferior" id="programacion">
+  <h2>Asignaciones, modalidades y sesiones</h2>
+  <ul class="lista-ayuda">
+    <li>
+      <strong>Asignaciones:</strong> cada clase de una materia en un día,
+      horario y rango de fechas. Se repiten cada una a cuatro semanas según su
+      frecuencia.
+    </li>
+    <li>
+      <strong>Modalidades:</strong> presencial ocupa el aula; virtual no
+      reserva espacio; híbrida usa un aula de referencia y guarda los días
+      virtuales.
+    </li>
+    <li>
+      <strong>Sesiones múltiples:</strong> una misma materia puede tener varios
+      días en el mismo formulario; se guardan como asignaciones separadas.
+    </li>
+    <li>
+      <strong>Excepciones:</strong> permiten cancelar o reubicar una ocurrencia
+      puntual sin crear otra asignación.
+    </li>
+    <li>
+      <strong>Operaciones masivas:</strong> el listado permite mover de aula,
+      cambiar la modalidad o eliminar varias filas, validando conflictos antes
+      de aplicar los cambios.
+    </li>
+  </ul>
+</div>
+
+<div class="card separacion-inferior" id="calendario">
+  <h2>Calendario, filtros, colores y exportación</h2>
+  <p>
+    El calendario muestra las ocurrencias de cada asignación. Se puede navegar
+    con los botones Día, Semana, Mes y Lista, elegir mes y año, y filtrar por
+    locación, período o clases sin aula.
+  </p>
+  <ul class="lista-ayuda">
+    <li>
+      <strong>Colores:</strong> cada evento usa el color propio de la
+      asignación, luego el de la materia y por último un color automático por
+      código o tipo de uso. Al hacer click en un evento se abre el detalle con
+      el selector de color.
+    </li>
+    <li>
+      <strong>Exportación:</strong> el botón "Exportar .ics" descarga el
+      calendario con los filtros activos. "Imprimir" abre la vista imprimible.
+    </li>
+    <li>
+      <strong>Alertas:</strong> el calendario informa errores de datos y
+      conflictos de horario entre eventos del mismo aula.
+    </li>
+  </ul>
+</div>
+
+<div class="card separacion-inferior" id="materia-asignacion">
+  <h2>Materia, asignación y eventos</h2>
+  <ul class="lista-ayuda">
+    <li>
+      <strong>Materia:</strong> es el dato académico estable. Su color se
+      comparte entre todas sus asignaciones.
+    </li>
+    <li>
+      <strong>Asignación:</strong> es una clase concreta de una materia, con
+      día, horario, fechas, aula y período. Puede tener color propio cuando no
+      tiene materia vinculada.
+    </li>
+    <li>
+      <strong>Evento:</strong> es un uso institucional que no depende de una
+      materia y se muestra con su propio color.
+    </li>
+    <li>
+      <strong>Asignación sin materia:</strong> se usa para actividades de grado
+      o posgrado que no tienen materia cargada. Se puede pintar de forma
+      individual sin afectar a otras asignaciones.
+    </li>
+  </ul>
+</div>
+
+<div class="card separacion-inferior" id="diagnostico">
+  <h2>Diagnóstico de datos</h2>
+  <p>
+    El diagnóstico revisa asignaciones duplicadas, aulas y horarios repetidos,
+    relaciones inconsistentes y datos faltantes. Las correcciones de duplicados
+    crean un respaldo antes de modificar la base.
+  </p>
+  <p class="texto-ayuda-inferior">
+    Conviene ejecutarlo después de una importación y antes de generar reportes
+    o respaldos definitivos.
+  </p>
+</div>
+
+<div class="card separacion-inferior" id="importacion">
+  <h2>Importación desde Excel y planilla de docentes</h2>
+  <ol class="lista-ayuda">
+    <li>Crear un respaldo de la base.</li>
+    <li>
+      Subir la planilla de docentes en
+      <a href="{{ url_for('main.planilla_docentes') }}">Docentes / Planilla</a>.
+    </li>
+    <li>
+      Importar los archivos académicos desde
+      <a href="{{ url_for('main.importar') }}">Importar Excel</a>.
+    </li>
+    <li>Revisar siempre el preview antes de confirmar.</li>
+    <li>Resolver los conflictos informados y restaurar el respaldo al terminar.</li>
+  </ol>
+  <p>
+    La importación es aditiva y omite asignaciones duplicadas. Si el archivo no
+    trae carrera o período, se puede elegir uno existente, crear uno nuevo o
+    usar "Sin carrera".
+  </p>
+  <p class="texto-ayuda-inferior">
+    Los mocks de prueba están documentados en
+    <code>tests/fixtures/xlsx/README.md</code> y se generan con
+    <code>tests/fixtures/xlsx/generar_mocks.py</code>. Los archivos generados no
+    se versionan.
+  </p>
+</div>
+
+<div class="card separacion-inferior" id="reportes">
+  <h2>Reportes y respaldos</h2>
+  <ul class="lista-ayuda">
+    <li>
+      <strong>Reportes:</strong> generan una hoja por locación, una hoja de
+      clases virtuales y un reporte por docente con materias, comisiones,
+      aulas, días, horarios y total de horas.
+    </li>
+    <li>
+      <strong>Respaldos:</strong> se crean manualmente o de forma automática
+      antes de operaciones destructivas. Restaurar un respaldo reemplaza todos
+      los datos actuales y exige confirmación.
+    </li>
+  </ul>
+</div>
+
+<div class="card separacion-inferior" id="temas">
+  <h2>Tema claro y oscuro</h2>
+  <p>
+    La barra superior tiene un interruptor con iconos de sol y luna. El tema
+    claro es el predeterminado y la preferencia se guarda en el navegador para
+    las siguientes visitas.
+  </p>
+</div>
+{% endblock %}

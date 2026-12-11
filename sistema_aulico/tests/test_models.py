@@ -200,6 +200,7 @@ class TestAsignacion:
         assert data["dia_nombre"] == "Lunes"
         assert data["hora_inicio"] == "10:00"
         assert "aula_nombre" in data
+        assert data["color"] is None
 
     def test_asignacion_virtual(self, app, asignacion_ejemplo):
         asignacion_ejemplo.virtualizada = True

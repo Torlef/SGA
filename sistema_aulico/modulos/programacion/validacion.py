@@ -477,6 +477,9 @@ def _crear_asignacion_sesion(
 def _actualizar_materia(asig: Asignacion, codigo: str | None) -> None:
     """Vincula la asignacion con la materia de su codigo SIU.
 
+    Al vincular una materia se descarta el color propio de la asignacion para
+    que el color de la materia gobierne todas sus clases.
+
     Args:
         asig: Asignacion en edicion.
         codigo: Codigo SIU de la materia, si corresponde.
@@ -486,3 +489,5 @@ def _actualizar_materia(asig: Asignacion, codigo: str | None) -> None:
         return
     materia = _materia_por_siu(codigo, asig.idCarrera)
     asig.idMateria = materia.idMateria if materia else None
+    if materia:
+        asig.color = None

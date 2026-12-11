@@ -28,12 +28,6 @@
 <div id="alertasCalendario" class="separacion-inferior-amplia"></div>
 
 <div class="card panel-calendario">
-  <div class="navegacion-calendario">
-    <label for="calendarioMes">Mes</label>
-    <select id="calendarioMes"></select>
-    <label for="calendarioAnio">Año</label>
-    <select id="calendarioAnio"></select>
-  </div>
   <div id="calendarioSkeleton" class="calendario-skeleton" aria-hidden="true">
     <div class="skeleton-bloque skeleton-calendario-barra"></div>
     <div class="skeleton-calendario-grilla">
@@ -75,7 +69,7 @@
   <span class="badge badge-grado">Grado</span>
   <span class="badge badge-posgrado">Posgrado</span>
   <span class="badge badge-evento">Evento</span>
-  <span class="texto-suave">Los colores se asignan automáticamente por materia. Hacé click en un evento y usá el selector de color para personalizarlo.</span>
+  <span class="texto-suave">Los colores se asignan automáticamente por materia o por tipo de asignación. Hacé click en un evento y usá el selector de color para personalizarlo.</span>
 </div>
 
 <script src="{{ url_for('static', filename='vendor/fullcalendar/index.global.min.js') }}"></script>
@@ -87,8 +81,8 @@
   var eventosUrl = calendarEl.dataset.eventosUrl;
   var colorUrlActual = '';
   var calendarioCargado = false;
-  var selectorMes = document.getElementById('calendarioMes');
-  var selectorAnio = document.getElementById('calendarioAnio');
+  var selectorMes = null;
+  var selectorAnio = null;
   var temporizadorCarga = null;
   var meses = [
     'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -105,7 +99,23 @@
       .replace(/'/g, '&#39;');
   }
 
+  function montarSelectoresTitulo() {
+    if (selectorMes && selectorAnio) return;
+    var titulo = calendarEl.querySelector('.fc-toolbar-title');
+    if (!titulo) return;
+    titulo.classList.add('titulo-calendario-oculto');
+    var contenedor = document.createElement('div');
+    contenedor.className = 'titulo-calendario';
+    contenedor.innerHTML = '<span class="selector-titulo"><select id="calendarioMes" aria-label="Mes"></select></span><span class="selector-titulo"><select id="calendarioAnio" aria-label="Año"></select></span>';
+    titulo.parentNode.insertBefore(contenedor, titulo.nextSibling);
+    selectorMes = document.getElementById('calendarioMes');
+    selectorAnio = document.getElementById('calendarioAnio');
+    selectorMes.addEventListener('change', irAFechaSeleccionada);
+    selectorAnio.addEventListener('change', irAFechaSeleccionada);
+  }
+
   function cargarSelectores() {
+    montarSelectoresTitulo();
     if (!selectorMes || !selectorAnio) return;
     if (selectorMes.options.length === 0) {
       meses.forEach(function (mes, indice) {
@@ -274,6 +284,9 @@
       var color = /^#[0-9a-fA-F]{6}$/.test(props.color || '') ? props.color : '#1976d2';
       var idMateria = parseInt(props.idMateria, 10) || 0;
       colorUrlActual = props.colorUrl || '';
+      var etiquetaColor = idMateria
+        ? 'Color de la materia'
+        : 'Color de la asignación';
 
       var html = '<dl class="detalle-evento">';
       html += '<div class="detalle-fila"><dt>Código:</dt><dd><strong>' + esc(props.codigo || '—') + '</strong></dd></div>';
@@ -300,9 +313,7 @@
       if (props.promociona) html += '<div class="detalle-fila"><dt>Promociona:</dt><dd>' + esc(props.promociona) + '</dd></div>';
       if (props.prioridad_secretaria) html += '<div class="detalle-fila"><dt>Prioridad:</dt><dd><span class="badge aviso-warning">Sec. Académica</span></dd></div>';
       html += '</dl>';
-      if (idMateria) {
-        html += '<div class="detalle-color"><label for="colorMateria">Color de la materia</label><input type="color" id="colorMateria" value="' + color + '" class="campo-color"><button type="button" data-accion="cambiarColor" class="btn btn-sm btn-secondary">Guardar color</button></div>';
-      }
+      html += '<div class="detalle-color"><label for="colorEvento">' + etiquetaColor + '</label><input type="color" id="colorEvento" value="' + color + '" class="campo-color"><button type="button" data-accion="cambiarColor" class="btn btn-sm btn-secondary">Guardar color</button></div>';
 
       document.getElementById('modalContenido').innerHTML = html;
       document.getElementById('btnEditar').href = props.editUrl || '#';
@@ -334,8 +345,7 @@
   });
   
   calendar.render();
-  if (selectorMes) selectorMes.addEventListener('change', irAFechaSeleccionada);
-  if (selectorAnio) selectorAnio.addEventListener('change', irAFechaSeleccionada);
+  montarSelectoresTitulo();
   cargarSelectores();
   
   window.cerrarModal = function() {
@@ -351,7 +361,7 @@
   });
 
   window.cambiarColor = function() {
-    var colorInput = document.getElementById('colorMateria');
+    var colorInput = document.getElementById('colorEvento');
     if (!colorInput || !colorUrlActual) return;
     var nuevoColor = colorInput.value;
     var token = document.querySelector('meta[name="csrf-token"]');

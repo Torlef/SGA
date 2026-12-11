@@ -164,6 +164,9 @@ def _color_asignacion(
 ) -> str:
     """Obtiene el color del evento del calendario.
 
+    La prioridad es el color propio de la asignacion, luego el color de la
+    materia y por ultimo el color generado por codigo o tipo de uso.
+
     Args:
         asignacion: Asignacion consultada.
         materia: Materia asociada, si existe.
@@ -171,7 +174,9 @@ def _color_asignacion(
     Returns:
         str: Color hexadecimal del evento.
     """
-    if materia and materia.color:
+    if es_color_valido(asignacion.color):
+        return asignacion.color
+    if materia and es_color_valido(materia.color):
         return materia.color
     if asignacion.materia_codigo:
         return _color_para_codigo(asignacion.materia_codigo)
@@ -252,20 +257,26 @@ def _referencia_aula(asignacion: Asignacion, aula: Aula | None) -> str:
     return "Sin aula"
 
 
-def _color_url_asignacion(asignacion: Asignacion) -> str | None:
-    """Genera la URL para cambiar el color de la materia.
+def _color_url_asignacion(asignacion: Asignacion) -> str:
+    """Genera la URL para cambiar el color del evento.
+
+    Si la asignacion tiene materia, el color se edita en la materia. En
+    cualquier otro caso se edita el color propio de la asignacion.
 
     Args:
         asignacion: Asignacion del evento.
 
     Returns:
-        str | None: URL de cambio de color, o ``None`` sin materia.
+        str: URL de cambio de color.
     """
-    if not asignacion.idMateria:
-        return None
+    if asignacion.idMateria:
+        return url_for(
+            "main.actualizar_color_materia",
+            id=asignacion.idMateria,
+        )
     return url_for(
-        "main.actualizar_color_materia",
-        id=asignacion.idMateria,
+        "main.actualizar_color_asignacion",
+        id=asignacion.id_asignacion,
     )
 
 
@@ -353,9 +364,9 @@ def _eventos_asignacion(
         materias.get(asignacion.idMateria) if asignacion.idMateria else None
     )
     nombre = _nombre_materia(asignacion, materia)
-    color = _color_asignacion(asignacion, materia)
     if not asignacion.fecha_inicio:
         return []
+    color = _color_asignacion(asignacion, materia)
     dias = (
         asignacion.dia_semana - asignacion.fecha_inicio.weekday() - 1
     ) % DIAS_POR_SEMANA
@@ -716,6 +727,25 @@ def api_asignaciones_json() -> ResponseReturnValue:
     )
 
 
+def _leer_color_solicitado() -> tuple[str | None, str | None]:
+    """Lee y valida el color enviado en el cuerpo JSON.
+
+    Returns:
+        tuple: Color validado sin normalizar y mensaje de error, si
+            corresponde.
+    """
+    data = request.get_json(silent=True)
+    if not data or "color" not in data:
+        return None, "Color no proporcionado"
+    color = data.get("color")
+    if not isinstance(color, str):
+        return None, "Formato de color inválido"
+    color = color.strip()
+    if not es_color_valido(color):
+        return None, "Formato de color inválido"
+    return color, None
+
+
 @bp.route("/api/materia/<int:id>/color", methods=["POST"])
 def actualizar_color_materia(id: int) -> ResponseReturnValue:
     """Actualiza el color de una materia para visualizacion en calendario.
@@ -727,24 +757,44 @@ def actualizar_color_materia(id: int) -> ResponseReturnValue:
         ResponseReturnValue: Respuesta HTTP de la vista.
     """
     materia = db.get_or_404(Materia, id)
-    data = request.get_json()
-    if not data or "color" not in data:
-        return (
-            jsonify({"ok": False, "mensaje": "Color no proporcionado"}),
-            400,
-        )
-    color = data.get("color")
-    if not isinstance(color, str):
-        return (
-            jsonify({"ok": False, "mensaje": "Formato de color inválido"}),
-            400,
-        )
-    color = color.strip()
-    if not es_color_valido(color):
-        return (
-            jsonify({"ok": False, "mensaje": "Formato de color inválido"}),
-            400,
-        )
+    color, error = _leer_color_solicitado()
+    if error:
+        return jsonify({"ok": False, "mensaje": error}), 400
     materia.color = color.lower()
+    db.session.commit()
+    return jsonify({"ok": True, "color": color})
+
+
+@bp.route("/api/asignacion/<int:id>/color", methods=["POST"])
+def actualizar_color_asignacion(id: int) -> ResponseReturnValue:
+    """Actualiza el color propio de una asignacion sin materia.
+
+    Las asignaciones con materia vinculada toman el color de la materia para
+    que el cambio siga afectando a todas sus clases.
+
+    Args:
+        id: ID de la asignacion a actualizar.
+
+    Returns:
+        ResponseReturnValue: Respuesta HTTP de la vista.
+    """
+    asignacion = db.get_or_404(Asignacion, id)
+    if asignacion.idMateria:
+        return (
+            jsonify(
+                {
+                    "ok": False,
+                    "mensaje": (
+                        "La asignación tiene materia vinculada; "
+                        "editá el color de la materia."
+                    ),
+                }
+            ),
+            400,
+        )
+    color, error = _leer_color_solicitado()
+    if error:
+        return jsonify({"ok": False, "mensaje": error}), 400
+    asignacion.color = color.lower()
     db.session.commit()
     return jsonify({"ok": True, "color": color})
