@@ -4,11 +4,11 @@ import os
 
 
 def _datas_templates():
-    """Lista las plantillas excluyendo los documentos de contexto."""
+    """Lista las plantillas HTML del proyecto."""
     resultado = []
     for root, _, files in os.walk("templates"):
         for nombre in files:
-            if nombre == "AGENTS.md":
+            if not nombre.endswith(".html"):
                 continue
             origen = os.path.join(root, nombre)
             relativo = os.path.relpath(origen, "templates")
