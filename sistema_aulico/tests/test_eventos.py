@@ -73,7 +73,10 @@ class TestEventoDiaEspecifico:
 
         assert len(eventos) == 1
         assert eventos[0]["start"][:10] == "2026-08-06"
-        assert eventos[0]["extendedProps"]["colorUrl"] is None
+        evento = Asignacion.query.filter_by(evento_codigo="EVT01").one()
+        assert eventos[0]["extendedProps"]["colorUrl"] == (
+            f"/api/asignacion/{evento.id_asignacion}/color"
+        )
 
     def test_fecha_especifica_solo_aplica_a_eventos(
         self,

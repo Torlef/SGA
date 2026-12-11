@@ -326,3 +326,35 @@ def test_calendario_con_filtro_genera_url_ics(client, seed_data):
     )
 
     assert f"locacion={locacion.id_locacion}" in html
+
+
+def test_pagina_ayuda_integrada(client, seed_data):
+    html = client.get("/ayuda").get_data(as_text=True)
+
+    assert "Ayuda del sistema" in html
+    assert "Inicio y panel general" in html
+    assert "Materia, asignación y eventos" in html
+    assert "Diagnóstico de datos" in html
+    assert "Importación desde Excel y planilla de docentes" in html
+    assert "Reportes y respaldos" in html
+    assert "Tema claro y oscuro" in html
+    assert "tests/fixtures/xlsx/README.md" in html
+    assert 'href="/ayuda" class="active"' in html
+
+
+def test_menu_ubica_ayuda_debajo_de_respaldos(client, seed_data):
+    html = client.get("/").get_data(as_text=True)
+
+    assert html.index(">Respaldos<") < html.index(">Ayuda<")
+
+
+def test_calendario_integra_mes_y_anio_en_el_titulo(client, seed_data):
+    html = client.get("/calendario").get_data(as_text=True)
+
+    assert "navegacion-calendario" not in html
+    assert "titulo-calendario" in html
+    assert "calendarioMes" in html
+    assert "calendarioAnio" in html
+    assert ".fc-col-header-cell:first-child" in html
+    assert "background-size: 100% 100%" in html
+    assert ".fc-daygrid-day:hover .fc-daygrid-day-frame" in html

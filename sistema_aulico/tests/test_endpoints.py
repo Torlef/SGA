@@ -1,6 +1,7 @@
 """Pruebas de estabilidad de los endpoints publicos del SGA."""
 
 ENDPOINTS_ESPERADOS = {
+    "main.actualizar_color_asignacion",
     "main.actualizar_color_materia",
     "main.agregar_excepcion",
     "main.api_asignaciones_json",
@@ -8,6 +9,7 @@ ENDPOINTS_ESPERADOS = {
     "main.asignaciones",
     "main.asignaciones_masivas",
     "main.aulas",
+    "main.ayuda",
     "main.backups",
     "main.calendario",
     "main.carreras",

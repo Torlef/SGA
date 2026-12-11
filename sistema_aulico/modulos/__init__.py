@@ -4,7 +4,7 @@ from core.blueprint import bp
 from core.seguridad import registrar_csrf
 from core.utilidades import registrar_contexto_plantillas
 from modulos.academico import academia, docentes, periodos
-from modulos.admin import errores, panel, respaldos, salud
+from modulos.admin import ayuda, errores, panel, respaldos, salud
 from modulos.espacios import aulas, locaciones
 from modulos.programacion import (
     api_sugerencias,
@@ -29,6 +29,7 @@ __all__ = [
     "api_sugerencias",
     "asignaciones",
     "aulas",
+    "ayuda",
     "bp",
     "calendario",
     "conflictos",

@@ -260,9 +260,6 @@
       padding: 12px 10px 16px;
     }
     .sidebar-copy {
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid rgba(255,255,255,0.12);
       text-align: center;
       font-size: 0.7rem;
       color: rgba(255,255,255,0.55);
@@ -559,6 +556,7 @@
     .card { background: var(--superficie); border-radius: var(--radio-md);
             padding: var(--espacio-lg);
             box-shadow: 0 1px 4px rgba(0,0,0,0.1); margin-bottom: 16px; }
+    .card[id] { scroll-margin-top: 72px; }
 
     /* TABLA */
     table { width: 100%; border-collapse: collapse; background: var(--superficie);
@@ -978,7 +976,7 @@
       @page { margin: 14mm; }
       .sidebar, .topbar, .filtros, .flash-region, .btn, #modalDetalle,
       .modal-overlay, .sidebar-overlay, .leyenda-calendario,
-      .barra-acciones-calendario, .navegacion-calendario,
+      .barra-acciones-calendario,
       #calendario .fc-toolbar, .cargando-calendario, .tabla-scroll .btn {
         display: none !important;
       }
@@ -1359,22 +1357,6 @@
     .modal-contenido { line-height: 1.8; font-size: 0.95rem; }
     .modal-scroll { max-height: 70vh; overflow: auto; }
     .panel-calendario { margin-top: 20px; padding: 16px; position: relative; }
-    .navegacion-calendario {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 12px;
-      font-size: 0.85rem;
-    }
-    .navegacion-calendario label { color: var(--texto-suave); }
-    .navegacion-calendario select {
-      padding: 4px 8px;
-      border: 1px solid var(--borde);
-      border-radius: var(--radio-sm);
-      background: var(--superficie);
-      color: var(--texto);
-    }
     .leyenda-calendario {
       margin-top: 20px;
       display: flex;
@@ -1627,6 +1609,63 @@
       font-weight: 700;
       letter-spacing: -0.01em;
     }
+    #calendario.fc .titulo-calendario {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 2px;
+    }
+    #calendario.fc .titulo-calendario-oculto { display: none; }
+    #calendario.fc .selector-titulo {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    #calendario.fc .selector-titulo select {
+      appearance: none;
+      -webkit-appearance: none;
+      field-sizing: content;
+      padding: 3px 28px 3px 6px;
+      border: 1px solid transparent;
+      border-radius: var(--radio-sm);
+      background: transparent;
+      color: var(--texto);
+      font: inherit;
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.3;
+      text-align: left;
+      text-align-last: left;
+      cursor: pointer;
+      transition: background .18s ease, border-color .18s ease;
+    }
+    #calendario.fc .selector-titulo select:hover {
+      background: var(--superficie-alt);
+      border-color: var(--borde);
+    }
+    #calendario.fc .selector-titulo select:focus-visible {
+      outline: 3px solid var(--rojo-claro);
+      outline-offset: 1px;
+    }
+    #calendario.fc .selector-titulo::after {
+      content: "";
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      width: 0;
+      height: 0;
+      margin-top: -2px;
+      border-left: 4px solid transparent;
+      border-right: 4px solid transparent;
+      border-top: 5px solid var(--texto-suave);
+      pointer-events: none;
+      transition: border-top-color .18s ease;
+    }
+    #calendario.fc .selector-titulo:hover::after {
+      border-top-color: var(--texto);
+    }
     #calendario.fc .fc-button {
       border-radius: var(--radio-sm);
       box-shadow: none;
@@ -1711,44 +1750,71 @@
         animation: none;
       }
     }
-    #calendario.fc .fc-daygrid-day-frame { min-height: 74px; }
+    #calendario.fc .fc-daygrid-day-frame {
+      min-height: max(74px, 100%);
+      background: var(--superficie);
+    }
     #calendario.fc .fc-daygrid-day-events { margin-top: 0; }
     #calendario.fc .fc-daygrid-event:hover {
       transform: translateY(-1px);
       box-shadow: 0 4px 10px rgba(0,0,0,0.22);
     }
-    #calendario.fc tr:hover > td {
-      background-color: transparent;
-    }
+    #calendario.fc tbody tr:hover > td,
     #calendario.fc tbody tr:nth-child(even) > td {
       background-color: transparent;
     }
-    #calendario.fc .fc-daygrid-day:hover {
+    #calendario.fc .fc-daygrid-day { background-color: transparent; }
+    #calendario.fc .fc-daygrid-day.fc-day-sat .fc-daygrid-day-frame,
+    #calendario.fc .fc-daygrid-day.fc-day-sun .fc-daygrid-day-frame {
+      background-color: var(--superficie-alt);
+    }
+    #calendario.fc .fc-daygrid-day.fc-day-today .fc-daygrid-day-frame {
+      background-color: var(--rojo-suave);
+    }
+    #calendario.fc .fc-daygrid-day:hover .fc-daygrid-day-frame {
       background-color: var(--hover);
     }
     #calendario.fc th {
       background: var(--rojo-solido);
       color: #ffffff;
       font-size: 0.78rem;
-      padding: 8px 6px;
+      padding: 0;
       position: static;
+      border: 0;
+      text-transform: capitalize;
+    }
+    #calendario.fc .fc-col-header-cell {
+      position: relative;
+      padding: 8px 6px;
+      background-color: var(--rojo-solido);
+      background-image: linear-gradient(
+        to right,
+        rgba(255,255,255,0.3) 0,
+        rgba(255,255,255,0.3) 1px,
+        transparent 1px
+      );
+      background-repeat: no-repeat;
+      background-size: 100% 100%;
+    }
+    #calendario.fc .fc-col-header-cell:first-child {
+      background-image: none;
     }
     #calendario.fc .fc-col-header-cell-cushion {
       color: inherit;
       text-decoration: none;
+      padding: 2px 4px;
     }
     #calendario.fc .fc-daygrid-day-number {
       color: var(--texto-suave);
       font-size: 0.8rem;
-      padding: 2px 6px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      padding: 3px 7px;
       text-decoration: none;
     }
-    #calendario.fc td.fc-day-sat,
-    #calendario.fc td.fc-day-sun {
-      background-color: var(--superficie-alt);
-    }
-    #calendario.fc .fc-day-today {
-      background-color: var(--rojo-suave);
+    #calendario.fc .fc-daygrid-day.fc-day-today .fc-daygrid-day-number {
+      color: var(--rojo);
+      font-weight: 700;
     }
     #calendario.fc .fc-more-link {
       color: var(--rojo);
@@ -1854,7 +1920,7 @@
 {% set grupo_espacios = 'locacion' in endpoint or 'aula' in endpoint or 'estado' in endpoint or 'equipamiento' in endpoint %}
 {% set grupo_academico = 'docente' in endpoint or 'materia' in endpoint or 'carrera' in endpoint or 'periodo' in endpoint %}
 {% set grupo_programacion = 'asignacion' in endpoint or 'virtualiz' in endpoint or endpoint == 'main.calendario' or 'importar' in endpoint or 'conflicto' in endpoint or 'reasignar' in endpoint or 'reporte' in endpoint or 'diagnostico' in endpoint or 'csv' in endpoint %}
-{% set grupo_admin = 'backup' in endpoint %}
+{% set grupo_admin = 'backup' in endpoint or 'ayuda' in endpoint %}
 {% set seccion_actual = 'Sistema' %}
 {% if grupo_espacios %}{% set seccion_actual = 'Espacios' %}
 {% elif grupo_academico %}{% set seccion_actual = 'Académico' %}
@@ -1945,6 +2011,7 @@
         </button>
         <div class="sidebar-submenu" id="grupoAdmin">
           <a href="{{ url_for('main.backups') }}" {% if 'backup' in endpoint %}class="active"{% endif %}>Respaldos</a>
+          <a href="{{ url_for('main.ayuda') }}" {% if endpoint == 'main.ayuda' %}class="active"{% endif %}>Ayuda</a>
         </div>
       </div>
     </nav>

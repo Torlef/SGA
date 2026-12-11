@@ -246,3 +246,182 @@ def test_helpers_ics_escapan_y_doblan_texto():
     doblada = _ics_doblar("x" * 100)
     assert "\r\n " in doblada
     assert doblada.replace("\r\n ", "") == "x" * 100
+
+
+class TestColorAsignacion:
+    """Color propio de eventos y asignaciones sin materia."""
+
+    def test_color_de_asignacion_sin_materia_se_guarda(
+        self, client, asignacion_ejemplo, carrera_materia_periodo
+    ):
+        asignacion = _crear_asignacion(
+            carrera_materia_periodo["periodo"],
+            asignacion_ejemplo.aula,
+            materia_codigo=None,
+            tipo_uso="evento",
+            evento_codigo="EVT-COLOR",
+        )
+
+        response = client.post(
+            f"/api/asignacion/{asignacion.id_asignacion}/color",
+            json={"color": "#AABBCC"},
+        )
+
+        assert response.status_code == 200
+        assert response.get_json()["ok"] is True
+        db.session.expire_all()
+        guardada = db.session.get(Asignacion, asignacion.id_asignacion)
+        assert guardada.color == "#aabbcc"
+
+    def test_color_invalido_no_modifica_la_asignacion(
+        self, client, asignacion_ejemplo, carrera_materia_periodo
+    ):
+        asignacion = _crear_asignacion(
+            carrera_materia_periodo["periodo"],
+            asignacion_ejemplo.aula,
+            materia_codigo=None,
+            tipo_uso="evento",
+            evento_codigo="EVT-COLOR",
+            color="#112233",
+        )
+
+        response = client.post(
+            f"/api/asignacion/{asignacion.id_asignacion}/color",
+            json={"color": "rojo"},
+        )
+
+        assert response.status_code == 400
+        db.session.expire_all()
+        guardada = db.session.get(Asignacion, asignacion.id_asignacion)
+        assert guardada.color == "#112233"
+
+    def test_color_no_texto_es_rechazado(
+        self, client, asignacion_ejemplo, carrera_materia_periodo
+    ):
+        asignacion = _crear_asignacion(
+            carrera_materia_periodo["periodo"],
+            asignacion_ejemplo.aula,
+            materia_codigo=None,
+            tipo_uso="evento",
+            evento_codigo="EVT-COLOR",
+        )
+
+        response = client.post(
+            f"/api/asignacion/{asignacion.id_asignacion}/color",
+            json={"color": 123},
+        )
+
+        assert response.status_code == 400
+
+    def test_color_sin_campo_es_rechazado(
+        self, client, asignacion_ejemplo, carrera_materia_periodo
+    ):
+        asignacion = _crear_asignacion(
+            carrera_materia_periodo["periodo"],
+            asignacion_ejemplo.aula,
+            materia_codigo=None,
+            tipo_uso="evento",
+            evento_codigo="EVT-COLOR",
+        )
+
+        response = client.post(
+            f"/api/asignacion/{asignacion.id_asignacion}/color",
+            json={},
+        )
+
+        assert response.status_code == 400
+
+    def test_asignacion_con_materia_no_permite_color_propio(
+        self, client, asignacion_ejemplo
+    ):
+        response = client.post(
+            f"/api/asignacion/{asignacion_ejemplo.id_asignacion}/color",
+            json={"color": "#aabbcc"},
+        )
+
+        assert response.status_code == 400
+        db.session.expire_all()
+        guardada = db.session.get(Asignacion, asignacion_ejemplo.id_asignacion)
+        assert guardada.color is None
+
+    def test_color_de_asignacion_inexistente(self, client, seed_data):
+        response = client.post(
+            "/api/asignacion/9999/color",
+            json={"color": "#aabbcc"},
+        )
+
+        assert response.status_code == 404
+
+    def test_api_prioriza_color_propio_sobre_el_de_materia(
+        self, client, asignacion_ejemplo, carrera_materia_periodo
+    ):
+        asignacion_ejemplo.color = "#123456"
+        materia = db.session.get(
+            Materia, carrera_materia_periodo["materia"].idMateria
+        )
+        materia.color = "#abcdef"
+        db.session.commit()
+
+        data = client.get("/api/asignaciones/json").get_json()
+        evento = next(
+            evento
+            for evento in data["eventos"]
+            if evento["extendedProps"]["codigo"] == "B1234"
+        )
+
+        assert evento["backgroundColor"] == "#123456"
+
+    def test_api_usa_color_de_materia_sin_color_propio(
+        self, client, asignacion_ejemplo, carrera_materia_periodo
+    ):
+        materia = db.session.get(
+            Materia, carrera_materia_periodo["materia"].idMateria
+        )
+        materia.color = "#abcdef"
+        db.session.commit()
+
+        data = client.get("/api/asignaciones/json").get_json()
+        evento = next(
+            evento
+            for evento in data["eventos"]
+            if evento["extendedProps"]["codigo"] == "B1234"
+        )
+
+        assert evento["backgroundColor"] == "#abcdef"
+
+    def test_api_incluye_url_de_color_de_asignacion_sin_materia(
+        self, client, asignacion_ejemplo, carrera_materia_periodo
+    ):
+        asignacion = _crear_asignacion(
+            carrera_materia_periodo["periodo"],
+            asignacion_ejemplo.aula,
+            materia_codigo=None,
+            tipo_uso="evento",
+            evento_codigo="EVT-COLOR",
+        )
+
+        data = client.get("/api/asignaciones/json").get_json()
+        evento = next(
+            evento
+            for evento in data["eventos"]
+            if evento["extendedProps"]["codigo"] == "EVT-COLOR"
+        )
+
+        assert evento["extendedProps"]["colorUrl"] == (
+            f"/api/asignacion/{asignacion.id_asignacion}/color"
+        )
+
+    def test_vincular_materia_limpia_el_color_propio(
+        self, app, asignacion_ejemplo
+    ):
+        from modulos.programacion.validacion import _actualizar_materia
+
+        asignacion_ejemplo.idMateria = None
+        asignacion_ejemplo.color = "#123456"
+        db.session.commit()
+
+        _actualizar_materia(asignacion_ejemplo, "B1234")
+        db.session.commit()
+
+        assert asignacion_ejemplo.idMateria is not None
+        assert asignacion_ejemplo.color is None
