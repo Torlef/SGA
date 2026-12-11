@@ -93,6 +93,33 @@
       line-height: 1.55;
       -webkit-font-smoothing: antialiased;
     }
+    html.tema-cambiando,
+    html.tema-cambiando body,
+    html.tema-cambiando .main-area,
+    html.tema-cambiando .container,
+    html.tema-cambiando .topbar,
+    html.tema-cambiando .card,
+    html.tema-cambiando .stat-card,
+    html.tema-cambiando .filtros,
+    html.tema-cambiando .modal-card,
+    html.tema-cambiando .modal-contenido,
+    html.tema-cambiando table,
+    html.tema-cambiando th,
+    html.tema-cambiando td,
+    html.tema-cambiando input,
+    html.tema-cambiando select,
+    html.tema-cambiando textarea,
+    html.tema-cambiando .btn,
+    html.tema-cambiando .accion-rapida,
+    html.tema-cambiando .check-list,
+    html.tema-cambiando .leyenda-calendario,
+    html.tema-cambiando .panel-calendario,
+    html.tema-cambiando .fc,
+    html.tema-cambiando .fc-daygrid-day-frame,
+    html.tema-cambiando .fc-col-header-cell {
+      transition: background-color .3s ease, color .3s ease,
+                  border-color .3s ease;
+    }
     button, input, select, textarea { font-family: inherit; }
     .card, .topbar, .stat-card, .filtros, table, .modal-card, .check-list,
     .horario-dia, .horario-bloque, .dia-virtual-opcion {
@@ -2323,6 +2350,7 @@
 (function () {
   var selector = document.getElementById("selectorTema");
   if (!selector) return;
+  var temporizadorTema = null;
 
   function temaActual() {
     return document.documentElement.getAttribute("data-theme") === "dark"
@@ -2346,11 +2374,18 @@
 
   selector.addEventListener("click", function () {
     var nuevo = temaActual() === "dark" ? "light" : "dark";
+    var raiz = document.documentElement;
     try {
       localStorage.setItem("sga-tema", nuevo);
     } catch (error) {
     }
+    raiz.classList.add("tema-cambiando");
+    void raiz.offsetWidth;
     aplicarTema(nuevo);
+    if (temporizadorTema) window.clearTimeout(temporizadorTema);
+    temporizadorTema = window.setTimeout(function () {
+      raiz.classList.remove("tema-cambiando");
+    }, 340);
   });
 })();
 </script>

@@ -193,7 +193,7 @@ El sistema crea automáticamente: Carrera, Periodo, Locaciones, Aulas, Materias 
 
 ## Calendario mensual
 
-El calendario muestra todas las asignaciones en una vista mensual interactiva. Permite exportar las asignaciones filtradas a `.ics` para importarlas en Google Calendar u Outlook, y ofrece una vista imprimible. La barra superior permite alternar entre tema claro (por defecto) y oscuro con un interruptor deslizante de sol y luna.
+El calendario muestra todas las asignaciones en una vista mensual interactiva. Permite exportar las asignaciones filtradas a `.ics` para importarlas en Google Calendar u Outlook, y ofrece una vista imprimible. La barra superior permite alternar entre tema claro (por defecto) y oscuro con un interruptor deslizante de sol y luna y una transición suave de fondo de 0,3 s.
 
 ### Funcionalidades
 - Vista mensual y semanal con navegación entre meses
