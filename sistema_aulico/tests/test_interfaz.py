@@ -416,3 +416,47 @@ def test_calendario_integra_mes_y_anio_en_el_titulo(client, seed_data):
     assert ".fc-col-header-cell:first-child" in html
     assert "background-size: 100% 100%" in html
     assert ".fc-daygrid-day:hover .fc-daygrid-day-frame" in html
+
+
+def test_asignaciones_y_calendario_filtran_por_materia(client, seed_data):
+    html_asignaciones = client.get("/asignaciones").get_data(as_text=True)
+    assert 'id="filtro-asignacion-materia"' in html_asignaciones
+    assert 'name="materia"' in html_asignaciones
+
+    html_calendario = client.get("/calendario").get_data(as_text=True)
+    assert 'id="filtro-calendario-materia"' in html_calendario
+    assert 'name="materia"' in html_calendario
+
+
+def test_formulario_asignacion_muestra_dictados_y_sin_sugerencia(
+    client, seed_data
+):
+    html = client.get("/asignaciones/nueva").get_data(as_text=True)
+
+    assert "Aulas sugeridas" in html
+    assert "[SUGERENCIA]" not in html
+    assert 'id="materia_id"' in html
+    assert "dictados-datos" in html
+
+
+def test_materia_sin_codigo_se_muestra_y_el_diagnostico_la_informa(
+    client, app, carrera_materia_periodo
+):
+    from data.modelos import Materia, db
+
+    carrera = carrera_materia_periodo["carrera"]
+    materia = Materia(
+        codigoSiu=None,
+        nombre="Materia sin código visible",
+        idCarrera=carrera.idCarrera,
+        modalidad="presencial",
+    )
+    db.session.add(materia)
+    db.session.commit()
+
+    html_materias = client.get("/materias").get_data(as_text=True)
+    assert "Sin código" in html_materias
+    assert "Materia sin código visible" in html_materias
+
+    html_diagnostico = client.get("/diagnostico").get_data(as_text=True)
+    assert "sin código" in html_diagnostico.lower()

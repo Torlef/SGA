@@ -68,6 +68,7 @@ def test_diagnostico_muestra_datos_academicos_invalidos(
         "legajo fuera de formato",
         "email inválido",
         "teléfono inválido",
+        "sin código",
         "sin carrera",
         "Normalizar datos seguros",
     ):

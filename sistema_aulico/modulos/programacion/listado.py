@@ -258,6 +258,7 @@ def asignaciones() -> ResponseReturnValue:
         locaciones=Locacion.query.order_by(Locacion.nombre).all(),
         carreras=Carrera.query.order_by(Carrera.nombre).all(),
         docentes=Docente.query.order_by(Docente.nombre).all(),
+        materias=Materia.query.order_by(Materia.codigoSiu).all(),
         periodos=Periodo.query.order_by(
             Periodo.anio.desc(), Periodo.cuatrimestre.desc()
         ).all(),

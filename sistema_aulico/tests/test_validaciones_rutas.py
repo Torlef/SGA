@@ -1,6 +1,8 @@
 """Pruebas de validaciones aplicadas en las rutas academicas."""
 
-from data.modelos import Asignacion, Docente, Materia
+from datetime import date
+
+from data.modelos import Asignacion, Docente, Materia, db
 from modulos.academico.academia import _errores_campos_materia
 
 
@@ -186,7 +188,7 @@ class TestCreacionAsignacion:
         )
 
         assert "no existe" in response.get_data(as_text=True)
-        assert Asignacion.query.one().idMateria is None
+        assert Asignacion.query.count() == 0
 
 
 class TestValidacionDocente:
@@ -232,3 +234,101 @@ class TestValidacionDocente:
         assert docente.legajo == "12345"
         assert docente.email == "juan@unrn.edu.ar"
         assert docente.telefono == "+54 9 294 462-3333"
+
+
+def test_acepta_materia_sin_codigo_por_id(
+    client,
+    seed_data,
+    carrera_materia_periodo,
+    aula_con_equipamiento,
+):
+    carrera = carrera_materia_periodo["carrera"]
+    periodo = carrera_materia_periodo["periodo"]
+    aula = aula_con_equipamiento["aula"]
+    materia = Materia(
+        codigoSiu=None,
+        nombre="Materia sin código",
+        idCarrera=carrera.idCarrera,
+        modalidad="presencial",
+    )
+    db.session.add(materia)
+    db.session.commit()
+
+    response = client.post(
+        "/asignaciones/nueva",
+        data={
+            "tipo_uso": "grado",
+            "materia_codigo": "",
+            "idMateria": str(materia.idMateria),
+            "idPeriodo": str(periodo.idPeriodo),
+            "fecha_inicio": "2025-08-05",
+            "fecha_fin": "2025-11-25",
+            "modalidad": "presencial",
+            "id_aula": str(aula.id_aula),
+            "dia_semana": str(date(2025, 8, 5).isoweekday()),
+            "hora_inicio": "10:00",
+            "hora_fin": "12:00",
+            "cantidad_asistentes": "20",
+            "frecuencia_semanas": "1",
+        },
+    )
+
+    assert response.status_code == 302
+    asignacion = Asignacion.query.one()
+    assert asignacion.idMateria == materia.idMateria
+    assert asignacion.materia_codigo is None
+    assert asignacion.idCarrera == carrera.idCarrera
+
+
+def test_rechaza_id_materia_inexistente(
+    client,
+    seed_data,
+    carrera_materia_periodo,
+    aula_con_equipamiento,
+):
+    periodo = carrera_materia_periodo["periodo"]
+    aula = aula_con_equipamiento["aula"]
+
+    response = client.post(
+        "/asignaciones/nueva",
+        data={
+            "tipo_uso": "grado",
+            "materia_codigo": "",
+            "idMateria": "999999",
+            "idPeriodo": str(periodo.idPeriodo),
+            "fecha_inicio": "2025-08-05",
+            "fecha_fin": "2025-11-25",
+            "modalidad": "presencial",
+            "id_aula": str(aula.id_aula),
+            "dia_semana": "2",
+            "hora_inicio": "10:00",
+            "hora_fin": "12:00",
+            "cantidad_asistentes": "20",
+            "frecuencia_semanas": "1",
+        },
+    )
+
+    assert response.status_code == 200
+    assert "La materia seleccionada no existe" in response.get_data(
+        as_text=True
+    )
+    assert Asignacion.query.count() == 0
+
+
+def test_crea_materia_sin_codigo(
+    client,
+    seed_data,
+    carrera_materia_periodo,
+):
+    carrera = carrera_materia_periodo["carrera"]
+
+    response = client.post(
+        "/materias/nueva",
+        data=_datos_materia(
+            carrera, codigoSiu="", nombre="Materia sin código manual"
+        ),
+    )
+
+    assert response.status_code == 302
+    materia = Materia.query.filter_by(nombre="Materia sin código manual").one()
+    assert materia.codigoSiu is None

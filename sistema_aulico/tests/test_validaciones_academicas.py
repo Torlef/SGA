@@ -22,8 +22,9 @@ class TestCodigoMateria:
         assert normalizar_codigo_materia("   ") is None
         assert normalizar_codigo_materia(None) is None
 
-    def test_rechaza_codigo_vacio(self):
-        assert "obligatorio" in error_codigo_materia(None)
+    def test_acepta_codigo_vacio(self):
+        assert error_codigo_materia(None) is None
+        assert error_codigo_materia("") is None
 
     def test_acepta_formatos_validos(self):
         assert error_codigo_materia("M101") is None

@@ -46,6 +46,17 @@
     </select>
   </div>
   <div class="form-group">
+    <label for="filtro-asignacion-materia">Materia</label>
+    <input type="search" data-filtro-select="materia"
+           placeholder="Buscar materia..." aria-label="Filtrar materias">
+    <select name="materia" id="filtro-asignacion-materia" data-auto-submit>
+      <option value="">Todas</option>
+      {% for materia in materias %}
+      <option value="{{ materia.idMateria }}" {{ 'selected' if filtro_materia == materia.idMateria }}>{{ materia.codigoSiu or 'Sin código' }} - {{ materia.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
     <label for="filtro-asignacion-docente">Docente</label>
     <select name="docente" id="filtro-asignacion-docente" data-auto-submit>
       <option value="">Todos</option>
@@ -199,7 +210,7 @@
       </td>
       <td>
         {% if a.materia %}
-          <strong>{{ a.materia.codigoSiu }}</strong>
+          <strong>{{ a.materia.codigoSiu or 'Sin código' }}</strong>
           <br><small>{{ a.materia.nombre }}</small>
           {% if a.dictado %}
           <br><small class="texto-suave">Comisión {{ a.dictado.comision }}</small>

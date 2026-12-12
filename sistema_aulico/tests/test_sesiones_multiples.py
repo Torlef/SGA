@@ -5,7 +5,7 @@ from datetime import date
 from data.modelos import Asignacion, Periodo, db
 
 
-def _payload_sesiones(aula, periodo, sesiones, materia="MULT01"):
+def _payload_sesiones(aula, periodo, sesiones, materia="B1234"):
     """Arma el formulario de varias sesiones."""
     datos = {
         "tipo_uso": "grado",
@@ -72,7 +72,7 @@ class TestSesionesMultiples:
         response = client.post("/asignaciones/nueva-multiple", data=datos)
 
         assert response.status_code == 302
-        asignaciones = Asignacion.query.filter_by(materia_codigo="MULT01").all()
+        asignaciones = Asignacion.query.filter_by(materia_codigo="B1234").all()
         assert len(asignaciones) == 2
         virtual = next(
             item for item in asignaciones if item.modalidad == "virtual"
@@ -105,7 +105,7 @@ class TestSesionesMultiples:
 
         assert response.status_code == 200
         assert "idénticas" in response.get_data(as_text=True)
-        assert Asignacion.query.filter_by(materia_codigo="MULT01").count() == 0
+        assert Asignacion.query.filter_by(materia_codigo="B1234").count() == 0
 
     def test_rechaza_sesiones_presenciales_superpuestas(
         self, client, seed_data, aula_con_equipamiento, carrera_materia_periodo
@@ -141,7 +141,7 @@ class TestSesionesMultiples:
 
         assert response.status_code == 200
         assert "se pisan" in response.get_data(as_text=True)
-        assert Asignacion.query.filter_by(materia_codigo="MULT01").count() == 0
+        assert Asignacion.query.filter_by(materia_codigo="B1234").count() == 0
 
     def test_bisemanal_no_choca_con_semana_alterna(
         self, client, seed_data, aula_con_equipamiento, carrera_materia_periodo
@@ -178,7 +178,7 @@ class TestSesionesMultiples:
         response = client.post("/asignaciones/nueva-multiple", data=datos)
 
         assert response.status_code == 302
-        assert Asignacion.query.filter_by(materia_codigo="MULT01").count() == 2
+        assert Asignacion.query.filter_by(materia_codigo="B1234").count() == 2
 
 
 class TestPeriodoObligatorio:
@@ -365,3 +365,31 @@ class TestFrecuenciaCalendario:
         assert eventos[0]["start"][:10] == "2025-08-05"
         assert eventos[1]["start"][:10] == "2025-08-19"
         assert eventos[0]["extendedProps"]["frecuencia_semanas"] == 2
+
+
+def test_sesiones_rechaza_dia_no_numerico(
+    client, seed_data, aula_con_equipamiento, carrera_materia_periodo
+):
+    aula = aula_con_equipamiento["aula"]
+    periodo = carrera_materia_periodo["periodo"]
+    datos = _payload_sesiones(
+        aula,
+        periodo,
+        [
+            {
+                "dia": 2,
+                "inicio": "10:00",
+                "fin": "12:00",
+                "modalidad": "virtual",
+                "desde": "2025-08-05",
+                "hasta": "2025-11-25",
+            }
+        ],
+    )
+    datos["dia_semana[]"] = ["abc"]
+
+    response = client.post("/asignaciones/nueva-multiple", data=datos)
+
+    assert response.status_code == 200
+    assert "Sesión 1" in response.get_data(as_text=True)
+    assert Asignacion.query.count() == 0

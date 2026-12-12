@@ -156,18 +156,21 @@ class TestEventoDiaEspecifico:
     ):
         periodo = carrera_materia_periodo["periodo"]
         aula = aula_con_equipamiento["aula"]
+        materia = carrera_materia_periodo["materia"]
         datos = _payload_evento(
             periodo,
             aula,
             tipo_uso="grado",
-            materia_codigo="MAT-EVT",
+            materia_codigo=materia.codigoSiu,
             evento_codigo="",
         )
 
         response = client.post("/asignaciones/nueva", data=datos)
 
         assert response.status_code == 302
-        asignacion = Asignacion.query.filter_by(materia_codigo="MAT-EVT").one()
+        asignacion = Asignacion.query.filter_by(
+            materia_codigo=materia.codigoSiu
+        ).one()
         assert asignacion.fecha_inicio == date(2026, 8, 3)
         assert asignacion.fecha_fin == date(2026, 8, 3)
         assert asignacion.dia_semana == 1
@@ -188,3 +191,21 @@ class TestEventoDiaEspecifico:
         assert response.status_code == 200
         assert "fecha del evento" in response.get_data(as_text=True).lower()
         assert Asignacion.query.filter_by(evento_codigo="EVT01").count() == 0
+
+    def test_evento_permite_codigo_de_materia_inexistente(
+        self,
+        client,
+        seed_data,
+        carrera_materia_periodo,
+        aula_con_equipamiento,
+    ):
+        periodo = carrera_materia_periodo["periodo"]
+        aula = aula_con_equipamiento["aula"]
+        datos = _payload_evento(periodo, aula, materia_codigo="NOEXISTE")
+
+        response = client.post("/asignaciones/nueva", data=datos)
+
+        assert response.status_code == 302
+        asignacion = Asignacion.query.filter_by(evento_codigo="EVT01").one()
+        assert asignacion.materia_codigo is None
+        assert asignacion.idMateria is None

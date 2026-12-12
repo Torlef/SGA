@@ -11,9 +11,11 @@ from flask.typing import ResponseReturnValue
 from core.blueprint import bp
 from core.constantes import CUPO_MAXIMO, MAXIMO_SESIONES, TIPOS_USO_VALIDOS
 from core.utilidades import (
+    DatoInvalido,
     _entero_formulario,
     _entero_opcional,
     _texto_opcional,
+    normalizar_hora,
 )
 from data.modelos import Asignacion, Aula, Docente, Periodo, db
 from modulos.academico.academia import _materia_por_siu
@@ -43,6 +45,7 @@ def _datos_comunes_sesiones() -> dict[str, Any]:
     datos = {
         "tipo_uso": tipoUso,
         "materia_codigo": _texto_opcional("materia_codigo"),
+        "idMateria": _entero_opcional(request.form.get("idMateria")),
         "evento_codigo": _texto_opcional("evento_codigo"),
         "docente_responsable": _nombre_docente_seleccionado(
             "id_docente", _texto_opcional("docente_responsable")
@@ -135,8 +138,8 @@ def _sesion_desde_listas(
     ).date()
     return {
         "dia_semana": int(dia),
-        "hora_inicio": inicio,
-        "hora_fin": fin,
+        "hora_inicio": normalizar_hora(inicio) or inicio.strip(),
+        "hora_fin": normalizar_hora(fin) or fin.strip(),
         "modalidad": _valor_lista(listas, "modalidad", indice),
         "id_aula": _entero_lista(listas.get("id_aula", []), indice),
         "frecuencia_semanas": _entero_lista(
@@ -395,7 +398,9 @@ def _crear_asignaciones_sesiones(
             virtualizada=esVirtual,
             fecha_virtualizacion=date.today() if esVirtual else None,
         )
-        _actualizar_materia(asignacion, datos["materia_codigo"])
+        _actualizar_materia(
+            asignacion, datos["materia_codigo"], datos.get("idMateria")
+        )
         _vincular_dictado(asignacion)
         db.session.add(asignacion)
     db.session.commit()
@@ -413,7 +418,16 @@ def nueva_asignacion_multiple() -> ResponseReturnValue:
         return render_template(
             "scheduling/asignaciones_multiple.html", sesiones=[], **contexto
         )
-    comunes = _datos_comunes_sesiones()
+    try:
+        comunes = _datos_comunes_sesiones()
+    except DatoInvalido as error:
+        flash(str(error), "error")
+        contexto["valores"] = request.form
+        return render_template(
+            "scheduling/asignaciones_multiple.html",
+            sesiones=[],
+            **contexto,
+        )
     sesiones, errores = _sesiones_formulario_multiple()
     errores.extend(_errores_comunes_sesiones(comunes))
     if comunes["materia_codigo"]:

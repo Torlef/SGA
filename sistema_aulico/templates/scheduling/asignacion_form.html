@@ -10,6 +10,7 @@
 {% set id_auxiliar_actual = v.get('id_auxiliar', '') if v else (auxiliar_vinculado.id_docente if auxiliar_vinculado else '') %}
 {% set auxiliar_actual = v.get('auxiliar', '') if v else (asignacion.auxiliar if asignacion else '') %}
 {% set materia_codigo_actual = v.get('materia_codigo', '') if v else (asignacion.materia_codigo if asignacion else '') %}
+{% set id_materia_actual = v.get('idMateria', '') if v else (asignacion.idMateria if asignacion else '') %}
 {% set evento_codigo_actual = v.get('evento_codigo', '') if v else (asignacion.evento_codigo if asignacion else '') %}
 {% set id_periodo_actual = v.get('idPeriodo', '') if v else (asignacion.idPeriodo if asignacion else '') %}
 {% set fecha_inicio_actual = v.get('fecha_inicio', '') if v else (asignacion.fecha_inicio if asignacion else '') %}
@@ -107,6 +108,8 @@
             <select id="materia-filtro-anio"></select>
           </div>
         </div>
+        <input type="hidden" name="idMateria" id="materia_id"
+               value="{{ id_materia_actual or '' }}">
         <div class="buscador-campo">
           <input type="text" name="materia_codigo" id="materia_buscar"
                  autocomplete="off" role="combobox" aria-expanded="false"
@@ -403,7 +406,7 @@
   </dl>
 </div>
 <div class="card" id="panel-sugerencias">
-  <h2>[SUGERENCIA] Aulas sugeridas</h2>
+  <h2>Aulas sugeridas</h2>
   <p class="texto-chico-medio texto-ayuda separacion-superior-chica">
     Completá día, horario y cantidad de asistentes para ver aulas disponibles.
   </p>
@@ -510,11 +513,7 @@
 </div>
 {% endif %}
 
-<datalist id="comisiones-dictado">
-  {% for comision in comisiones_dictado %}
-  <option value="{{ comision }}"></option>
-  {% endfor %}
-</datalist>
+<datalist id="comisiones-dictado"></datalist>
 
 <datalist id="materias-disponibles">
   {% for materia in materias %}
@@ -524,6 +523,7 @@
   {% endfor %}
 </datalist>
 <script type="application/json" id="materias-busqueda">{{ materias_busqueda|tojson }}</script>
+<script type="application/json" id="dictados-datos">{{ dictados|tojson }}</script>
 
 <script>
 let modalidadTocada = false;
@@ -535,7 +535,9 @@ try {
     document.getElementById('materias-busqueda').textContent || '[]'
   );
   datosMaterias.forEach(function (materia) {
-    codigosMaterias.add(String(materia.codigo).toUpperCase());
+    if (materia.codigo) {
+      codigosMaterias.add(String(materia.codigo).toUpperCase());
+    }
   });
 } catch (error) {
   codigosMaterias = new Set();
@@ -578,7 +580,12 @@ function validarMateriaSeleccionada(evento) {
   const tipo = document.getElementById('tipo_uso').value;
   if (tipo === 'evento') return;
   const input = document.getElementById('materia_buscar');
+  const idMateria = document.getElementById('materia_id');
   const error = document.getElementById('materia-error');
+  if (idMateria && idMateria.value) {
+    error.classList.add('oculto');
+    return;
+  }
   const codigo = input.value.trim().toUpperCase();
   if (!codigo) {
     error.classList.add('oculto');
@@ -591,7 +598,7 @@ function validarMateriaSeleccionada(evento) {
   evento.preventDefault();
   error.textContent =
     'La materia "' + input.value.trim() + '" no existe. ' +
-    'Elegí una de la lista, creala o dejá el campo vacío.';
+    'Elegí una de la lista, creala o usá el tipo Evento.';
   error.classList.remove('oculto');
   input.focus();
 }
@@ -608,13 +615,19 @@ function autocompletarFechas() {
 
 function aplicarMateriaSeleccionada(opcion) {
   const info = document.getElementById('materia-modalidad');
+  const idMateria = document.getElementById('materia_id');
+  if (idMateria) idMateria.value = opcion.datos.idMateria || '';
+  const inputMateria = document.getElementById('materia_buscar');
+  if (inputMateria && !opcion.datos.codigo) inputMateria.value = '';
   const etiquetas = {
     presencial: 'Presencial',
     virtual: 'Virtual',
     hibrida: 'Híbrida',
   };
   const modalidad = opcion.datos.modalidad || '';
-  registrarMateriaReciente(opcion.valor, opcion.datos.nombre);
+  if (opcion.datos.codigo) {
+    registrarMateriaReciente(opcion.datos.codigo, opcion.datos.nombre);
+  }
   info.textContent = modalidad
     ? 'Modalidad declarada: ' + (etiquetas[modalidad] || modalidad)
     : '';
@@ -634,7 +647,50 @@ function aplicarMateriaSeleccionada(opcion) {
       (opcion.datos.periodo || 'otro período') +
       '.';
   }
+  actualizarComisionesDictado();
   actualizarResumenAsignacion();
+}
+
+function actualizarComisionesDictado() {
+  const datalist = document.getElementById('comisiones-dictado');
+  if (!datalist) return;
+  let datos = [];
+  try {
+    datos = JSON.parse(
+      document.getElementById('dictados-datos').textContent || '[]'
+    );
+  } catch (error) {
+    datos = [];
+  }
+  const idMateria = document.getElementById('materia_id').value;
+  const idPeriodo = document.getElementById('idPeriodo').value;
+  const filtrados = datos.filter(function (dictado) {
+    if (idMateria && String(dictado.idMateria) !== String(idMateria)) {
+      return false;
+    }
+    if (idPeriodo && String(dictado.idPeriodo) !== String(idPeriodo)) {
+      return false;
+    }
+    return true;
+  });
+  let comisiones = Array.from(
+    new Set(
+      filtrados
+        .map(function (dictado) {
+          return dictado.comision;
+        })
+        .filter(Boolean)
+    )
+  );
+  if (!comisiones.length) {
+    comisiones = ['Única', 'Teórico', 'Práctico', 'T-P'];
+  }
+  datalist.innerHTML = '';
+  comisiones.sort().forEach(function (comision) {
+    const opcion = document.createElement('option');
+    opcion.value = comision;
+    datalist.appendChild(opcion);
+  });
 }
 
 function aplicarTipoUso() {
@@ -882,6 +938,7 @@ actualizarResumenDias();
 aplicarTipoUso();
 buscadorMaterias = inicializarBuscadorMaterias({
   valorActual: document.getElementById('materia_buscar').value,
+  valorActualId: document.getElementById('materia_id').value,
   alSeleccionar: aplicarMateriaSeleccionada,
 });
 materiaInicial = false;
@@ -899,8 +956,16 @@ document.addEventListener('keydown', function (evento) {
 
 const formAsignacion = document.getElementById('form-asignacion');
 formAsignacion.addEventListener('submit', validarMateriaSeleccionada);
-formAsignacion.addEventListener('input', actualizarResumenAsignacion);
-formAsignacion.addEventListener('change', actualizarResumenAsignacion);
+document.getElementById('materia_buscar').addEventListener('input', function () {
+  const idMateria = document.getElementById('materia_id');
+  if (idMateria) idMateria.value = '';
+});
+document.getElementById('idPeriodo').addEventListener('change', function () {
+  actualizarComisionesDictado();
+});
+formAsignacion.addEventListener("input", actualizarResumenAsignacion);
+formAsignacion.addEventListener("change", actualizarResumenAsignacion);
+actualizarComisionesDictado();
 actualizarResumenAsignacion();
 </script>
 {% endblock %}

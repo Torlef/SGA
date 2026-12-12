@@ -12,7 +12,7 @@
     <select name="materia" id="filtro-dictado-materia" data-auto-submit>
       <option value="">Todas</option>
       {% for materia in materias %}
-      <option value="{{ materia.idMateria }}" {{ 'selected' if filtro_materia == materia.idMateria }}>{{ materia.codigoSiu or 'S/C' }} - {{ materia.nombre }}</option>
+      <option value="{{ materia.idMateria }}" {{ 'selected' if filtro_materia == materia.idMateria }}>{{ materia.codigoSiu or 'Sin código' }} - {{ materia.nombre }}</option>
       {% endfor %}
     </select>
   </div>
@@ -60,7 +60,7 @@
     {% for dictado in dictados %}
     <tr>
       <td><strong>{{ dictado.comision }}</strong></td>
-      <td>{{ dictado.materia.codigoSiu or 'S/C' }} - {{ dictado.materia.nombre }}</td>
+      <td>{{ dictado.materia.codigoSiu or 'Sin código' }} - {{ dictado.materia.nombre }}</td>
       <td>{{ dictado.materia.carrera.nombre if dictado.materia.carrera else '—' }}</td>
       <td>{{ dictado.periodo.nombre if dictado.periodo else '—' }}</td>
       <td>{{ dictado.docente.nombre if dictado.docente else '—' }}</td>

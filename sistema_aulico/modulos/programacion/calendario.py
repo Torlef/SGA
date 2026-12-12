@@ -57,6 +57,7 @@ def calendario() -> ResponseReturnValue:
         periodos=periodos,
         carreras=Carrera.query.order_by(Carrera.nombre).all(),
         docentes=Docente.query.order_by(Docente.nombre).all(),
+        materias=Materia.query.order_by(Materia.codigoSiu).all(),
         anios_plan=[
             fila[0]
             for fila in db.session.query(Materia.anioPlan)

@@ -181,8 +181,10 @@ def test_editar_docente_rechaza_franjas_superpuestas(client, app):
     assert "superpuestas" in response.get_data(as_text=True)
 
 
-def test_error_materia_exige_codigo():
-    assert "código" in academia._error_materia(None, "Materia")
+def test_error_materia_permite_codigo_vacio(app):
+    assert (
+        academia._error_materia(None, "Materia", modalidad="presencial") is None
+    )
 
 
 def test_error_materia_exige_nombre():

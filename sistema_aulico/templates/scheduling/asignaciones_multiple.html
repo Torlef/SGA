@@ -5,6 +5,7 @@
 {% set v = valores %}
 {% set tipo_uso_actual = v.get('tipo_uso', 'grado') if v else 'grado' %}
 {% set materia_actual = v.get('materia_codigo', '') if v else '' %}
+{% set id_materia_actual = v.get('idMateria', '') if v else '' %}
 {% set id_periodo_actual = v.get('idPeriodo', '') if v else '' %}
 {% set asistentes_actual = v.get('cantidad_asistentes', '') if v else '' %}
 {% set id_docente_actual = v.get('id_docente', '') if v else '' %}
@@ -44,6 +45,8 @@
           </div>
         </div>
         <div class="buscador-campo">
+          <input type="hidden" name="idMateria" id="materia_id"
+                 value="{{ id_materia_actual or '' }}">
           <input type="text" name="materia_codigo" id="multiple-materia"
                  autocomplete="off" role="combobox" aria-expanded="false"
                  aria-controls="materia-resultados" aria-autocomplete="list"
@@ -310,7 +313,9 @@ try {
     document.getElementById('materias-busqueda').textContent || '[]'
   );
   datosMateriasMultiple.forEach(function (materia) {
-    codigosMateriasMultiple.add(String(materia.codigo).toUpperCase());
+    if (materia.codigo) {
+      codigosMateriasMultiple.add(String(materia.codigo).toUpperCase());
+    }
   });
 } catch (error) {
   codigosMateriasMultiple = new Set();
@@ -320,7 +325,12 @@ function validarMateriaMultiple(evento) {
   var tipo = document.getElementById('multiple-tipo-uso').value;
   if (tipo === 'evento') return;
   var input = document.getElementById('multiple-materia');
+  var idMateria = document.getElementById('materia_id');
   var error = document.getElementById('materia-error');
+  if (idMateria && idMateria.value) {
+    error.classList.add('oculto');
+    return;
+  }
   var codigo = input.value.trim().toUpperCase();
   if (!codigo) {
     error.classList.add('oculto');
@@ -333,7 +343,7 @@ function validarMateriaMultiple(evento) {
   evento.preventDefault();
   error.textContent =
     'La materia "' + input.value.trim() + '" no existe. ' +
-    'Elegí una de la lista, creala o dejá el campo vacío.';
+    'Elegí una de la lista, creala o usá el tipo Evento.';
   error.classList.remove('oculto');
   input.focus();
 }
@@ -365,13 +375,19 @@ function autocompletarFechasSesiones() {
 
 function aplicarMateriaSeleccionadaMultiple(opcion) {
   var info = document.getElementById('materia-modalidad');
+  var idMateria = document.getElementById('materia_id');
+  if (idMateria) idMateria.value = opcion.datos.idMateria || '';
+  var inputMateria = document.getElementById('multiple-materia');
+  if (inputMateria && !opcion.datos.codigo) inputMateria.value = '';
   var etiquetas = {
     presencial: 'Presencial',
     virtual: 'Virtual',
     hibrida: 'Híbrida',
   };
   var modalidad = opcion.datos.modalidad || '';
-  registrarMateriaReciente(opcion.valor, opcion.datos.nombre);
+  if (opcion.datos.codigo) {
+    registrarMateriaReciente(opcion.datos.codigo, opcion.datos.nombre);
+  }
   info.textContent = modalidad
     ? 'Modalidad declarada de la materia: ' +
       (etiquetas[modalidad] || modalidad)
@@ -454,9 +470,16 @@ aplicarTipoUsoMultiple();
 document
   .getElementById('form-sesiones')
   .addEventListener('submit', validarMateriaMultiple);
+document
+  .getElementById('multiple-materia')
+  .addEventListener('input', function () {
+    var idMateria = document.getElementById('materia_id');
+    if (idMateria) idMateria.value = '';
+  });
 buscadorMateriasMultiple = inicializarBuscadorMaterias({
   input: 'multiple-materia',
   valorActual: document.getElementById('multiple-materia').value,
+  valorActualId: document.getElementById('materia_id').value,
   alSeleccionar: aplicarMateriaSeleccionadaMultiple,
 });
 mostrarMateriasRecientes('materias-recientes', function (codigo) {

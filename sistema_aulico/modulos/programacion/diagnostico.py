@@ -250,6 +250,9 @@ def _academico_invalido() -> dict[str, list[Any]]:
             )
             and materia.codigoSiu
         ],
+        "sin_codigo": [
+            materia for materia in materias if not materia.codigoSiu
+        ],
         "sin_plan": [
             materia for materia in materias if materia.anioPlan is None
         ],

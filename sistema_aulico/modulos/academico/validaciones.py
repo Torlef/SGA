@@ -38,10 +38,10 @@ def error_codigo_materia(codigo: str | None) -> str | None:
         codigo: Codigo ya normalizado.
 
     Returns:
-        str | None: Mensaje de error, o ``None`` si es valido.
+        str | None: Mensaje de error, o ``None`` si es valido o esta vacio.
     """
     if not codigo:
-        return "El código de materia es obligatorio."
+        return None
     if not PATRON_CODIGO_MATERIA.fullmatch(codigo):
         return (
             "El código debe tener 1 a 3 letras mayúsculas seguidas de 3 o 4 "

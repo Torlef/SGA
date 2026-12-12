@@ -67,7 +67,7 @@
           <label>
             <input type="checkbox" name="materias" value="{{ materia.idMateria }}"
                    {{ 'checked' if docente and materia in docente.materias }}>
-            {{ materia.codigoSiu or 'S/C' }} - {{ materia.nombre }}{% if materia.carrera %} ({{ materia.carrera.nombre }}){% endif %}
+            {{ materia.codigoSiu or 'Sin código' }} - {{ materia.nombre }}{% if materia.carrera %} ({{ materia.carrera.nombre }}){% endif %}
           </label>
           {% endfor %}
         </div>

@@ -677,3 +677,63 @@ def test_parsear_excel_rechaza_archivo_corrupto(tmp_path):
 
     with pytest.raises(ValueError, match="Excel"):
         parsear_excel(str(ruta))
+
+
+def test_parsear_excel_detecta_planilla_de_docentes(tmp_path):
+    from openpyxl import Workbook
+
+    libro = Workbook()
+    hoja = libro.active
+    for columna, encabezado in enumerate(
+        ["Nombre", "Legajo", "Email", "Telefono", "Activo"], 1
+    ):
+        hoja.cell(row=1, column=columna, value=encabezado)
+    ruta = tmp_path / "docentes.xlsx"
+    libro.save(ruta)
+
+    with pytest.raises(ValueError, match="docentes"):
+        parsear_excel(str(ruta))
+
+
+def test_parser_registra_nombres_alternativos_para_codigo_repetido(tmp_path):
+    ruta = TestParsearExcelModalidad()._crear_planilla(
+        tmp_path,
+        [
+            [
+                "Materia Original",
+                "DUP101",
+                "Cuatrimestral",
+                "T-P",
+                "Lunes",
+                "Anasagasti",
+                "B103",
+                "08:00 a 10:00",
+                "Ana Pérez",
+                None,
+                "NO",
+                30,
+                "1001",
+            ],
+            [
+                "Materia Duplicada",
+                "DUP101",
+                "Cuatrimestral",
+                "Teo",
+                "Miércoles",
+                "Tacuarí",
+                "B202-A",
+                "10:00 a 12:00",
+                "Bruno Gómez",
+                None,
+                "NO",
+                30,
+                "1002",
+            ],
+        ],
+    )
+
+    datos = parsear_excel(ruta)
+    materia = datos["materias"][0]
+
+    assert materia["nombres_alternativos"] == ["Materia Duplicada"]
+    assert len(materia["comisiones"]) == 2

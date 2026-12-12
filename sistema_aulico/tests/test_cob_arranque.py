@@ -4,6 +4,8 @@ import os
 import sys
 from pathlib import Path
 
+import pytest
+
 from core import paths
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -40,6 +42,9 @@ def test_get_base_path_empaquetado(monkeypatch):
     assert paths.get_base_path() == r"C:\bundle"
 
 
+@pytest.mark.skipif(
+    os.name != "nt", reason="Usa rutas de Windows (C:\\dist\\SGA.exe)."
+)
 def test_get_data_path_empaquetado(monkeypatch):
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(sys, "executable", r"C:\dist\SGA.exe", raising=False)

@@ -13,7 +13,7 @@
         <select name="idMateria" id="dictado-materia" required>
           <option value="">Seleccionar materia...</option>
           {% for materia in materias %}
-          <option value="{{ materia.idMateria }}" {{ 'selected' if dictado and dictado.idMateria == materia.idMateria }}>{{ materia.codigoSiu or 'S/C' }} - {{ materia.nombre }}</option>
+          <option value="{{ materia.idMateria }}" {{ 'selected' if dictado and dictado.idMateria == materia.idMateria }}>{{ materia.codigoSiu or 'Sin código' }} - {{ materia.nombre }}</option>
           {% endfor %}
         </select>
       </div>

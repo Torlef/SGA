@@ -8,7 +8,12 @@ from flask import flash, redirect, request, url_for
 from flask.typing import ResponseReturnValue
 
 from core.blueprint import bp
-from core.utilidades import _fecha_opcional, _texto_opcional
+from core.utilidades import (
+    _fecha_opcional,
+    _texto_opcional,
+    hora_a_minutos,
+    normalizar_hora,
+)
 from data.modelos import Asignacion, ExcepcionAsignacion, db
 
 TIPOS_EXCEPCION = {"cancelada", "reubicada"}
@@ -73,7 +78,14 @@ def _error_horario_excepcion(
     """
     if bool(hora_inicio) != bool(hora_fin):
         return "Completá la hora de inicio y la de fin."
-    if hora_inicio and hora_fin and hora_inicio >= hora_fin:
+    for hora in (hora_inicio, hora_fin):
+        if hora and not normalizar_hora(hora):
+            return "Las horas deben tener el formato HH:MM (por ejemplo 08:30)."
+    if (
+        hora_inicio
+        and hora_fin
+        and hora_a_minutos(hora_fin) <= hora_a_minutos(hora_inicio)
+    ):
         return "La hora de inicio debe ser anterior a la de fin."
     return None
 
@@ -108,6 +120,20 @@ def _error_excepcion(
     return _error_horario_excepcion(hora_inicio, hora_fin)
 
 
+def _hora_o_none(campo: str) -> str | None:
+    """Lee una hora opcional del formulario, normalizada si es valida.
+
+    Args:
+        campo: Nombre del campo en ``request.form``.
+
+    Returns:
+        str | None: Hora ``HH:MM``, el texto original si es invalido, o
+            ``None`` si el campo esta vacio.
+    """
+    texto = request.form.get(campo, "").strip()
+    return (normalizar_hora(texto) or texto) or None
+
+
 @bp.route("/asignaciones/<int:id>/excepciones", methods=["POST"])
 def agregar_excepcion(id: int) -> ResponseReturnValue:
     """Agrega o actualiza una excepcion de una ocurrencia recurrente.
@@ -122,8 +148,8 @@ def agregar_excepcion(id: int) -> ResponseReturnValue:
     fecha = _fecha_opcional("fecha")
     tipo = request.form.get("tipo", "reubicada")
     idAula = request.form.get("id_aula", type=int)
-    horaInicio = request.form.get("hora_inicio", "").strip() or None
-    horaFin = request.form.get("hora_fin", "").strip() or None
+    horaInicio = _hora_o_none("hora_inicio")
+    horaFin = _hora_o_none("hora_fin")
     error = _error_excepcion(
         asignacion, fecha, tipo, idAula, horaInicio, horaFin
     )

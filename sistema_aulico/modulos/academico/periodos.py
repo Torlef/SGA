@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 from typing import Any
 
 from flask import flash, redirect, render_template, request, url_for
@@ -14,7 +14,7 @@ from core.constantes import (
     FIN_SEGUNDO_CUATRIMESTRE,
     MESES_POR_CUATRIMESTRE,
 )
-from core.utilidades import _entero_formulario
+from core.utilidades import DatoInvalido, _entero_formulario, _fecha_formulario
 from data.modelos import Periodo, db
 
 ANIO_MINIMO_PERIODO = 2026
@@ -68,18 +68,23 @@ def _datos_formulario_periodo() -> dict[str, Any]:
     """
     inicio = request.form.get("fecha_inicio", "").strip()
     fin = request.form.get("fecha_fin", "").strip()
-    anio = _entero_formulario("anio")
+    try:
+        anio = _entero_formulario("anio")
+    except DatoInvalido:
+        anio = None
+    try:
+        fechaInicio = _fecha_formulario("fecha_inicio") if inicio else None
+        fechaFin = _fecha_formulario("fecha_fin") if fin else None
+    except DatoInvalido:
+        fechaInicio = None
+        fechaFin = None
     tipo = _tipo_periodo()
     return {
         "nombre": _nombre_periodo(anio, tipo),
         "anio": anio,
         "cuatrimestre": tipo,
-        "fecha_inicio": (
-            datetime.strptime(inicio, "%Y-%m-%d").date() if inicio else None
-        ),
-        "fecha_fin": (
-            datetime.strptime(fin, "%Y-%m-%d").date() if fin else None
-        ),
+        "fecha_inicio": fechaInicio,
+        "fecha_fin": fechaFin,
     }
 
 

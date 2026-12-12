@@ -155,7 +155,7 @@ def _error_plan_materia(
 
 
 def _error_duplicado_materia(
-    codigo: str,
+    codigo: str | None,
     nombre: str,
     id_materia: int | None,
 ) -> str | None:
@@ -169,16 +169,21 @@ def _error_duplicado_materia(
     Returns:
         str | None: Mensaje de error, o ``None`` si no hay duplicados.
     """
-    consultaCodigo = Materia.query.filter(
-        db.func.lower(Materia.codigoSiu) == codigo.lower()
-    )
+    consultaCodigo = None
+    if codigo:
+        consultaCodigo = Materia.query.filter(
+            db.func.lower(Materia.codigoSiu) == codigo.lower()
+        )
     consultaNombre = Materia.query.filter(
         db.func.lower(Materia.nombre) == nombre.lower()
     )
     if id_materia:
-        consultaCodigo = consultaCodigo.filter(Materia.idMateria != id_materia)
+        if consultaCodigo is not None:
+            consultaCodigo = consultaCodigo.filter(
+                Materia.idMateria != id_materia
+            )
         consultaNombre = consultaNombre.filter(Materia.idMateria != id_materia)
-    if consultaCodigo.first():
+    if consultaCodigo is not None and consultaCodigo.first():
         return f"Ya existe una materia con el código '{codigo}'."
     if consultaNombre.first():
         return f"Ya existe una materia con el nombre '{nombre}'."

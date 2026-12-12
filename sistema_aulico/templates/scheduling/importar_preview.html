@@ -7,12 +7,12 @@
 <div class="card separacion-inferior-amplia">
   <h2>Resumen</h2>
   <div class="rejilla-auto-160">
-    <div class="stat-card">
-      <div class="num">{{ datos.carrera or 'Sin carrera' }}</div>
+    <div class="stat-card stat-card-texto">
+      <div class="num num-texto">{{ datos.carrera or 'Sin carrera' }}</div>
       <div class="lbl">Carrera</div>
     </div>
-    <div class="stat-card">
-      <div class="num">{{ datos.periodo.nombre if datos.periodo else 'Sin período' }}</div>
+    <div class="stat-card stat-card-texto">
+      <div class="num num-texto">{{ datos.periodo.nombre if datos.periodo else 'Sin período' }}</div>
       <div class="lbl">Período</div>
     </div>
     <div class="stat-card">
@@ -33,6 +33,43 @@
     </div>
   </div>
 </div>
+
+{% if sin_periodo %}
+<div class="card separacion-inferior-amplia borde-error">
+  <h2 class="texto-error">Falta el período</h2>
+  <p class="texto-ayuda separacion-superior-chica">
+    El Excel no informa un período. Agregalo en el encabezado de la planilla
+    o creá el período en <a href="{{ url_for('main.periodos') }}">Períodos</a>
+    antes de confirmar la importación.
+  </p>
+</div>
+{% endif %}
+
+{% if sin_carrera %}
+<div class="card separacion-inferior-amplia borde-warning">
+  <h2 class="texto-aviso">Carrera no detectada</h2>
+  <p class="texto-ayuda separacion-superior-chica">
+    El Excel no informa una carrera. Si confirmás, las materias se importarán
+    como "Sin carrera". Podés elegir una carrera existente abajo.
+  </p>
+</div>
+{% endif %}
+
+{% if codigos_duplicados %}
+<div class="card separacion-inferior-amplia borde-warning">
+  <h2 class="texto-aviso">Códigos repetidos</h2>
+  <ul class="lista-ayuda texto-ayuda">
+    {% for duplicado in codigos_duplicados %}
+    <li>
+      El código <strong>{{ duplicado.codigo }}</strong> aparece con los nombres
+      "{{ duplicado.principal }}" y
+      "{{ duplicado.alternativos|join('", "') }}".
+      Se conserva el primer nombre y se agrupan todas las comisiones.
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
 
 {% if conflictos %}
 <div class="card separacion-inferior-amplia borde-error">
@@ -99,7 +136,7 @@
           <th>Día</th>
           <th>Horario</th>
           <th>Modalidad</th>
-          <th>Locación</th>
+          <th class="col-locacion">Locación</th>
           <th>Aula</th>
           <th>Docente</th>
           <th>Cupo</th>
@@ -124,7 +161,7 @@
                 <option value="hibrida" {{ 'selected' if comision.modalidad == 'hibrida' }}>Híbrida</option>
               </select>
             </td>
-            <td>
+            <td class="col-locacion">
               <select name="locacion_{{ comision.indice }}" class="locacion-select" data-indice="{{ comision.indice }}">
                 <option value="">—</option>
                 {% for locacion in locaciones %}
@@ -183,7 +220,7 @@
         Bloquear la importación si hay conflictos
       </label>
     </div>
-    <button type="submit" class="btn btn-primary">Confirmar importación</button>
+    <button type="submit" class="btn btn-primary"{% if sin_periodo %} disabled{% endif %}>Confirmar importación</button>
     <a href="{{ url_for('main.importar') }}" class="btn btn-secondary">Cancelar</a>
   </div>
 </form>

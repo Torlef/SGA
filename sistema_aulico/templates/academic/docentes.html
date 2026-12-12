@@ -39,7 +39,7 @@
     <select name="materia" id="filtro-docente-materia" data-auto-submit>
       <option value="">Todas</option>
       {% for materia in materias %}
-      <option value="{{ materia.idMateria }}" {{ 'selected' if filtro_materia == materia.idMateria }}>{{ materia.codigoSiu or 'S/C' }} - {{ materia.nombre }}</option>
+      <option value="{{ materia.idMateria }}" {{ 'selected' if filtro_materia == materia.idMateria }}>{{ materia.codigoSiu or 'Sin código' }} - {{ materia.nombre }}</option>
       {% endfor %}
     </select>
   </div>
@@ -92,7 +92,7 @@
       <td>
         {% if docente.materias %}
           {% for materia in docente.materias %}
-          <div><small>{{ materia.codigoSiu or 'S/C' }} - {{ materia.nombre }}</small></div>
+          <div><small>{{ materia.codigoSiu or 'Sin código' }} - {{ materia.nombre }}</small></div>
           {% endfor %}
         {% else %}
           <small class="texto-suave">Sin materias</small>

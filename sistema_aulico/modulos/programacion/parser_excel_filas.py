@@ -15,6 +15,7 @@ from modulos.programacion.parser_excel_columnas import (
     _es_fila_encabezado,
     _fila_tiene_datos,
     encontrar_fila_headers,
+    es_planilla_docentes,
 )
 from modulos.programacion.parser_excel_metadata import (
     _anio_plan_encabezado,
@@ -211,6 +212,53 @@ def _parsear_comision(
     }
 
 
+def _fila_procesable(filaValores: list[object]) -> bool:
+    """Indica si una fila puede contener una comision.
+
+    Args:
+        filaValores: Valores de la fila.
+
+    Returns:
+        bool: ``True`` si tiene datos y no es un encabezado.
+    """
+    return _fila_tiene_datos(filaValores) and not _es_fila_encabezado(
+        filaValores
+    )
+
+
+def _agregar_comision(
+    materias: dict[str, dict[str, Any]],
+    codigo: str,
+    nombre: object,
+    regimen: str | None,
+    anio_plan: int | None,
+    comision: dict[str, Any],
+) -> None:
+    """Agrega una comision a su materia y registra nombres alternativos.
+
+    Args:
+        materias: Materias agrupadas por codigo.
+        codigo: Codigo de la materia.
+        nombre: Nombre de la materia.
+        regimen: Regimen de la materia.
+        anio_plan: Anio de plan detectado.
+        comision: Comision normalizada.
+    """
+    materia = materias.setdefault(
+        codigo,
+        {
+            "codigoSiu": codigo,
+            "nombre": nombre,
+            "regimen": regimen,
+            "anioPlan": anio_plan,
+            "comisiones": [],
+        },
+    )
+    if nombre and materia["nombre"] != nombre:
+        materia.setdefault("nombres_alternativos", []).append(nombre)
+    materia["comisiones"].append(comision)
+
+
 def _procesar_filas_materias(
     hoja: Worksheet,
     numeroFilaHeaders: int,
@@ -242,9 +290,7 @@ def _procesar_filas_materias(
         if anioPlanDetectado:
             anioPlanActual = anioPlanDetectado
             continue
-        if not _fila_tiene_datos(filaValores):
-            continue
-        if _es_fila_encabezado(filaValores):
+        if not _fila_procesable(filaValores):
             continue
 
         datosMateria = _leer_datos_materia(filaValores, mapeoColumnas)
@@ -262,17 +308,14 @@ def _procesar_filas_materias(
 
         indiceComision += 1
         comision["indice"] = indiceComision
-        materia = materias.setdefault(
+        _agregar_comision(
+            materias,
             codigoActual,
-            {
-                "codigoSiu": codigoActual,
-                "nombre": nombreActual,
-                "regimen": regimenActual,
-                "anioPlan": anioPlanActual,
-                "comisiones": [],
-            },
+            nombreActual,
+            regimenActual,
+            anioPlanActual,
+            comision,
         )
-        materia["comisiones"].append(comision)
 
     return list(materias.values())
 
@@ -326,6 +369,11 @@ def parsear_excel(rutaArchivo: str | Path) -> dict[str, Any]:
     workbook = _abrir_excel(rutaArchivo)
     try:
         hoja = workbook.active
+        if es_planilla_docentes(hoja):
+            raise ValueError(
+                "Esta planilla es de docentes. Importala desde "
+                "Docentes > Planilla."
+            )
         metadata = extraer_metadata(hoja)
         numeroFilaHeaders, mapeoColumnas = encontrar_fila_headers(hoja)
         if not numeroFilaHeaders or not mapeoColumnas:

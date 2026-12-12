@@ -556,7 +556,7 @@ class TestConflictosDeDocente:
                 "id_aula": str(aula.id_aula),
                 "id_docente": str(docente.id_docente),
                 "tipo_uso": "grado",
-                "materia_codigo": "DOC06",
+                "materia_codigo": materia.codigoSiu,
                 "docente_responsable": "Juan Pérez",
                 "dia_semana": "1",
                 "hora_inicio": "09:00",
@@ -569,5 +569,7 @@ class TestConflictosDeDocente:
         )
 
         assert response.status_code == 302
-        asignacion = Asignacion.query.filter_by(materia_codigo="DOC06").one()
+        asignacion = Asignacion.query.filter_by(
+            materia_codigo=materia.codigoSiu
+        ).one()
         assert asignacion.id_docente == docente.id_docente

@@ -254,9 +254,12 @@
       config.chip || "materia-seleccionada"
     );
     var opciones = datos.map(function (dato) {
+      var etiqueta = dato.codigo
+        ? dato.codigo + " — " + dato.nombre
+        : "Sin código — " + dato.nombre;
       return {
-        valor: dato.codigo,
-        etiqueta: dato.codigo + " — " + dato.nombre,
+        valor: dato.codigo || "__SIN_CODIGO__" + dato.idMateria,
+        etiqueta: etiqueta,
         detalle: [
           dato.carrera,
           dato.anioPlan ? dato.anioPlan + "º año" : "",
@@ -350,7 +353,11 @@
       });
     }
     var actual = opciones.find(function (opcion) {
-      return opcion.valor === config.valorActual;
+      return (
+        opcion.valor === config.valorActual ||
+        (config.valorActualId &&
+          String(opcion.datos.idMateria) === String(config.valorActualId))
+      );
     });
     if (actual) {
       if (chip) {
@@ -1051,6 +1058,9 @@
       height: 28px;
       padding: 0;
     }
+    #tabla-comisiones td { vertical-align: middle; }
+    #tabla-comisiones .col-locacion { min-width: 150px; }
+    #tabla-comisiones .locacion-select { min-width: 150px; width: 100%; }
 
     /* BOTONES */
     .btn { display: inline-block; padding: 7px 14px; border-radius: var(--radio-sm);
@@ -1183,20 +1193,34 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      max-width: 100%;
       padding: 4px 9px;
       border: 1px solid var(--borde);
       border-radius: 999px;
       background: var(--superficie);
       color: var(--texto);
       font-size: 0.78rem;
+      line-height: 1.4;
+      white-space: nowrap;
       cursor: pointer;
       font-family: inherit;
+    }
+    .chip-filtro > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .chip-filtro:hover {
       border-color: var(--rojo);
       color: var(--rojo);
     }
     .chip-filtro a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
       color: var(--rojo);
       font-weight: 700;
       text-decoration: none;
@@ -1336,7 +1360,11 @@
     /* BADGE */
     .badge {
       --badge-color: var(--texto-suave);
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      vertical-align: middle;
       padding: 2px 9px;
       border-radius: 999px;
       border: 1px solid var(--borde);
@@ -1348,13 +1376,12 @@
     }
     .badge::before {
       content: "";
-      display: inline-block;
+      display: block;
+      flex: 0 0 auto;
       width: 6px;
       height: 6px;
-      margin-right: 6px;
       border-radius: 50%;
       background: var(--badge-color);
-      vertical-align: 1px;
     }
     .badge-grado    { --badge-color: var(--azul); }
     .badge-posgrado { --badge-color: var(--violeta); }
@@ -1398,6 +1425,18 @@
       line-height: 1.1;
       color: var(--rojo);
       font-variant-numeric: tabular-nums;
+    }
+    .stat-card .num.num-texto {
+      font-size: 1.05rem;
+      font-weight: 600;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+    .stat-card-texto {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 96px;
     }
     .stat-card .lbl { font-size: 0.82rem; color: var(--texto-suave); margin-top: 4px; }
 
@@ -3151,6 +3190,27 @@
     activo: "Estado"
   };
   var ignorar = ["page", "per_page"];
+  var valoresLegibles = {
+    dir: { asc: "Ascendente", desc: "Descendente" },
+    orden: {
+      dia: "Día y horario",
+      materia: "Materia",
+      docente: "Docente",
+      aula: "Aula",
+      carrera: "Carrera"
+    },
+    tipo: { grado: "Grado", posgrado: "Posgrado", evento: "Evento" },
+    modalidad: {
+      presencial: "Presencial",
+      virtual: "Virtual",
+      hibrida: "Híbrida"
+    },
+    activo: { "1": "Activos", "0": "Inactivos" },
+    estado: {
+      sin_docentes: "Sin docentes",
+      sin_codigo: "Sin código"
+    }
+  };
   var chips = [];
 
   function textoControl(clave, valor) {
@@ -3165,9 +3225,18 @@
     return control.value || valor;
   }
 
+  function etiquetaValor(clave, valor) {
+    var mapa = valoresLegibles[clave];
+    if (mapa && mapa[valor] !== undefined) return mapa[valor];
+    return valor;
+  }
+
   parametros.forEach(function (valor, clave) {
     if (!valor || ignorar.indexOf(clave) !== -1) return;
-    chips.push({ clave: clave, valor: textoControl(clave, valor) });
+    chips.push({
+      clave: clave,
+      valor: etiquetaValor(clave, textoControl(clave, valor))
+    });
   });
 
   contenedor.innerHTML = "";
@@ -3252,14 +3321,17 @@
     overlay.className = "modal-overlay visible";
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-labelledby", "modal-titulo");
     overlay.innerHTML =
       '<div class="modal-card modal-card-amplia">' +
-      '<div class="barra-titulo"><h2></h2>' +
+      '<div class="barra-titulo"><h2 id="modal-titulo"></h2>' +
       '<button type="button" class="btn-cerrar" aria-label="Cerrar">' +
       "&times;</button></div>" +
       '<input type="search" class="modal-buscar" ' +
-      'placeholder="Buscar en la lista...">' +
+      'placeholder="Buscar en la lista..." aria-label="Buscar en la lista">' +
       '<div class="check-list modal-lista"></div>' +
+      '<p class="modal-vacio oculto texto-ayuda" role="status">' +
+      "Sin coincidencias.</p>" +
       '<div class="acciones modal-acciones">' +
       '<span class="modal-resumen"></span>' +
       '<button type="button" class="btn btn-secondary btn-sm" ' +
@@ -3278,6 +3350,7 @@
 
     var resumen = overlay.querySelector(".modal-resumen");
     var buscar = overlay.querySelector(".modal-buscar");
+    var vacio = overlay.querySelector(".modal-vacio");
     var checks = copia.querySelectorAll('input[type="checkbox"]');
 
     function actualizarResumen() {
@@ -3310,13 +3383,16 @@
     buscar.addEventListener("input", function () {
       var consulta = window.normalizarBusqueda(buscar.value);
       var etiquetas = copia.querySelectorAll("label");
+      var visibles = 0;
       for (var i = 0; i < etiquetas.length; i++) {
         etiquetas[i].hidden =
           !!consulta &&
           window
             .normalizarBusqueda(etiquetas[i].textContent)
             .indexOf(consulta) === -1;
+        if (!etiquetas[i].hidden) visibles++;
       }
+      vacio.classList.toggle("oculto", visibles > 0);
     });
     for (var k = 0; k < checks.length; k++) {
       checks[k].addEventListener("change", actualizarResumen);
@@ -3350,6 +3426,30 @@
       document.removeEventListener("keydown", cerrarConEscape);
       cerrar();
     });
+    overlay.addEventListener("keydown", function (evento) {
+      if (evento.key !== "Tab") return;
+      var enfocables = overlay.querySelectorAll(
+        'button, input, select, textarea, a[href]'
+      );
+      var listaFoco = [];
+      for (var i = 0; i < enfocables.length; i++) {
+        var elemento = enfocables[i];
+        if (!elemento.disabled && elemento.offsetParent !== null) {
+          listaFoco.push(elemento);
+        }
+      }
+      if (!listaFoco.length) return;
+      var primero = listaFoco[0];
+      var ultimo = listaFoco[listaFoco.length - 1];
+      if (evento.shiftKey && document.activeElement === primero) {
+        evento.preventDefault();
+        ultimo.focus();
+      } else if (!evento.shiftKey && document.activeElement === ultimo) {
+        evento.preventDefault();
+        primero.focus();
+      }
+    });
+    if (!checks.length) vacio.classList.remove("oculto");
     actualizarResumen();
     buscar.focus();
   }
@@ -3370,6 +3470,14 @@
           abrirSelector(lista, control);
         });
       })(original, boton);
+    }
+  });
+  document.addEventListener("DOMContentLoaded", function () {
+    var invalido = document.querySelector('[aria-invalid="true"]');
+    if (!invalido) return;
+    invalido.focus();
+    if (invalido.scrollIntoView) {
+      invalido.scrollIntoView({ block: "center", behavior: "smooth" });
     }
   });
 })();

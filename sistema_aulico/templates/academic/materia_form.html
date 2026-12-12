@@ -9,14 +9,14 @@
     {{ resumen_errores(errores_resumen) }}
     <div class="form-row">
       <div class="form-group">
-        <label for="materia-codigo">Código de materia *</label>
-        <input type="text" name="codigoSiu" id="materia-codigo" required
+        <label for="materia-codigo">Código de materia</label>
+        <input type="text" name="codigoSiu" id="materia-codigo"
                maxlength="7" pattern="[A-Za-z]{1,3}[0-9]{3,4}"
                autocomplete="off"
                value="{{ materia.codigoSiu if materia else '' }}"
                placeholder="Ej: INF301"
                {% if errores_campos.get('codigoSiu') %}aria-invalid="true" aria-describedby="error-codigoSiu"{% endif %}>
-        <small class="texto-suave">1 a 3 letras y 3 o 4 números. Ej: INF301.</small>
+        <small class="texto-suave">Opcional. 1 a 3 letras y 3 o 4 números. Si queda vacío se muestra como "Sin código" y el diagnóstico lo informa.</small>
         {{ error_campo(errores_campos, 'codigoSiu') }}
       </div>
       <div class="form-group">

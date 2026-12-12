@@ -178,6 +178,28 @@ def _resumen_importacion(
     }
 
 
+def _codigos_duplicados_importacion(
+    datos: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Lista codigos repetidos con nombres alternativos en el Excel.
+
+    Args:
+        datos: Datos parseados del Excel.
+
+    Returns:
+        list: Codigos con nombre conservado y nombres alternativos.
+    """
+    return [
+        {
+            "codigo": materia.get("codigoSiu"),
+            "principal": materia.get("nombre"),
+            "alternativos": materia.get("nombres_alternativos", []),
+        }
+        for materia in datos.get("materias", [])
+        if materia.get("nombres_alternativos")
+    ]
+
+
 def _contexto_preview(
     datos: dict[str, Any],
     carreras: list[Carrera],
@@ -206,6 +228,9 @@ def _contexto_preview(
         "sin_link": resumen["sin_link"],
         "docentes_faltantes": _docentes_no_registrados(comisiones),
         "conflictos": _detectar_conflictos_importacion(datos),
+        "codigos_duplicados": _codigos_duplicados_importacion(datos),
+        "sin_periodo": not datos.get("periodo"),
+        "sin_carrera": not datos.get("carrera"),
     }
 
 
@@ -226,6 +251,10 @@ def _mensaje_error_archivo(error: Exception) -> str:
             "No se pudo leer el archivo porque está abierto en Excel o "
             "bloqueado por otro programa. Cerralo y volvé a intentar."
         )
+    if isinstance(error, ValueError) and str(error).startswith(
+        "Esta planilla es de docentes"
+    ):
+        return str(error)
     return f"Error al parsear el Excel: {error}"
 
 
@@ -319,6 +348,16 @@ def confirmar_importacion() -> ResponseReturnValue:
             "error",
         )
         return redirect(url_for("main.importar"))
+    if not datos.get("periodo"):
+        flash(
+            "El Excel no tiene período. Agregalo en la planilla o creá el "
+            "período antes de confirmar la importación.",
+            "error",
+        )
+        return render_template(
+            "scheduling/importar_preview.html",
+            **_contexto_preview(datos, carreras),
+        )
     periodo = _obtener_periodo_importacion(datos)
     totales = _importar_materias(datos, carrera, periodo)
     db.session.commit()
