@@ -13,6 +13,40 @@ from core.blueprint import bp
 from core.constantes import CUPO_MAXIMO, MINUTOS_POR_HORA
 
 
+class DatoInvalido(ValueError):
+    """Dato de formulario ausente o con formato incorrecto.
+
+    El mensaje esta pensado para mostrarse tal cual al usuario.
+    """
+
+
+PATRON_HORA = re.compile(r"^(\d{1,2}):(\d{2})$")
+HORA_MAXIMA = 23
+MINUTO_MAXIMO = 59
+
+
+def normalizar_hora(texto: object) -> str | None:
+    """Valida una hora y la devuelve en formato ``HH:MM``.
+
+    Acepta ``H:MM`` y ``HH:MM`` y rechaza horas o minutos fuera de rango.
+
+    Args:
+        texto: Valor a validar.
+
+    Returns:
+        str | None: Hora normalizada, o ``None`` si no es una hora valida.
+    """
+    if not isinstance(texto, str):
+        return None
+    coincidencia = PATRON_HORA.match(texto.strip())
+    if not coincidencia:
+        return None
+    horas, minutos = int(coincidencia.group(1)), int(coincidencia.group(2))
+    if horas > HORA_MAXIMA or minutos > MINUTO_MAXIMO:
+        return None
+    return f"{horas:02d}:{minutos:02d}"
+
+
 def _entero_opcional(valor: Any) -> int | None:
     """Convierte un valor a entero o -1 si es invalido.
 
@@ -52,19 +86,73 @@ def _entero_formulario(campo: str) -> int | None:
         int | None: Entero convertido, o ``None`` si el campo esta vacio.
     """
     valor = request.form.get(campo)
-    return int(valor) if valor else None
+    if not valor:
+        return None
+    try:
+        return int(valor)
+    except ValueError:
+        raise DatoInvalido(
+            f"El valor de '{campo}' debe ser un número entero."
+        ) from None
 
 
-def _fecha_formulario(campo: str) -> date:
-    """Convierte un campo de fecha del formulario.
+def _entero_requerido(campo: str, nombre: str) -> int:
+    """Lee un campo entero obligatorio del formulario.
+
+    Args:
+        campo: Nombre del campo en ``request.form``.
+        nombre: Nombre legible del dato para el mensaje de error.
+
+    Returns:
+        int: Entero convertido.
+
+    Raises:
+        DatoInvalido: Si el campo falta o no es un entero.
+    """
+    valor = request.form.get(campo, "").strip()
+    try:
+        return int(valor)
+    except ValueError:
+        raise DatoInvalido(f"{nombre} debe ser un número entero.") from None
+
+
+def _hora_formulario(campo: str) -> str:
+    """Lee una hora del formulario sin descartar valores invalidos.
+
+    Si la hora es valida se devuelve normalizada a ``HH:MM``. Si no lo es,
+    se devuelve el texto original para que la validacion informe el error.
 
     Args:
         campo: Nombre del campo en ``request.form``.
 
     Returns:
-        date: Fecha parseada con formato ``YYYY-MM-DD``.
+        str: Hora normalizada o texto original.
     """
-    return datetime.strptime(request.form[campo], "%Y-%m-%d").date()
+    texto = request.form.get(campo, "").strip()
+    return normalizar_hora(texto) or texto
+
+
+def _fecha_formulario(campo: str, nombre: str | None = None) -> date:
+    """Convierte un campo de fecha del formulario.
+
+    Args:
+        campo: Nombre del campo en ``request.form``.
+        nombre: Nombre legible de la fecha para el mensaje de error.
+
+    Returns:
+        date: Fecha parseada con formato ``YYYY-MM-DD``.
+
+    Raises:
+        DatoInvalido: Si la fecha falta o no tiene el formato esperado.
+    """
+    etiqueta = nombre or f"La fecha '{campo}'"
+    valor = request.form.get(campo, "").strip()
+    try:
+        return datetime.strptime(valor, "%Y-%m-%d").date()
+    except ValueError:
+        raise DatoInvalido(
+            f"{etiqueta} no es una fecha válida (formato AAAA-MM-DD)."
+        ) from None
 
 
 def _fecha_opcional(campo: str) -> date | None:

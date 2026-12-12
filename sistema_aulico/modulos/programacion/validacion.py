@@ -16,14 +16,18 @@ from core.constantes import (
     TIPOS_USO_VALIDOS,
 )
 from core.utilidades import (
+    DatoInvalido,
     _entero_formulario,
     _fecha_opcional,
     _link_virtual_valido,
+    hora_a_minutos,
+    normalizar_hora,
 )
 from data.modelos import (
     Asignacion,
     AsignacionEquipamientoRequerido,
     Aula,
+    Carrera,
     Docente,
     Equipamiento,
     Materia,
@@ -33,6 +37,34 @@ from data.modelos import (
 from modulos.academico.academia import _materia_por_siu
 from modulos.academico.periodos import _fechas_periodo
 from modulos.programacion.logica import ocupa_aula, validar_asignacion
+
+
+def _errores_horas(hora_inicio: str, hora_fin: str) -> list[str]:
+    """Valida el formato y el orden de un par de horas.
+
+    Args:
+        hora_inicio: Hora de inicio, esperada como ``HH:MM``.
+        hora_fin: Hora de fin, esperada como ``HH:MM``.
+
+    Returns:
+        list: Mensajes de error, vacia si las horas son validas.
+    """
+    inicio = normalizar_hora(hora_inicio)
+    fin = normalizar_hora(hora_fin)
+    errores = []
+    if not inicio:
+        errores.append(
+            "La hora de inicio no es válida. Usá el formato HH:MM "
+            "(por ejemplo 08:30)."
+        )
+    if not fin:
+        errores.append(
+            "La hora de fin no es válida. Usá el formato HH:MM "
+            "(por ejemplo 10:00)."
+        )
+    if inicio and fin and hora_a_minutos(fin) <= hora_a_minutos(inicio):
+        errores.append("La hora de fin debe ser posterior a la hora de inicio.")
+    return errores
 
 
 def _errores_datos_asignacion(
@@ -59,8 +91,7 @@ def _errores_datos_asignacion(
     errores = []
     if dia_semana < 1 or dia_semana > DIAS_POR_SEMANA:
         errores.append("El día de la semana debe estar entre 1 y 7.")
-    if hora_fin <= hora_inicio:
-        errores.append("La hora de fin debe ser posterior a la hora de inicio.")
+    errores.extend(_errores_horas(hora_inicio, hora_fin))
     if fecha_fin < fecha_inicio:
         errores.append(
             "La fecha de fin no puede ser anterior a la fecha de inicio."
@@ -106,6 +137,8 @@ def _leer_equipamientos_requeridos() -> (
                 None,
                 "La cantidad de equipamiento debe estar entre 1 y 20.",
             )
+        if not idEquipamiento.isdigit():
+            return (None, "El equipamiento seleccionado no es válido.")
         if idEquipamiento in vistos:
             return (
                 None,
@@ -240,9 +273,13 @@ def _errores_docentes_asignacion(datos: dict[str, Any]) -> list[str]:
     idDocente = datos.get("id_docente")
     if idDocente and not db.session.get(Docente, idDocente):
         errores.append("El docente seleccionado no existe.")
-    idAuxiliar = (
-        _entero_formulario("id_auxiliar") if has_request_context() else None
-    )
+    try:
+        idAuxiliar = (
+            _entero_formulario("id_auxiliar") if has_request_context() else None
+        )
+    except DatoInvalido:
+        errores.append("El auxiliar seleccionado no es válido.")
+        idAuxiliar = None
     if idAuxiliar:
         if not db.session.get(Docente, idAuxiliar):
             errores.append("El auxiliar seleccionado no existe.")
@@ -265,8 +302,70 @@ def _errores_periodo_asignacion(datos: dict[str, Any]) -> list[str]:
     """
     if not datos.get("idPeriodo"):
         return ["Debés seleccionar un período."]
-    if not db.session.get(Periodo, datos["idPeriodo"]):
+    periodo = db.session.get(Periodo, datos["idPeriodo"])
+    if not periodo:
         return ["El período seleccionado no existe."]
+    return _errores_fechas_en_periodo(datos, periodo)
+
+
+def _errores_fechas_en_periodo(
+    datos: dict[str, Any],
+    periodo: Periodo,
+) -> list[str]:
+    """Valida que las fechas de la asignacion caigan dentro del periodo.
+
+    Solo se controla cuando el periodo tiene fechas reales cargadas. Los
+    eventos quedan exentos porque pueden ocurrir fuera de la cursada.
+
+    Args:
+        datos: Datos normalizados del formulario.
+        periodo: Periodo seleccionado.
+
+    Returns:
+        list: Mensajes de error bloqueantes.
+    """
+    if datos.get("tipo_uso") == "evento":
+        return []
+    if not (periodo.fecha_inicio and periodo.fecha_fin):
+        return []
+    inicio, fin = datos.get("fecha_inicio"), datos.get("fecha_fin")
+    if not (inicio and fin):
+        return []
+    if inicio < periodo.fecha_inicio or fin > periodo.fecha_fin:
+        return [
+            "Las fechas de la asignación deben estar dentro del período "
+            f"{periodo.nombre} ("
+            f"{periodo.fecha_inicio.strftime('%d/%m/%Y')} al "
+            f"{periodo.fecha_fin.strftime('%d/%m/%Y')})."
+        ]
+    return []
+
+
+def _errores_carrera_materia(
+    id_carrera: int | None, codigo: str | None
+) -> list[str]:
+    """Valida que la carrera exista y que la materia pertenezca a ella.
+
+    Si no se eligio carrera no se valida nada (compatibilidad con cargas
+    que identifican la materia solo por codigo).
+
+    Args:
+        id_carrera: ID de la carrera elegida, si hay.
+        codigo: Codigo SIU de la materia elegida, si hay.
+
+    Returns:
+        list: Mensajes de error bloqueantes.
+    """
+    if not id_carrera:
+        return []
+    carrera = db.session.get(Carrera, id_carrera)
+    if not carrera:
+        return ["La carrera seleccionada no existe."]
+    if codigo and not _materia_por_siu(codigo, id_carrera):
+        return [
+            f"La materia '{codigo}' no pertenece a la carrera "
+            f"'{carrera.nombre}'."
+        ]
     return []
 
 
@@ -283,6 +382,11 @@ def _errores_campos_asignacion(datos: dict[str, Any]) -> list[str]:
     errores.extend(_errores_aula_asignacion(datos))
     errores.extend(_errores_docentes_asignacion(datos))
     errores.extend(_errores_periodo_asignacion(datos))
+    errores.extend(
+        _errores_carrera_materia(
+            datos.get("idCarrera"), datos.get("materia_codigo")
+        )
+    )
     return errores
 
 
@@ -360,6 +464,17 @@ def _contexto_asignacion(
         "equipamientos": equipamientos,
         "docentes": docentes,
         "materias": Materia.query.order_by(Materia.nombre).all(),
+        "carreras": Carrera.query.order_by(Carrera.nombre).all(),
+        "materias_js": [
+            {
+                "codigo": materia.codigoSiu,
+                "nombre": materia.nombre,
+                "modalidad": materia.modalidad,
+                "idCarrera": materia.idCarrera,
+            }
+            for materia in Materia.query.order_by(Materia.nombre).all()
+            if materia.codigoSiu
+        ],
         "periodos": periodos,
         "requerimientos": requerimientos or [],
         "valores": valores,
@@ -468,6 +583,7 @@ def _crear_asignacion_sesion(
         virtualizada=esVirtual,
         fecha_virtualizacion=date.today() if esVirtual else None,
     )
+    _actualizar_materia(asig, datos.get("materia_codigo"))
     db.session.add(asig)
     db.session.flush()
     _guardar_equipamientos_requeridos(asig.id_asignacion, requerimientos or [])
@@ -491,3 +607,5 @@ def _actualizar_materia(asig: Asignacion, codigo: str | None) -> None:
     asig.idMateria = materia.idMateria if materia else None
     if materia:
         asig.color = None
+        if not asig.idCarrera:
+            asig.idCarrera = materia.idCarrera

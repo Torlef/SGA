@@ -10,6 +10,7 @@
 {% set id_auxiliar_actual = v.get('id_auxiliar', '') if v else (auxiliar_vinculado.id_docente if auxiliar_vinculado else '') %}
 {% set auxiliar_actual = v.get('auxiliar', '') if v else (asignacion.auxiliar if asignacion else '') %}
 {% set materia_codigo_actual = v.get('materia_codigo', '') if v else (asignacion.materia_codigo if asignacion else '') %}
+{% set carrera_actual = v.get('idCarrera', '') if v else (asignacion.idCarrera if asignacion and asignacion.idCarrera else '') %}
 {% set evento_codigo_actual = v.get('evento_codigo', '') if v else (asignacion.evento_codigo if asignacion else '') %}
 {% set id_periodo_actual = v.get('idPeriodo', '') if v else (asignacion.idPeriodo if asignacion else '') %}
 {% set fecha_inicio_actual = v.get('fecha_inicio', '') if v else (asignacion.fecha_inicio if asignacion else '') %}
@@ -91,17 +92,30 @@
     </div>
 
     <div class="form-row">
+      <div class="form-group" id="campo-carrera">
+        <label for="idCarrera">Carrera</label>
+        <select name="idCarrera" id="idCarrera" data-change="cambiarCarrera"{% if errores_campos.get('idCarrera') %} aria-invalid="true" aria-describedby="error-idCarrera"{% endif %}>
+          <option value="">Seleccionar carrera...</option>
+          {% for c in carreras %}
+          <option value="{{ c.idCarrera }}" {{ 'selected' if carrera_actual|string == c.idCarrera|string }}>{{ c.nombre }}</option>
+          {% endfor %}
+        </select>
+        <small class="texto-suave">Elegí primero la carrera para ver solo sus materias.</small>
+        {{ error_campo(errores_campos, 'idCarrera') }}
+      </div>
       <div class="form-group" id="campo-materia">
         <label for="materia_codigo">Código de materia</label>
         <input type="text" name="materia_codigo" id="materia_codigo" list="materias-disponibles" autocomplete="off"
                data-input="sugerirModalidadMateria"
                value="{{ materia_codigo_actual or '' }}" placeholder="Ej: INF301">
         <small id="materia-modalidad" class="texto-suave"></small>
+        <small id="materia-ayuda" class="texto-suave"></small>
       </div>
-      <div class="form-group" id="campo-evento">
-        <label for="evento_codigo">Código / descripción del evento</label>
-        <input type="text" name="evento_codigo" id="evento_codigo" value="{{ evento_codigo_actual or '' }}" placeholder="Ej: CONGRESO2026">
-      </div>
+    </div>
+
+    <div class="form-group" id="campo-evento">
+      <label for="evento_codigo">Código / descripción del evento</label>
+      <input type="text" name="evento_codigo" id="evento_codigo" value="{{ evento_codigo_actual or '' }}" placeholder="Ej: CONGRESO2026">
     </div>
 
     <div class="form-group">
@@ -459,16 +473,63 @@
 </div>
 {% endif %}
 
-<datalist id="materias-disponibles">
-  {% for materia in materias %}
-  {% if materia.codigoSiu %}
-  <option value="{{ materia.codigoSiu }}" data-modalidad="{{ materia.modalidad }}">{{ materia.nombre }}{% if materia.carrera %} — {{ materia.carrera.nombre }}{% endif %}</option>
-  {% endif %}
-  {% endfor %}
-</datalist>
+<datalist id="materias-disponibles"></datalist>
 
 <script>
 let modalidadTocada = false;
+const MATERIAS_JS = {{ materias_js|tojson }};
+
+function materiasDeCarrera(idCarrera) {
+  return MATERIAS_JS.filter(function (m) {
+    return String(m.idCarrera) === String(idCarrera);
+  });
+}
+
+function llenarMateriasDeCarrera() {
+  const idCarrera = document.getElementById('idCarrera').value;
+  const lista = document.getElementById('materias-disponibles');
+  const ayuda = document.getElementById('materia-ayuda');
+  lista.innerHTML = '';
+  if (!idCarrera) {
+    ayuda.textContent = 'Elegí una carrera para ver sus materias.';
+    return [];
+  }
+  const materias = materiasDeCarrera(idCarrera);
+  materias.forEach(function (m) {
+    const opcion = document.createElement('option');
+    opcion.value = m.codigo;
+    opcion.dataset.modalidad = m.modalidad || '';
+    opcion.textContent = m.nombre;
+    lista.appendChild(opcion);
+  });
+  ayuda.textContent = materias.length
+    ? materias.length + ' materia(s) en esta carrera.'
+    : 'Esta carrera no tiene materias con código cargadas.';
+  return materias;
+}
+
+function cambiarCarrera() {
+  const materias = llenarMateriasDeCarrera();
+  const input = document.getElementById('materia_codigo');
+  const codigo = input.value.trim().toLowerCase();
+  const sigueValida = materias.some(function (m) {
+    return m.codigo.toLowerCase() === codigo;
+  });
+  if (!sigueValida) input.value = '';
+  sugerirModalidadMateria();
+}
+
+function carreraInicialDesdeMateria() {
+  // Ediciones antiguas sin carrera guardada: se deduce del código si es único.
+  const select = document.getElementById('idCarrera');
+  if (select.value) return;
+  const codigo = document.getElementById('materia_codigo').value.trim().toLowerCase();
+  if (!codigo) return;
+  const coincidencias = MATERIAS_JS.filter(function (m) {
+    return m.codigo.toLowerCase() === codigo;
+  });
+  if (coincidencias.length === 1) select.value = String(coincidencias[0].idCarrera);
+}
 
 function autocompletarFechas() {
   const select = document.getElementById('idPeriodo');
@@ -503,6 +564,7 @@ function sugerirModalidadMateria() {
 function toggleCodigo() {
   const tipo = document.getElementById('tipo_uso').value;
   document.getElementById('campo-materia').classList.toggle('opacidad-baja', tipo === 'evento');
+  document.getElementById('campo-carrera').classList.toggle('opacidad-baja', tipo === 'evento');
   document.getElementById('campo-evento').classList.toggle('opacidad-baja', tipo !== 'evento');
   document.getElementById('campo-evento-unico').classList.toggle('oculto', tipo !== 'evento');
   if (tipo !== 'evento') {
@@ -729,6 +791,9 @@ document.getElementById('lista-sugerencias').addEventListener('click', function 
   seleccionarAula(parseInt(tarjeta.dataset.aulaId, 10), tarjeta);
 });
 
+carreraInicialDesdeMateria();
+llenarMateriasDeCarrera();
+sugerirModalidadMateria();
 toggleCodigo();
 toggleEventoUnico();
 autocompletarFechas();

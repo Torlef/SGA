@@ -5,6 +5,7 @@
 {% set v = valores %}
 {% set tipo_uso_actual = v.get('tipo_uso', 'grado') if v else 'grado' %}
 {% set materia_actual = v.get('materia_codigo', '') if v else '' %}
+{% set carrera_actual = v.get('idCarrera', '') if v else '' %}
 {% set id_periodo_actual = v.get('idPeriodo', '') if v else '' %}
 {% set asistentes_actual = v.get('cantidad_asistentes', '') if v else '' %}
 {% set id_docente_actual = v.get('id_docente', '') if v else '' %}
@@ -31,11 +32,22 @@
         </select>
       </div>
       <div class="form-group">
+        <label for="idCarrera">Carrera</label>
+        <select name="idCarrera" id="idCarrera" data-change="cambiarCarrera">
+          <option value="">Seleccionar carrera...</option>
+          {% for c in carreras %}
+          <option value="{{ c.idCarrera }}" {{ 'selected' if carrera_actual|string == c.idCarrera|string }}>{{ c.nombre }}</option>
+          {% endfor %}
+        </select>
+        <small class="texto-suave">Elegí primero la carrera para ver solo sus materias.</small>
+      </div>
+      <div class="form-group">
         <label for="multiple-materia">Código de materia</label>
         <input type="text" name="materia_codigo" id="multiple-materia" list="materias-disponibles"
                autocomplete="off" data-input="sugerirModalidadMateria"
                value="{{ materia_actual or '' }}" placeholder="Ej: INF301">
         <small id="materia-modalidad" class="texto-suave"></small>
+        <small id="materia-ayuda" class="texto-suave"></small>
       </div>
     </div>
 
@@ -246,15 +258,46 @@
   </tr>
 </template>
 
-<datalist id="materias-disponibles">
-  {% for materia in materias %}
-  {% if materia.codigoSiu %}
-  <option value="{{ materia.codigoSiu }}" data-modalidad="{{ materia.modalidad }}">{{ materia.nombre }}{% if materia.carrera %} — {{ materia.carrera.nombre }}{% endif %}</option>
-  {% endif %}
-  {% endfor %}
-</datalist>
+<datalist id="materias-disponibles"></datalist>
 
 <script>
+var MATERIAS_JS = {{ materias_js|tojson }};
+
+function llenarMateriasDeCarrera() {
+  var idCarrera = document.getElementById('idCarrera').value;
+  var lista = document.getElementById('materias-disponibles');
+  var ayuda = document.getElementById('materia-ayuda');
+  lista.innerHTML = '';
+  if (!idCarrera) {
+    ayuda.textContent = 'Elegí una carrera para ver sus materias.';
+    return [];
+  }
+  var materias = MATERIAS_JS.filter(function (m) {
+    return String(m.idCarrera) === String(idCarrera);
+  });
+  materias.forEach(function (m) {
+    var opcion = document.createElement('option');
+    opcion.value = m.codigo;
+    opcion.dataset.modalidad = m.modalidad || '';
+    opcion.textContent = m.nombre;
+    lista.appendChild(opcion);
+  });
+  ayuda.textContent = materias.length
+    ? materias.length + ' materia(s) en esta carrera.'
+    : 'Esta carrera no tiene materias con código cargadas.';
+  return materias;
+}
+
+function cambiarCarrera() {
+  var materias = llenarMateriasDeCarrera();
+  var input = document.getElementById('multiple-materia');
+  var codigo = input.value.trim().toLowerCase();
+  var sigueValida = materias.some(function (m) {
+    return m.codigo.toLowerCase() === codigo;
+  });
+  if (!sigueValida) input.value = '';
+  sugerirModalidadMateria();
+}
 function agregarSesion() {
   var plantilla = document.getElementById('plantilla-sesion');
   var fila = plantilla.content.firstElementChild.cloneNode(true);
@@ -331,6 +374,8 @@ function toggleNotaPromocion() {
   if (promociona !== 'SI') nota.value = '';
 }
 
+llenarMateriasDeCarrera();
+sugerirModalidadMateria();
 toggleDocenteLibre();
 toggleAuxiliarLibre();
 toggleNotaPromocion();

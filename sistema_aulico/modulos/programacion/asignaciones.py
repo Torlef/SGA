@@ -21,11 +21,16 @@ from core.constantes import (
     MODALIDADES_VALIDAS,
 )
 from core.utilidades import (
+    DatoInvalido,
     _entero_formulario,
     _entero_opcional,
+    _entero_requerido,
     _fecha_formulario,
     _fecha_opcional,
+    _hora_formulario,
     _texto_opcional,
+    hora_a_minutos,
+    normalizar_hora,
 )
 from data.modelos import (
     DIAS_SEMANA,
@@ -112,9 +117,9 @@ def _datos_formulario_asignacion() -> dict[str, Any]:
         diaSemana = fechaEvento.isoweekday()
         frecuenciaSemanas = 1
     else:
-        fechaInicio = _fecha_formulario("fecha_inicio")
-        fechaFin = _fecha_formulario("fecha_fin")
-        diaSemana = int(request.form["dia_semana"])
+        fechaInicio = _fecha_formulario("fecha_inicio", "La fecha de inicio")
+        fechaFin = _fecha_formulario("fecha_fin", "La fecha de fin")
+        diaSemana = _entero_requerido("dia_semana", "El día de la semana")
         frecuenciaSemanas = _entero_formulario("frecuencia_semanas") or 1
     modalidad = _modalidad_formulario(idAulaRaw)
     idAula = _entero_formulario("id_aula")
@@ -127,18 +132,23 @@ def _datos_formulario_asignacion() -> dict[str, Any]:
         "id_aula": idAula,
         "id_docente": idDocente,
         "tipo_uso": tipoUso,
+        "idCarrera": (
+            None if tipoUso == "evento" else _entero_formulario("idCarrera")
+        ),
         "materia_codigo": _texto_opcional("materia_codigo"),
         "evento_codigo": _texto_opcional("evento_codigo"),
         "docente_responsable": _nombre_docente_seleccionado(
             "id_docente", _texto_opcional("docente_responsable")
         ),
         "dia_semana": diaSemana,
-        "hora_inicio": request.form["hora_inicio"],
-        "hora_fin": request.form["hora_fin"],
+        "hora_inicio": _hora_formulario("hora_inicio"),
+        "hora_fin": _hora_formulario("hora_fin"),
         "fecha_inicio": fechaInicio,
         "fecha_fin": fechaFin,
         "idPeriodo": _entero_formulario("idPeriodo"),
-        "cantidad_asistentes": int(request.form["cantidad_asistentes"]),
+        "cantidad_asistentes": _entero_requerido(
+            "cantidad_asistentes", "La cantidad de asistentes"
+        ),
         "prioridad_secretaria": "prioridad_secretaria" in request.form,
         "linkVirtual": _texto_opcional("linkVirtual"),
         "cupo": _entero_opcional(request.form.get("cupo")),
@@ -181,7 +191,14 @@ def _normalizar_dia_extra(
         return None, f"Día adicional {numero}: el día no es válido."
     if diaSemana < 1 or diaSemana > DIAS_POR_SEMANA:
         return None, f"Día adicional {numero}: el día debe estar entre 1 y 7."
-    if fin <= inicio:
+    horaInicio = normalizar_hora(inicio)
+    horaFin = normalizar_hora(fin)
+    if not (horaInicio and horaFin):
+        return None, (
+            f"Día adicional {numero}: las horas deben tener el formato "
+            "HH:MM (por ejemplo 08:30)."
+        )
+    if hora_a_minutos(horaFin) <= hora_a_minutos(horaInicio):
         return None, (
             f"Día adicional {numero}: la hora de fin debe ser posterior "
             "a la de inicio."
@@ -189,8 +206,8 @@ def _normalizar_dia_extra(
     return (
         {
             "dia_semana": diaSemana,
-            "hora_inicio": inicio,
-            "hora_fin": fin,
+            "hora_inicio": horaInicio,
+            "hora_fin": horaFin,
         },
         None,
     )
@@ -302,6 +319,7 @@ PALABRAS_CAMPO_ASIGNACION = (
     ("hora", ("hora_inicio", "hora_fin")),
     ("fecha", ("fecha_inicio", "fecha_fin")),
     ("asistente", ("cantidad_asistentes",)),
+    ("carrera", ("idCarrera",)),
     ("aula", ("id_aula",)),
     ("docente", ("id_docente",)),
     ("auxiliar", ("id_auxiliar",)),
@@ -352,6 +370,34 @@ def _errores_campos(
             for nombre in nombres:
                 campos.setdefault(nombre, mensaje)
     return campos
+
+
+def _formulario_con_dato_invalido(
+    error: DatoInvalido,
+    asignacion: Asignacion | None,
+) -> ResponseReturnValue:
+    """Repinta el formulario cuando un dato no se pudo interpretar.
+
+    Args:
+        error: Error de formato con mensaje para el usuario.
+        asignacion: Asignacion en edicion, o ``None`` para alta.
+
+    Returns:
+        ResponseReturnValue: Formulario con el error y los valores enviados.
+    """
+    mensaje = str(error)
+    contexto = _contexto_asignacion(
+        Aula.query.order_by(Aula.nombre).all(),
+        Equipamiento.query.order_by(Equipamiento.nombre).all(),
+        Docente.query.order_by(Docente.nombre).all(),
+        asignacion,
+        [],
+        valores=request.form,
+        extras=_dias_extra_formulario(),
+        errores=_errores_campos([mensaje]),
+        resumen=[mensaje],
+    )
+    return render_template("scheduling/asignacion_form.html", **contexto)
 
 
 def _crear_sesiones(
@@ -468,12 +514,16 @@ def nueva_asignacion() -> ResponseReturnValue:
             aulas, equipamientos, docentes, None, []
         )
         return render_template("scheduling/asignacion_form.html", **contexto)
-    datos = _datos_formulario_asignacion()
+    try:
+        datos = _datos_formulario_asignacion()
+    except DatoInvalido as error:
+        return _formulario_con_dato_invalido(error, None)
     extras, erroresExtras = _leer_dias_extra()
     requerimientos, errorEquipamiento = _leer_equipamientos_requeridos()
     errores = _errores_formulario_asignacion(datos, errorEquipamiento)
     errores.extend(erroresExtras)
-    errores.extend(_errores_entre_sesiones(datos, extras))
+    if not errores:
+        errores.extend(_errores_entre_sesiones(datos, extras))
     if errores:
         contexto = _contexto_asignacion(
             aulas,
@@ -541,14 +591,18 @@ def editar_asignacion(id: int) -> ResponseReturnValue:
             _requerimientos_actuales(asig),
         )
         return render_template("scheduling/asignacion_form.html", **contexto)
-    datos = _datos_formulario_asignacion()
+    try:
+        datos = _datos_formulario_asignacion()
+    except DatoInvalido as error:
+        return _formulario_con_dato_invalido(error, asig)
     if "modalidad" not in request.form:
         datos["modalidad"] = _modalidad_actual(asig)
     extras, erroresExtras = _leer_dias_extra()
     requerimientos, errorEquipamiento = _leer_equipamientos_requeridos()
     errores = _errores_formulario_asignacion(datos, errorEquipamiento)
     errores.extend(erroresExtras)
-    errores.extend(_errores_entre_sesiones(datos, extras))
+    if not errores:
+        errores.extend(_errores_entre_sesiones(datos, extras))
     if errores:
         contexto = _contexto_asignacion(
             aulas,

@@ -905,6 +905,10 @@ def test_asignacion_guarda_equipamiento_requerido(
     equipamiento = seed_data["equipamientos"][1]
     carrera = carrera_materia_periodo["carrera"]
     periodo = carrera_materia_periodo["periodo"]
+    db.session.add(
+        Materia(codigoSiu="EQP01", nombre="Equipos", idCarrera=carrera.idCarrera)
+    )
+    db.session.commit()
 
     response = client.post(
         "/asignaciones/nueva",
@@ -996,6 +1000,9 @@ def test_modalidad_virtual_no_bloquea_aula_real(
     carrera = carrera_materia_periodo["carrera"]
     periodo = carrera_materia_periodo["periodo"]
 
+    db.session.add(
+        Materia(codigoSiu="VIRT04", nombre="Virtual", idCarrera=carrera.idCarrera)
+    )
     db.session.add(
         Asignacion(
             id_aula=aula.id_aula,
