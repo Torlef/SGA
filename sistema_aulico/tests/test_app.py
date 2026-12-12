@@ -3,6 +3,8 @@
 import os
 from pathlib import Path
 
+import pytest
+
 RAIZ = Path(__file__).resolve().parents[1]
 
 
@@ -257,3 +259,73 @@ def test_create_app_estampa_una_base_sin_alembic_version(tmp_path, monkeypatch):
         assert Locacion.query.filter_by(nombre="Sin version").count() == 1
 
     assert "id_docente" in _columnas_asignacion(ruta)
+
+
+def test_prevalidar_migracion_detecta_legajos_duplicados(tmp_path, monkeypatch):
+    import app as app_module
+    from data.modelos import Carrera, Docente, Materia, db
+
+    aplicacion = _crear_aplicacion(tmp_path, monkeypatch)
+    with aplicacion.app_context():
+        carrera = Carrera(nombre="Carrera duplicada", codigo="CD")
+        db.session.add(carrera)
+        db.session.commit()
+        with db.engine.connect() as conexion:
+            conexion.exec_driver_sql("DROP INDEX ux_docente_legajo")
+            conexion.exec_driver_sql("DROP INDEX ux_materia_codigo")
+            conexion.commit()
+        db.session.add_all(
+            [
+                Docente(nombre="Docente Uno", legajo="12345"),
+                Docente(nombre="Docente Dos", legajo="12345"),
+                Materia(
+                    codigoSiu="DUP101",
+                    nombre="Materia Duplicada Uno",
+                    idCarrera=carrera.idCarrera,
+                    modalidad="presencial",
+                ),
+                Materia(
+                    codigoSiu="DUP101",
+                    nombre="Materia Duplicada Dos",
+                    idCarrera=carrera.idCarrera,
+                    modalidad="presencial",
+                ),
+            ]
+        )
+        db.session.commit()
+
+        with pytest.raises(RuntimeError, match="duplicados"):
+            app_module._prevalidar_migracion(
+                os.path.join(str(tmp_path), "gestion_aulica.db")
+            )
+
+
+def test_respaldar_antes_de_migrar_omite_base_actual(tmp_path, monkeypatch):
+    import app as app_module
+
+    aplicacion = _crear_aplicacion(tmp_path, monkeypatch)
+    with aplicacion.app_context():
+        app_module._respaldar_pre_migracion(
+            os.path.join(str(tmp_path), "gestion_aulica.db")
+        )
+
+
+def test_respaldar_antes_de_migrar_no_interrumpe_si_falla(
+    tmp_path, monkeypatch
+):
+    import sqlite3
+
+    import app as app_module
+
+    aplicacion = _crear_aplicacion(tmp_path, monkeypatch)
+    with aplicacion.app_context():
+        monkeypatch.setattr(
+            app_module.sqlite3,
+            "connect",
+            lambda *args, **kwargs: (_ for _ in ()).throw(
+                sqlite3.Error("sin acceso")
+            ),
+        )
+        app_module._respaldar_pre_migracion(
+            os.path.join(str(tmp_path), "gestion_aulica.db")
+        )

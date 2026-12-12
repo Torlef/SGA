@@ -50,7 +50,7 @@ def _crear_aula(nombre, locacion, capacidad=30):
 def _crear_asignacion(
     periodo,
     aula,
-    codigo="X1",
+    codigo="X1001",
     dia=1,
     inicio="10:00",
     fin="12:00",

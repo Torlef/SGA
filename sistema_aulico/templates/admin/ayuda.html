@@ -13,6 +13,8 @@
     <li><a href="#inicio">Inicio y panel general</a></li>
     <li><a href="#espacios">Espacios, locaciones, aulas y equipamientos</a></li>
     <li><a href="#academico">Carreras, materias, docentes y períodos</a></li>
+    <li><a href="#validaciones">Códigos, legajos y datos de contacto</a></li>
+    <li><a href="#busqueda">Búsqueda y filtros con muchos datos</a></li>
     <li><a href="#programacion">Asignaciones, modalidades y sesiones</a></li>
     <li><a href="#calendario">Calendario, filtros, colores y exportación</a></li>
     <li><a href="#materia-asignacion">Materia, asignación y eventos</a></li>
@@ -55,7 +57,8 @@
     </li>
     <li>
       <strong>Equipamientos:</strong> recursos que se pueden requerir en una
-      asignación, como proyector o computadoras.
+      asignación, como proyector o computadoras. Si el aula elegida no los
+      tiene, el sistema muestra una advertencia, pero permite guardar.
     </li>
   </ul>
   <p class="texto-ayuda-inferior">
@@ -72,18 +75,78 @@
       <code>SIN</code>) se usa para materias que no dependen de una carrera.
     </li>
     <li>
-      <strong>Materias:</strong> tienen código SIU, nombre, régimen, color y
-      docentes responsables y auxiliares. El color de la materia se aplica a
-      todas sus asignaciones.
+      <strong>Materias:</strong> tienen código, nombre, carrera, año y
+      cuatrimestre del plan, régimen, color y docentes responsables y
+      auxiliares. También pueden indicar su período habitual de dictado. El
+      color de la materia se aplica a todas sus asignaciones.
     </li>
     <li>
-      <strong>Docentes:</strong> se cargan con legajo, carrera, materias y
-      disponibilidad horaria. La planilla de docentes permite actualizarlos
-      desde Excel.
+      <strong>Docentes:</strong> se cargan con nombre y apellido, legajo,
+      carreras, materias, aulas preferidas, datos de contacto y disponibilidad
+      horaria. La planilla de docentes permite actualizarlos desde Excel.
     </li>
     <li>
       <strong>Períodos:</strong> combinan año y cuatrimestre (0 anual, 1
       primero y 2 segundo). Toda asignación necesita un período.
+    </li>
+    <li>
+      <strong>Recursadas:</strong> una materia puede tener un período habitual
+      y una asignación en otro período. El sistema lo permite y muestra la
+      advertencia de recursada o dictado extraordinario.
+    </li>
+  </ul>
+</div>
+
+<div class="card separacion-inferior" id="validaciones">
+  <h2>Códigos, legajos y datos de contacto</h2>
+  <ul class="lista-ayuda">
+    <li>
+      <strong>Código de materia:</strong> 1 a 3 letras mayúsculas seguidas de
+      3 o 4 números. Ejemplos: <code>INF301</code>, <code>M101</code>,
+      <code>ABC1234</code>.
+    </li>
+    <li>
+      <strong>Legajo:</strong> opcional. Si se informa, debe tener entre 1 y 5
+      números y no puede repetirse.
+    </li>
+    <li>
+      <strong>Nombre:</strong> al menos nombre y apellido. Se aceptan tildes,
+      apóstrofes y guiones. Ejemplo: Juan Pérez.
+    </li>
+    <li>
+      <strong>Email:</strong> debe tener usuario, arroba y dominio con punto.
+      No es obligatorio que termine en <code>.com</code>; también se aceptan
+      <code>.edu.ar</code>, <code>.com.ar</code> u <code>.org</code>.
+    </li>
+    <li>
+      <strong>Teléfono:</strong> puede llevar <code>+</code> al inicio y entre
+      8 y 15 números, con espacios, guiones o paréntesis. Ejemplo:
+      <code>+54 9 294 462-3333</code>.
+    </li>
+  </ul>
+  <p class="texto-ayuda-inferior">
+    Si un código o legajo ya existe, el sistema pide cambiarlo antes de
+    guardar.
+  </p>
+</div>
+
+<div class="card separacion-inferior" id="busqueda">
+  <h2>Búsqueda y filtros con muchos datos</h2>
+  <p>
+    Los formularios y listados permiten buscar por código, nombre, carrera,
+    año, período, docente y estado. No hace falta memorizar códigos ni recorrer
+    listas completas.
+  </p>
+  <ul class="lista-ayuda">
+    <li>
+      Al elegir una materia se puede filtrar antes por carrera y año de plan.
+    </li>
+    <li>
+      Las listas de docentes, materias y carreras tienen buscador y muestran
+      primero los elementos seleccionados.
+    </li>
+    <li>
+      En los listados, los filtros se conservan al cambiar de página.
     </li>
   </ul>
 </div>
@@ -106,6 +169,11 @@
       días en el mismo formulario; se guardan como asignaciones separadas.
     </li>
     <li>
+      <strong>Eventos:</strong> cuando elegís Evento se ocultan los campos de
+      materia, comisión, cupo, auxiliar, promoción y nota. En su lugar se usa
+      el código o la descripción del evento.
+    </li>
+    <li>
       <strong>Excepciones:</strong> permiten cancelar o reubicar una ocurrencia
       puntual sin crear otra asignación.
     </li>
@@ -122,7 +190,8 @@
   <p>
     El calendario muestra las ocurrencias de cada asignación. Se puede navegar
     con los botones Día, Semana, Mes y Lista, elegir mes y año, y filtrar por
-    locación, período o clases sin aula.
+    carrera, año de plan, período, materia, docente, modalidad, tipo, locación
+    o clases sin aula.
   </p>
   <ul class="lista-ayuda">
     <li>
@@ -213,7 +282,8 @@
     <li>
       <strong>Reportes:</strong> generan una hoja por locación, una hoja de
       clases virtuales y un reporte por docente con materias, comisiones,
-      aulas, días, horarios y total de horas.
+      aulas, días, horarios y total de horas. Se pueden filtrar por carrera,
+      año de plan, tipo, modalidad y docente, y el reporte docente por carrera.
     </li>
     <li>
       <strong>Respaldos:</strong> se crean manualmente o de forma automática

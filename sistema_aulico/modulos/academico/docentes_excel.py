@@ -11,6 +11,16 @@ from sqlalchemy import func
 
 from core.utilidades import normalizar_texto
 from data.modelos import Carrera, Docente, Materia, db
+from modulos.academico.validaciones import (
+    error_email,
+    error_legajo,
+    error_nombre_docente,
+    error_telefono,
+    normalizar_email,
+    normalizar_legajo,
+    normalizar_nombre_docente,
+    normalizar_telefono,
+)
 
 T = TypeVar("T")
 
@@ -290,10 +300,10 @@ def _datos_fila_docente(
         return _leer_columna(fila, indices, nombre)
 
     return {
-        "nombre": _valor(leer("Nombre")),
-        "legajo": _valor(leer("Legajo")),
-        "email": _valor(leer("Email")),
-        "telefono": _valor(leer("Telefono")),
+        "nombre": normalizar_nombre_docente(_valor(leer("Nombre"))),
+        "legajo": normalizar_legajo(_valor(leer("Legajo"))),
+        "email": normalizar_email(_valor(leer("Email"))),
+        "telefono": normalizar_telefono(_valor(leer("Telefono"))),
         "activo": _activo(leer("Activo")),
         "observaciones": _valor(leer("Observaciones")),
         "carreras": _valor(leer("Carreras")),
@@ -315,9 +325,23 @@ def _aplicar_datos_docente(
         list: Nombres de carreras o materias no encontradas.
     """
     docente.nombre = datos["nombre"]
-    docente.legajo = datos["legajo"]
-    docente.email = datos["email"]
-    docente.telefono = datos["telefono"]
+    advertencias: list[str] = []
+    if datos["legajo"] is not None:
+        errorLegajo = error_legajo(datos["legajo"])
+        if errorLegajo:
+            advertencias.append(errorLegajo)
+        else:
+            docente.legajo = datos["legajo"]
+    errorEmail = error_email(datos["email"])
+    if errorEmail:
+        advertencias.append(errorEmail)
+    else:
+        docente.email = datos["email"]
+    errorTelefono = error_telefono(datos["telefono"])
+    if errorTelefono:
+        advertencias.append(errorTelefono)
+    else:
+        docente.telefono = datos["telefono"]
     docente.activo = datos["activo"]
     docente.observaciones = datos["observaciones"]
     carreras, carrerasFaltantes = _resolver_lista(
@@ -328,9 +352,9 @@ def _aplicar_datos_docente(
     )
     docente.carreras = carreras
     docente.materias = materias
-    advertencias = [
+    advertencias.extend(
         f"carrera no encontrada '{faltante}'." for faltante in carrerasFaltantes
-    ]
+    )
     advertencias.extend(
         f"materia no encontrada '{faltante}'." for faltante in materiasFaltantes
     )
@@ -392,6 +416,14 @@ def importar_planilla_docentes(ruta: str | Path) -> dict[str, Any]:
         datos = _datos_fila_docente(fila, indices)
         if not datos["nombre"]:
             continue
+        errorNombre = error_nombre_docente(datos["nombre"])
+        if errorNombre:
+            resumen["advertencias"].append(f"Fila {numeroFila}: {errorNombre}")
+            continue
+        errorLegajo = error_legajo(datos["legajo"])
+        if errorLegajo:
+            resumen["advertencias"].append(f"Fila {numeroFila}: {errorLegajo}")
+            datos["legajo"] = None
         filasProcesadas += 1
         docente, error = _docente_de_fila(datos, resumen)
         if error:

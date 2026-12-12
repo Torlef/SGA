@@ -74,6 +74,81 @@ class TestGenerarReporte:
         assert "al menos una locacion" in html.lower()
         assert Reporte.query.count() == 0
 
+    def test_genera_reporte_con_filtros_academicos(
+        self,
+        client,
+        monkeypatch,
+        tmp_path,
+        asignacion_ejemplo,
+        seed_data,
+        carrera_materia_periodo,
+    ):
+        from modulos.reportes import rutas
+
+        monkeypatch.setattr(rutas, "get_data_path", lambda: str(tmp_path))
+        periodo = carrera_materia_periodo["periodo"]
+        carrera = carrera_materia_periodo["carrera"]
+        locacion = seed_data["locaciones"][0]
+
+        response = client.post(
+            "/reportes/generar",
+            data={
+                "idPeriodo": str(periodo.idPeriodo),
+                "locaciones": [str(locacion.id_locacion)],
+                "carrera": str(carrera.idCarrera),
+                "tipo": "grado",
+                "modalidad": "presencial",
+            },
+        )
+
+        assert response.status_code == 302
+        assert Reporte.query.count() == 1
+
+    def test_listado_reportes_muestra_filtros_academicos(
+        self, client, seed_data
+    ):
+        html = client.get("/reportes").get_data(as_text=True)
+
+        for texto in (
+            'name="carrera"',
+            'name="anioPlan"',
+            'name="tipo"',
+            'name="modalidad"',
+            'name="docente"',
+        ):
+            assert texto in html
+
+    def test_reporte_docente_filtra_por_carrera(
+        self,
+        client,
+        monkeypatch,
+        tmp_path,
+        asignacion_ejemplo,
+        seed_data,
+        carrera_materia_periodo,
+    ):
+        from modulos.reportes import rutas
+
+        monkeypatch.setattr(rutas, "get_data_path", lambda: str(tmp_path))
+        periodo = carrera_materia_periodo["periodo"]
+        carrera = carrera_materia_periodo["carrera"]
+        materia = carrera_materia_periodo["materia"]
+        materia.anioPlan = 1
+        db.session.commit()
+
+        response = client.get(
+            "/reportes/docentes",
+            query_string={
+                "idPeriodo": periodo.idPeriodo,
+                "carrera": carrera.idCarrera,
+                "anioPlan": 1,
+                "tipo": "grado",
+            },
+        )
+
+        assert response.status_code == 200
+        assert "spreadsheetml" in response.headers["Content-Type"]
+
     def test_sin_datos_muestra_advertencia(
         self,
         client,

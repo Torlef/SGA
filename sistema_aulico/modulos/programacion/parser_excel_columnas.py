@@ -33,6 +33,21 @@ MINIMO_COINCIDENCIAS_ENCABEZADO = 4
 MINIMO_CELDAS_FILA = 2
 
 
+def es_planilla_docentes(hoja: Worksheet) -> bool:
+    """Indica si la primera fila parece una planilla de docentes.
+
+    Args:
+        hoja: Hoja de Excel a revisar.
+
+    Returns:
+        bool: ``True`` si tiene columnas de legajo, email y telefono.
+    """
+    columnas = {
+        normalizar_texto(str(celda.value)) for celda in hoja[1] if celda.value
+    }
+    return {"legajo", "email", "telefono"} <= columnas
+
+
 def mapear_columnas(filaHeaders: Iterable[object]) -> dict[str, int]:
     """Mapea las columnas del Excel a campos semanticos.
 

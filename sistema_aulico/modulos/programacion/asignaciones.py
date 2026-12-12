@@ -21,11 +21,16 @@ from core.constantes import (
     MODALIDADES_VALIDAS,
 )
 from core.utilidades import (
+    DatoInvalido,
     _entero_formulario,
     _entero_opcional,
+    _entero_requerido,
     _fecha_formulario,
     _fecha_opcional,
+    _hora_formulario,
     _texto_opcional,
+    hora_a_minutos,
+    normalizar_hora,
 )
 from data.modelos import (
     DIAS_SEMANA,
@@ -35,6 +40,7 @@ from data.modelos import (
     Equipamiento,
     db,
 )
+from modulos.academico.dictados import _vincular_dictado
 from modulos.programacion.logica import (
     deshacer_virtualizacion,
     horarios_se_superponen,
@@ -112,9 +118,9 @@ def _datos_formulario_asignacion() -> dict[str, Any]:
         diaSemana = fechaEvento.isoweekday()
         frecuenciaSemanas = 1
     else:
-        fechaInicio = _fecha_formulario("fecha_inicio")
-        fechaFin = _fecha_formulario("fecha_fin")
-        diaSemana = int(request.form["dia_semana"])
+        fechaInicio = _fecha_formulario("fecha_inicio", "La fecha de inicio")
+        fechaFin = _fecha_formulario("fecha_fin", "La fecha de fin")
+        diaSemana = _entero_requerido("dia_semana", "El día de la semana")
         frecuenciaSemanas = _entero_formulario("frecuencia_semanas") or 1
     modalidad = _modalidad_formulario(idAulaRaw)
     idAula = _entero_formulario("id_aula")
@@ -123,22 +129,25 @@ def _datos_formulario_asignacion() -> dict[str, Any]:
     idDocente = _entero_formulario("id_docente")
     promociona = _texto_opcional("promociona")
     nota = _texto_opcional("nota") if promociona == "SI" else None
-    return {
+    datos = {
         "id_aula": idAula,
         "id_docente": idDocente,
         "tipo_uso": tipoUso,
         "materia_codigo": _texto_opcional("materia_codigo"),
+        "idMateria": _entero_opcional(request.form.get("idMateria")),
         "evento_codigo": _texto_opcional("evento_codigo"),
         "docente_responsable": _nombre_docente_seleccionado(
             "id_docente", _texto_opcional("docente_responsable")
         ),
         "dia_semana": diaSemana,
-        "hora_inicio": request.form["hora_inicio"],
-        "hora_fin": request.form["hora_fin"],
+        "hora_inicio": _hora_formulario("hora_inicio"),
+        "hora_fin": _hora_formulario("hora_fin"),
         "fecha_inicio": fechaInicio,
         "fecha_fin": fechaFin,
         "idPeriodo": _entero_formulario("idPeriodo"),
-        "cantidad_asistentes": int(request.form["cantidad_asistentes"]),
+        "cantidad_asistentes": _entero_requerido(
+            "cantidad_asistentes", "La cantidad de asistentes"
+        ),
         "prioridad_secretaria": "prioridad_secretaria" in request.form,
         "linkVirtual": _texto_opcional("linkVirtual"),
         "cupo": _entero_opcional(request.form.get("cupo")),
@@ -152,6 +161,50 @@ def _datos_formulario_asignacion() -> dict[str, Any]:
         "tipoComision": _texto_opcional("tipoComision"),
         "dias_virtuales": _dias_virtuales_formulario(modalidad),
     }
+    if tipoUso == "evento":
+        datos.update(
+            {
+                "materia_codigo": None,
+                "tipoComision": None,
+                "cupo": None,
+                "auxiliar": None,
+                "promociona": None,
+                "nota": None,
+            }
+        )
+    else:
+        datos["evento_codigo"] = None
+    return datos
+
+
+def _horas_dia_extra(
+    inicio: str,
+    fin: str,
+    numero: int,
+) -> tuple[dict[str, str] | None, str | None]:
+    """Valida y normaliza las horas de un dia adicional.
+
+    Args:
+        inicio: Hora de inicio.
+        fin: Hora de fin.
+        numero: Numero de fila para el mensaje.
+
+    Returns:
+        tuple: Horas normalizadas o None, y mensaje de error o None.
+    """
+    horaInicio = normalizar_hora(inicio)
+    horaFin = normalizar_hora(fin)
+    if not (horaInicio and horaFin):
+        return None, (
+            f"Día adicional {numero}: las horas deben tener el formato "
+            "HH:MM (por ejemplo 08:30)."
+        )
+    if hora_a_minutos(horaFin) <= hora_a_minutos(horaInicio):
+        return None, (
+            f"Día adicional {numero}: la hora de fin debe ser posterior "
+            "a la de inicio."
+        )
+    return {"hora_inicio": horaInicio, "hora_fin": horaFin}, None
 
 
 def _normalizar_dia_extra(
@@ -181,19 +234,10 @@ def _normalizar_dia_extra(
         return None, f"Día adicional {numero}: el día no es válido."
     if diaSemana < 1 or diaSemana > DIAS_POR_SEMANA:
         return None, f"Día adicional {numero}: el día debe estar entre 1 y 7."
-    if fin <= inicio:
-        return None, (
-            f"Día adicional {numero}: la hora de fin debe ser posterior "
-            "a la de inicio."
-        )
-    return (
-        {
-            "dia_semana": diaSemana,
-            "hora_inicio": inicio,
-            "hora_fin": fin,
-        },
-        None,
-    )
+    horas, error = _horas_dia_extra(inicio, fin, numero)
+    if error:
+        return None, error
+    return {"dia_semana": diaSemana, **(horas or {})}, None
 
 
 def _leer_dias_extra() -> tuple[list[dict[str, Any]], list[str]]:
@@ -296,6 +340,26 @@ def _errores_entre_sesiones(
     return errores
 
 
+def _errores_sesiones_condicional(
+    datos: dict[str, Any],
+    extras: list[dict[str, Any]],
+    errores_previos: list[str],
+) -> list[str]:
+    """Valida entre sesiones solo si no hay errores previos.
+
+    Args:
+        datos: Datos de la sesion principal.
+        extras: Dias adicionales cargados.
+        errores_previos: Errores detectados antes de esta validacion.
+
+    Returns:
+        list: Errores bloqueantes, o lista vacia si ya habia errores.
+    """
+    if errores_previos:
+        return []
+    return _errores_entre_sesiones(datos, extras)
+
+
 PALABRAS_CAMPO_ASIGNACION = (
     ("dia adicional", ("dias_extra",)),
     ("dia", ("dia_semana",)),
@@ -352,6 +416,34 @@ def _errores_campos(
             for nombre in nombres:
                 campos.setdefault(nombre, mensaje)
     return campos
+
+
+def _formulario_dato_invalido(
+    error: DatoInvalido,
+    asignacion: Asignacion | None,
+) -> ResponseReturnValue:
+    """Repinta el formulario cuando un dato no se pudo interpretar.
+
+    Args:
+        error: Error de formato con mensaje para el usuario.
+        asignacion: Asignacion en edicion, o ``None`` para alta.
+
+    Returns:
+        ResponseReturnValue: Formulario con el error y los valores enviados.
+    """
+    mensaje = str(error)
+    contexto = _contexto_asignacion(
+        Aula.query.order_by(Aula.nombre).all(),
+        Equipamiento.query.order_by(Equipamiento.nombre).all(),
+        Docente.query.order_by(Docente.nombre).all(),
+        asignacion,
+        [],
+        valores=request.form,
+        extras=_dias_extra_formulario(),
+        errores=_errores_campos([mensaje]),
+        resumen=[mensaje],
+    )
+    return render_template("scheduling/asignacion_form.html", **contexto)
 
 
 def _crear_sesiones(
@@ -468,12 +560,15 @@ def nueva_asignacion() -> ResponseReturnValue:
             aulas, equipamientos, docentes, None, []
         )
         return render_template("scheduling/asignacion_form.html", **contexto)
-    datos = _datos_formulario_asignacion()
+    try:
+        datos = _datos_formulario_asignacion()
+    except DatoInvalido as error:
+        return _formulario_dato_invalido(error, None)
     extras, erroresExtras = _leer_dias_extra()
     requerimientos, errorEquipamiento = _leer_equipamientos_requeridos()
     errores = _errores_formulario_asignacion(datos, errorEquipamiento)
     errores.extend(erroresExtras)
-    errores.extend(_errores_entre_sesiones(datos, extras))
+    errores.extend(_errores_sesiones_condicional(datos, extras, errores))
     if errores:
         contexto = _contexto_asignacion(
             aulas,
@@ -504,6 +599,11 @@ def nueva_asignacion() -> ResponseReturnValue:
         )
         return render_template("scheduling/asignacion_form.html", **contexto)
     creadas = _crear_sesiones(datos, extras, requerimientos)
+    for creada in creadas:
+        _actualizar_materia(
+            creada, creada.materia_codigo, datos.get("idMateria")
+        )
+        _vincular_dictado(creada)
     db.session.commit()
     for advertencia in advertencias:
         flash(advertencia, "warning")
@@ -541,14 +641,18 @@ def editar_asignacion(id: int) -> ResponseReturnValue:
             _requerimientos_actuales(asig),
         )
         return render_template("scheduling/asignacion_form.html", **contexto)
-    datos = _datos_formulario_asignacion()
-    if "modalidad" not in request.form:
-        datos["modalidad"] = _modalidad_actual(asig)
+    try:
+        datos = _datos_formulario_asignacion()
+    except DatoInvalido as error:
+        return _formulario_dato_invalido(error, asig)
+    datos["modalidad"] = request.form.get("modalidad") or _modalidad_actual(
+        asig
+    )
     extras, erroresExtras = _leer_dias_extra()
     requerimientos, errorEquipamiento = _leer_equipamientos_requeridos()
     errores = _errores_formulario_asignacion(datos, errorEquipamiento)
     errores.extend(erroresExtras)
-    errores.extend(_errores_entre_sesiones(datos, extras))
+    errores.extend(_errores_sesiones_condicional(datos, extras, errores))
     if errores:
         contexto = _contexto_asignacion(
             aulas,
@@ -581,10 +685,15 @@ def editar_asignacion(id: int) -> ResponseReturnValue:
     for campo, valor in datos.items():
         setattr(asig, campo, valor)
     _actualizar_virtualizacion(asig, datos)
-    _actualizar_materia(asig, datos["materia_codigo"])
+    _actualizar_materia(asig, datos["materia_codigo"], datos.get("idMateria"))
+    _vincular_dictado(asig)
     _guardar_equipamientos_requeridos(id, requerimientos)
     for extra in extras:
-        _crear_asignacion_sesion({**datos, **extra}, requerimientos)
+        creada = _crear_asignacion_sesion({**datos, **extra}, requerimientos)
+        _actualizar_materia(
+            creada, creada.materia_codigo, datos.get("idMateria")
+        )
+        _vincular_dictado(creada)
     db.session.commit()
     for advertencia in advertencias:
         flash(advertencia, "warning")

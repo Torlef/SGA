@@ -17,6 +17,53 @@
           {% endfor %}
         </select>
       </div>
+      <div class="form-group">
+        <label for="reporte-carrera">Carrera</label>
+        <select name="carrera" id="reporte-carrera">
+          <option value="">Todas</option>
+          {% for carrera in carreras %}
+          <option value="{{ carrera.idCarrera }}">{{ carrera.nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="form-row-3">
+      <div class="form-group">
+        <label for="reporte-anio">Año de plan</label>
+        <select name="anioPlan" id="reporte-anio">
+          <option value="">Todos</option>
+          {% for anio in anios_plan %}
+          <option value="{{ anio }}">{{ anio }}º</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="reporte-tipo">Tipo de uso</label>
+        <select name="tipo" id="reporte-tipo">
+          <option value="">Todos</option>
+          <option value="grado">Grado</option>
+          <option value="posgrado">Posgrado</option>
+          <option value="evento">Evento</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="reporte-modalidad">Modalidad</label>
+        <select name="modalidad" id="reporte-modalidad">
+          <option value="">Todas</option>
+          <option value="presencial">Presencial</option>
+          <option value="virtual">Virtual</option>
+          <option value="hibrida">Híbrida</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label for="reporte-docente">Docente</label>
+      <select name="docente" id="reporte-docente">
+        <option value="">Todos</option>
+        {% for docente in docentes %}
+        <option value="{{ docente.id_docente }}">{{ docente.nombre }}</option>
+        {% endfor %}
+      </select>
     </div>
     <div class="form-group">
       <label>Locaciones (seleccionar una o varias)</label>
@@ -48,6 +95,35 @@
           {% for periodo in periodos %}
           <option value="{{ periodo.idPeriodo }}">{{ periodo.nombre }}</option>
           {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="reporte-docente-carrera">Carrera</label>
+        <select name="carrera" id="reporte-docente-carrera">
+          <option value="">Todas</option>
+          {% for carrera in carreras %}
+          <option value="{{ carrera.idCarrera }}">{{ carrera.nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="reporte-docente-anio">Año de plan</label>
+        <select name="anioPlan" id="reporte-docente-anio">
+          <option value="">Todos</option>
+          {% for anio in anios_plan %}
+          <option value="{{ anio }}">{{ anio }}º</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="reporte-docente-tipo">Tipo de uso</label>
+        <select name="tipo" id="reporte-docente-tipo">
+          <option value="">Todos</option>
+          <option value="grado">Grado</option>
+          <option value="posgrado">Posgrado</option>
+          <option value="evento">Evento</option>
         </select>
       </div>
     </div>

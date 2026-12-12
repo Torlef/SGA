@@ -82,7 +82,14 @@ sistema_aulico/
 ├── modulos/
 │   ├── __init__.py             # Registro de modulos de rutas
 │   ├── espacios/               # Locaciones, aulas, equipamientos y estados
-│   ├── academico/              # Carreras, materias, docentes y periodos
+│   ├── academico/              # Carreras, materias, dictados y docentes
+│   │   ├── academia.py          # Carreras, materias y periodos
+│   │   ├── dictados.py          # Dictados por materia, periodo y comision
+│   │   ├── docentes.py          # Docentes y auxiliares
+│   │   ├── docentes_excel.py    # Planilla de docentes
+│   │   ├── materias.py          # Reasignacion de materias
+│   │   ├── periodos.py          # Periodos academicos
+│   │   └── validaciones.py      # Validacion de codigos, legajos y contactos
 │   ├── programacion/           # Asignaciones, conflictos, calendario e importacion
 │   │   ├── logica.py           # Fachada de reglas
 │   │   ├── reglas/             # Reglas por dominio
@@ -107,7 +114,7 @@ sistema_aulico/
 │   ├── reporting/              # Reportes
 │   └── admin/                  # Panel, respaldos y ayuda
 ├── static/                     # Logo oficial UNRN y FullCalendar local
-├── tests/                      # Suite pytest
+├── tests/                      # Suite pytest y pruebas E2E
 ├── herramientas/               # Calidad, complejidad y nombres
 ├── dist/                       # Ejecutable compilado (onedir)
 │   └── SGA/
@@ -121,9 +128,9 @@ sistema_aulico/
 ## Funcionalidades principales
 
 - **CRUD completo:** Locaciones, aulas, equipamientos, docentes, asignaciones
-- **Asignaciones completas:** código, régimen, día, lugar, modalidad, aula, horario, período obligatorio, cupo, auxiliar, promoción, nota y docentes. Al elegir el período se completan las fechas del cuatrimestre y el código de materia tiene autocompletado. La base también exige un período para toda asignación.
+- **Asignaciones completas:** código, régimen, día, lugar, modalidad, aula, horario, período obligatorio, cupo, auxiliar, promoción, nota y docentes. Al elegir el período se completan las fechas del cuatrimestre. La materia se busca por código, nombre, carrera y año. El tipo Evento oculta los campos que no corresponden y puede no tener materia. En grado o posgrado se rechaza un código de materia inexistente. La base exige un período para toda asignación.
 - **RF-16 equipamiento requerido:** El formulario carga equipamiento y cantidad; avisa si el aula no lo tiene.
-- **Docentes:** Carreras, materias, aulas preferidas, disponibilidad y horarios preferidos. La disponibilidad bloquea choques del docente y advierte fuera de sus franjas.
+- **Docentes:** Nombre y apellido, legajo opcional de 1 a 5 números, carreras, materias, aulas preferidas, datos de contacto validados, disponibilidad y horarios preferidos. La disponibilidad bloquea choques del docente y advierte fuera de sus franjas.
 - **Acceso directo:** el sistema no pide inicio de sesión ni maneja cuentas; todas las secciones están disponibles al abrir la aplicación.
 - **Diagnóstico de datos:** Página con inconsistencias de horarios, aulas, colores, períodos y docentes.
 - **Respaldos:** Copia automática antes de borrar locaciones o aulas y al iniciar la aplicación cada 24 horas.
@@ -132,13 +139,15 @@ sistema_aulico/
 - **CRUD de carreras:** Crear, renombrar y eliminar carreras desde `/carreras`. Una carrera con materias no se puede eliminar: primero hay que reasignar sus materias.
 - **Bloqueo opcional de importación:** El preview permite bloquear la confirmación si hay conflictos de aula o docente. Sin el bloqueo, la importación sigue siendo aditiva.
 - **Aviso de archivo bloqueado:** Si el Excel está abierto en Excel o bloqueado por otro programa, la importación avisa y pide cerrarlo antes de reintentar.
-- **Reporte de carga docente:** `/reportes/docentes` genera un Excel con una hoja por docente, materias, comisiones, aulas, días, horarios y total de horas semanales.
+- **Reporte de carga docente:** `/reportes/docentes` genera un Excel con una hoja por docente, materias, comisiones, aulas, días, horarios y total de horas semanales; se puede acotar por carrera, año de plan y tipo. El reporte general también filtra por carrera, año de plan, tipo, modalidad y docente.
 - **Excepciones de la serie:** cada asignación recurrente permite cancelar o reubicar una fecha puntual sin crear otra asignación; el calendario y los conflictos respetan la excepción solo esa fecha.
 - **Operaciones masivas:** el listado de asignaciones permite mover a un aula, cambiar la modalidad o eliminar varias filas en lote, validando conflictos y sin aplicar cambios parciales.
-- **Filtros y orden:** asignaciones permite filtrar por carrera, docente, modalidad y período, y ordenar por día, materia, docente, aula o carrera conservando los filtros al paginar.
+- **Filtros y orden:** asignaciones permite filtrar por carrera, año de plan, materia, docente, modalidad, período y estado, y ordenar por día, materia, docente, aula o carrera conservando los filtros al paginar. Materias, docentes, carreras, aulas, calendario y conflictos tienen filtros equivalentes, con chips de filtros activos y contador de resultados.
+- **Búsqueda y selección:** selector de materias con búsqueda por código, nombre, carrera y año, materias recientes, listas múltiples con modal, estado vacío, foco contenido y paginación de materias. Las materias sin código se muestran como "Sin código" y se pueden seleccionar.
+- **Acciones masivas:** barra fija con contador y opción de seleccionar todo lo filtrado, no solo la página visible.
 - **Menú lateral desplegable:** Navegación agrupada en Espacios, Académico, Programación y Administración, con animación de apertura, soporte de teclado y modo off-canvas en pantallas chicas.
 - **Ayuda integrada:** Administración incluye una guía de uso general con inicio, espacios, académico, programación, calendario, diagnóstico, importación, reportes, respaldos y temas.
-- **Año de plan:** el listado de materias muestra una columna "Año plan" y permite filtrar por año.
+- **Año y período de la materia:** el editor y el listado muestran año de plan, cuatrimestre del plan y período habitual de dictado. Si una asignación usa otro período, se advierte como recursada.
 - **Modalidad por clase:** cada asignación se marca como presencial, virtual o híbrida. Solo la presencial bloquea el aula; virtual e híbrida pueden conservar un aula de referencia. Una materia híbrida puede combinar sesiones presenciales y virtuales en días distintos. Los reportes completos agregan una hoja "Virtuales".
 - **Carga de varias sesiones:** una pantalla permite cargar de una vez varias sesiones de la misma materia, con distinto día, horario, modalidad, aula, frecuencia y rango de fechas. Rechaza duplicados y superposiciones.
 - **Frecuencia de clases:** cada asignación puede repetirse cada 1, 2, 3 o 4 semanas.
@@ -146,10 +155,14 @@ sistema_aulico/
 - **Evento de un solo día:** los eventos pueden fijarse a una fecha específica y usar el aula elegida solo para ese día.
 - **Períodos automáticos:** el nombre se genera como `Anual 2025`, `1er cuatrimestre 2025` o `2do cuatrimestre 2025`; no se escribe a mano y se valida que no se repita el año/tipo.
 - **Docentes y auxiliares por materia:** cada materia separa docentes y auxiliares, con un máximo de 5 de cada uno y sin repetir la misma persona en ambos roles.
-- **Materias desde la carrera:** al crear o editar una carrera se pueden seleccionar sus materias; las que se desmarcan pasan a "Sin carrera".
+- **Materias y docentes desde la carrera:** al crear o editar una carrera se pueden seleccionar sus materias y docentes; las materias que se desmarcan pasan a "Sin carrera" y la relación con docentes se refleja en su formulario.
+- **Dictados:** cada materia puede tener una oferta por período y comisión, con docente, cupo y modalidad por defecto. Las asignaciones se vinculan al dictado y se puede propagar un cambio de docente, cupo o modalidad.
+- **Integridad de datos:** los códigos de materia y legajos docentes tienen índices únicos en la base; el diagnóstico y la normalización segura ayudan a mantenerlos. Las materias sin código se muestran como "Sin código", se pueden usar en asignaciones y quedan marcadas en el diagnóstico sin bloquear la carga.
+- **Tablas largas:** las tablas con scroll interno muestran un degradado y una flecha cuando quedan filas por ver.
 - **Aula extensible:** Hasta dos aulas adyacentes se desactivan mientras se usa el aula combinada. En el formulario se llama "Aula extensible" y las adyacentes solo aparecen al marcarla.
 - **Equipamientos:** El catálogo se puede ordenar por número o por nombre haciendo clic en los encabezados. Cada aula admite hasta 15 equipamientos distintos.
 - **Confirmaciones en pantalla:** Las acciones destructivas usan un cartel modal propio, no el `confirm()` del navegador.
+- **Errores de formulario:** Cada campo inválido se marca y el foco va al primer error.
 - **Selección múltiple con checkboxes:** Docentes, materias, carreras y aulas preferidas se eligen con casillas, no con listas grises de Ctrl+clic.
 - **Filtro "Solo sin aula":** muestra las clases virtuales o sin espacio físico asignado, con un interruptor visual y texto explicativo.
 - **Logo institucional:** el logo oficial de la UNRN se muestra arriba a la derecha y se adapta al tema oscuro; el pie del menú lleva el copyright.
@@ -159,7 +172,8 @@ sistema_aulico/
 - **Páginas de error:** Respuestas propias para 400, 403, 404, 413 y 500.
 - **Operación:** Servidor Waitress fuera de `--debug`, log rotativo `sga.log` y SQLite en modo WAL con claves foráneas y `busy_timeout`.
 - **Calendario mensual:** Vista interactiva con FullCalendar local, sin CDN, colores personalizables por materia o por asignación y eventos presenciales, virtuales e híbridos. Los selectores de mes y año están integrados en el título. Las clases sin aula se muestran como "Virtual (sin aula)" o "Sin aula". Incluye filtro "Solo sin aula" además del filtro por locación.
-- **Importacion desde Excel:** Parser flexible para 3 formatos (drag & drop) con deduplicacion automatica de asignaciones
+- **Importacion desde Excel:** Parser flexible para 3 formatos (drag & drop) con deduplicacion automatica de asignaciones. La planilla de docentes se importa desde `/docentes/planilla`, no desde esta pantalla.
+- **Validaciones del preview:** si falta el periodo no se puede confirmar, los codigos repetidos con nombres distintos se informan y las carreras no detectadas se avisan antes de importar.
 - **Carrera seleccionable al importar:** Usar la detectada, elegir una existente o "Sin carrera / Sin asignar"
 - **Cache del dashboard:** El conteo de conflictos se reutiliza 60 segundos y se invalida al guardar cambios
 - **Deteccion de conflictos:** Panel con conflictos en horarios y alternativas de reubicacion
@@ -210,6 +224,11 @@ El calendario muestra todas las asignaciones en una vista mensual interactiva. P
 El calendario detecta y muestra alertas visuales para:
 - **Errores de datos** (carteles rojos): Días de semana inválidos o fechas inconsistentes
 - **Conflictos de horarios** (carteles naranjas): Aulas con asignaciones que se superponen en fecha y hora
+
+### Entradas y fechas
+- Las horas se validan y normalizan a `HH:MM`; un valor como `9:00` se guarda como `09:00`.
+- Las fechas de una clase de grado o posgrado deben estar dentro del período cuando el período tiene fechas cargadas. Los eventos pueden quedar fuera.
+- Días, horas, fechas, IDs y cantidades mal formados se informan en el formulario y no generan error 500.
 
 ### Uso
 1. Ir a http://127.0.0.1:5000/calendario
@@ -295,7 +314,7 @@ El ejecutable se genera en `sistema_aulico/dist/SGA/`.
 El proyecto incluye una suite de tests con pytest que cubre:
 - **Parser de Excel:** Funciones puras de parseo y normalización
 - **Lógica de negocio:** Reglas de negocio (RN-01 a RN-09) y validaciones
-- **Modelos:** Los 16 modelos SQLAlchemy y sus métodos `to_dict()`
+- **Modelos:** Los 17 modelos SQLAlchemy y sus métodos `to_dict()`
 - **Rutas:** Cobertura HTTP de todas las rutas, incluidas acciones, validaciones y errores
 - **Reportes:** Generador de reportes Excel y sus rutas de generación y descarga
 - **Respaldos:** Creación, restauración y auditoría
@@ -337,6 +356,7 @@ tests/
 ├── test_advertencias_disponibilidad.py # Advertencias docentes
 ├── test_robustez.py               # Borrados, importacion, respaldos y CSRF
 ├── test_sesiones_multiples.py     # Sesiones, frecuencias y periodos
+├── test_validacion_entradas.py    # Horas, fechas y entradas mal formadas
 ├── test_eventos.py                # Eventos con fecha especifica
 ├── test_interfaz.py               # Formularios, menu y filtros renderizados
 ├── test_endpoints.py              # Estabilidad de endpoints
@@ -366,7 +386,7 @@ tests/
 
 Los tests usan SQLite en memoria para ejecutarse de forma aislada y rápida, sin afectar la base de datos de desarrollo. Los archivos temporales de importación, reportes y respaldos se crean en directorios de pytest (`tmp_path`), nunca en los directorios reales del proyecto.
 
-**Total: 862 tests**
+**Total: 1016 tests**
 
 La cobertura se mide con `pytest-cov` sobre `app`, `core`, `data` y `modulos`.
 La corrida completa exige un mínimo de 100 %:

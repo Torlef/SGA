@@ -22,6 +22,12 @@
 </div>
 {% endmacro %}
 
+{% macro resumen_filtros(total=None) %}
+<div class="chips-filtros" data-resumen-filtros
+     data-total="{{ total if total is not none else '' }}"
+     aria-live="polite"></div>
+{% endmacro %}
+
 {% macro controles_paginacion(pagina) %}
 {% if pagina.pages > 1 %}
 <div class="filtros filtros-centrados">

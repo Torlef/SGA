@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina, resumen_errores, error_campo %}
+{% block title %}{{ 'Editar' if dictado else 'Nuevo' }} Dictado{% endblock %}
+{% block content %}
+{{ encabezado_pagina(('Editar' if dictado else 'Nuevo') ~ ' Dictado') }}
+
+<div class="card card-amplia">
+  <form method="POST">
+    {{ resumen_errores(errores_resumen) }}
+    <div class="form-row">
+      <div class="form-group">
+        <label for="dictado-materia">Materia *</label>
+        <select name="idMateria" id="dictado-materia" required>
+          <option value="">Seleccionar materia...</option>
+          {% for materia in materias %}
+          <option value="{{ materia.idMateria }}" {{ 'selected' if dictado and dictado.idMateria == materia.idMateria }}>{{ materia.codigoSiu or 'Sin código' }} - {{ materia.nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="dictado-periodo">Período *</label>
+        <select name="idPeriodo" id="dictado-periodo" required>
+          <option value="">Seleccionar período...</option>
+          {% for periodo in periodos %}
+          <option value="{{ periodo.idPeriodo }}" {{ 'selected' if dictado and dictado.idPeriodo == periodo.idPeriodo }}>{{ periodo.nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="form-row-3">
+      <div class="form-group">
+        <label for="dictado-comision">Comisión *</label>
+        <input type="text" name="comision" id="dictado-comision" maxlength="50"
+               value="{{ dictado.comision if dictado else 'Única' }}"
+               placeholder="Ej: A, B, Única">
+        <small class="texto-suave">Identifica la oferta dentro del período.</small>
+      </div>
+      <div class="form-group">
+        <label for="dictado-cupo">Cupo</label>
+        <input type="number" name="cupo" id="dictado-cupo" min="1"
+               max="{{ cupo_maximo }}"
+               value="{{ dictado.cupo if dictado and dictado.cupo else '' }}"
+               placeholder="Opcional">
+      </div>
+      <div class="form-group">
+        <label for="dictado-modalidad">Modalidad *</label>
+        <select name="modalidad" id="dictado-modalidad" required>
+          <option value="presencial" {{ 'selected' if not dictado or dictado.modalidad == 'presencial' }}>Presencial</option>
+          <option value="virtual" {{ 'selected' if dictado and dictado.modalidad == 'virtual' }}>Virtual</option>
+          <option value="hibrida" {{ 'selected' if dictado and dictado.modalidad == 'hibrida' }}>Híbrida</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label for="dictado-docente">Docente responsable</label>
+        <select name="id_docente" id="dictado-docente">
+          <option value="">Sin asignar</option>
+          {% for docente in docentes %}
+          <option value="{{ docente.id_docente }}" {{ 'selected' if dictado and dictado.id_docente == docente.id_docente }}>{{ docente.nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="dictado-auxiliar">Auxiliar</label>
+        <select name="id_auxiliar" id="dictado-auxiliar">
+          <option value="">Sin asignar</option>
+          {% for docente in docentes %}
+          <option value="{{ docente.id_docente }}" {{ 'selected' if dictado and dictado.id_auxiliar == docente.id_docente }}>{{ docente.nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="dictado-observaciones">Observaciones</label>
+      <textarea name="observaciones" id="dictado-observaciones" rows="2"
+                placeholder="Notas sobre la comisión">{{ dictado.observaciones if dictado and dictado.observaciones else '' }}</textarea>
+    </div>
+
+    <div class="form-group">
+      <label class="fila-compacta">
+        <input type="checkbox" name="activo" class="ancho-auto"
+               {{ 'checked' if not dictado or dictado.activo }}>
+        Dictado activo
+      </label>
+    </div>
+
+    {% if dictado %}
+    <fieldset class="seccion-plegable">
+      <legend>Actualizar asignaciones del dictado</legend>
+      <p class="texto-ayuda">
+        Si cambiás el docente, el cupo o la modalidad, podés aplicarlo a todas
+        las clases de este dictado.
+      </p>
+      <label class="fila-compacta">
+        <input type="checkbox" name="propagar_docente" class="ancho-auto">
+        Propagar docente responsable
+      </label>
+      <label class="fila-compacta">
+        <input type="checkbox" name="propagar_cupo" class="ancho-auto">
+        Propagar cupo
+      </label>
+      <label class="fila-compacta">
+        <input type="checkbox" name="propagar_modalidad" class="ancho-auto">
+        Propagar modalidad
+      </label>
+    </fieldset>
+    {% endif %}
+
+    <div class="acciones">
+      <button type="submit" class="btn btn-primary">{{ 'Guardar cambios' if dictado else 'Crear dictado' }}</button>
+      <a href="{{ url_for('main.dictados') }}" class="btn btn-secondary">Cancelar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

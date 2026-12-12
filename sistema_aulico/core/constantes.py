@@ -7,6 +7,14 @@ VERSION_PRODUCTO = "1.0.0"
 TIPOS_USO_VALIDOS = {"grado", "posgrado", "evento"}
 MODALIDADES_VALIDAS = {"presencial", "virtual", "hibrida"}
 CUPO_MAXIMO = 200
+ANIO_PLAN_MIN = 1
+ANIO_PLAN_MAX = 10
+CUATRIMESTRES_PLAN = {0, 1, 2}
+ETIQUETAS_CUATRIMESTRE_PLAN = {
+    0: "Anual",
+    1: "1er cuatrimestre",
+    2: "2do cuatrimestre",
+}
 DIAS_POR_SEMANA = 7
 SEGUNDOS_POR_HORA = 3600
 MINUTOS_POR_HORA = 60

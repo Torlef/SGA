@@ -286,7 +286,7 @@ def test_diagnostico_lista_materias_sin_asignaciones(
 ):
     carrera = carrera_materia_periodo["carrera"]
     materia = Materia(
-        codigoSiu="SINASIG",
+        codigoSiu="SIN101",
         nombre="Materia Sin Asignaciones",
         idCarrera=carrera.idCarrera,
         modalidad="virtual",
@@ -297,7 +297,7 @@ def test_diagnostico_lista_materias_sin_asignaciones(
     html = client.get("/diagnostico").get_data(as_text=True)
 
     assert "Materias sin asignaciones" in html
-    assert "SINASIG" in html
+    assert "SIN101" in html
 
 
 def test_crear_respaldo_de_base(app, monkeypatch, tmp_path):
@@ -519,7 +519,7 @@ def test_reporte_por_locacion_incluye_hoja_virtuales(
     virtual = Asignacion(
         id_aula=None,
         tipo_uso="grado",
-        materia_codigo="VIRT01",
+        materia_codigo="VIR101",
         dia_semana=2,
         hora_inicio="14:00",
         hora_fin="16:00",
@@ -778,7 +778,7 @@ def test_importar_preview_detecta_conflictos(
             },
             "materias": [
                 {
-                    "codigoSiu": "CONF01",
+                    "codigoSiu": "CON101",
                     "nombre": "Materia Conflictiva",
                     "regimen": "cuatrimestral",
                     "anioPlan": 1,
@@ -812,6 +812,10 @@ def test_importar_preview_detecta_conflictos(
     assert response.status_code == 200
     assert "Conflictos detectados" in html
     assert "choca" in html
+    assert 'id="tabla-comisiones"' in html
+    assert 'id="filtro-comisiones"' in html
+    assert 'data-materia="Materia Conflictiva"' in html
+    assert "comisiones visibles" in html
 
 
 def test_reporte_completo_agrega_hoja_virtuales(
@@ -873,6 +877,7 @@ def test_rechaza_cupo_de_asignacion_mayor_a_200(
     aula = aula_con_equipamiento["aula"]
     carrera = carrera_materia_periodo["carrera"]
     periodo = carrera_materia_periodo["periodo"]
+    materia = carrera_materia_periodo["materia"]
     antes = Asignacion.query.count()
 
     response = client.post(
@@ -880,7 +885,7 @@ def test_rechaza_cupo_de_asignacion_mayor_a_200(
         data={
             "id_aula": str(aula.id_aula),
             "tipo_uso": "grado",
-            "materia_codigo": "CUPO03",
+            "materia_codigo": materia.codigoSiu,
             "dia_semana": "1",
             "hora_inicio": "10:00",
             "hora_fin": "12:00",
@@ -905,13 +910,14 @@ def test_asignacion_guarda_equipamiento_requerido(
     equipamiento = seed_data["equipamientos"][1]
     carrera = carrera_materia_periodo["carrera"]
     periodo = carrera_materia_periodo["periodo"]
+    materia = carrera_materia_periodo["materia"]
 
     response = client.post(
         "/asignaciones/nueva",
         data={
             "id_aula": str(aula.id_aula),
             "tipo_uso": "grado",
-            "materia_codigo": "EQP01",
+            "materia_codigo": materia.codigoSiu,
             "dia_semana": "1",
             "hora_inicio": "10:00",
             "hora_fin": "12:00",
@@ -926,7 +932,9 @@ def test_asignacion_guarda_equipamiento_requerido(
     )
 
     assert response.status_code == 302
-    asignacion = Asignacion.query.filter_by(materia_codigo="EQP01").one()
+    asignacion = Asignacion.query.filter_by(
+        materia_codigo=materia.codigoSiu
+    ).one()
     requerimiento = AsignacionEquipamientoRequerido.query.filter_by(
         id_asignacion=asignacion.id_asignacion
     ).one()
@@ -964,13 +972,14 @@ def test_rechaza_cantidad_de_equipamiento_invalida(
     equipamiento = seed_data["equipamientos"][0]
     carrera = carrera_materia_periodo["carrera"]
     periodo = carrera_materia_periodo["periodo"]
+    materia = carrera_materia_periodo["materia"]
 
     response = client.post(
         "/asignaciones/nueva",
         data={
             "id_aula": str(aula.id_aula),
             "tipo_uso": "grado",
-            "materia_codigo": "EQP02",
+            "materia_codigo": materia.codigoSiu,
             "dia_semana": "1",
             "hora_inicio": "10:00",
             "hora_fin": "12:00",
@@ -985,7 +994,10 @@ def test_rechaza_cantidad_de_equipamiento_invalida(
     )
 
     assert response.status_code == 200
-    assert Asignacion.query.filter_by(materia_codigo="EQP02").first() is None
+    assert (
+        Asignacion.query.filter_by(materia_codigo=materia.codigoSiu).first()
+        is None
+    )
     assert "cantidad" in response.get_data(as_text=True).lower()
 
 
@@ -995,6 +1007,7 @@ def test_modalidad_virtual_no_bloquea_aula_real(
     aula = aula_con_equipamiento["aula"]
     carrera = carrera_materia_periodo["carrera"]
     periodo = carrera_materia_periodo["periodo"]
+    materia = carrera_materia_periodo["materia"]
 
     db.session.add(
         Asignacion(
@@ -1018,7 +1031,7 @@ def test_modalidad_virtual_no_bloquea_aula_real(
             "id_aula": str(aula.id_aula),
             "tipo_uso": "grado",
             "modalidad": "virtual",
-            "materia_codigo": "VIRT04",
+            "materia_codigo": materia.codigoSiu,
             "dia_semana": "1",
             "hora_inicio": "10:00",
             "hora_fin": "12:00",
@@ -1035,7 +1048,7 @@ def test_modalidad_virtual_no_bloquea_aula_real(
     )
 
     assert response.status_code == 302
-    virtual = Asignacion.query.filter_by(materia_codigo="VIRT04").one()
+    virtual = Asignacion.query.filter_by(materia_codigo=materia.codigoSiu).one()
     assert virtual.virtualizada is True
     assert virtual.modalidad == "virtual"
     assert virtual.cupo == 35

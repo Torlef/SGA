@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from data.modelos_academicos import (
     Carrera,
+    DictadoMateria,
     DisponibilidadDocente,
     Docente,
     DocenteHorarioPreferido,
@@ -52,6 +53,7 @@ __all__ = [
     "AsignacionEquipamientoRequerido",
     "Carrera",
     "Materia",
+    "DictadoMateria",
     "Periodo",
     "docente_materia",
     "materia_auxiliar",

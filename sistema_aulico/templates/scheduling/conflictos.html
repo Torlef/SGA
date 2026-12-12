@@ -1,13 +1,42 @@
 {% extends "base.html" %}
-{% from "_macros.html" import selector_periodo, encabezado_pagina, estado_vacio %}
+{% from "_macros.html" import selector_periodo, encabezado_pagina, estado_vacio, resumen_filtros %}
 {% block title %}Conflictos en Horarios{% endblock %}
 {% block content %}
 {{ encabezado_pagina('Conflictos en Horarios') }}
 
 <form method="GET" class="filtros">
   {{ selector_periodo(periodos, filtroPeriodo) }}
+  <div class="form-group">
+    <label for="filtro-conflicto-carrera">Carrera</label>
+    <select name="carrera" id="filtro-conflicto-carrera" data-auto-submit>
+      <option value="">Todas</option>
+      {% for carrera in carreras %}
+      <option value="{{ carrera.idCarrera }}" {{ 'selected' if filtroCarrera == carrera.idCarrera }}>{{ carrera.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label for="filtro-conflicto-tipo">Tipo</label>
+    <select name="tipo" id="filtro-conflicto-tipo" data-auto-submit>
+      <option value="">Todos</option>
+      <option value="grado" {{ 'selected' if filtroTipo == 'grado' }}>Grado</option>
+      <option value="posgrado" {{ 'selected' if filtroTipo == 'posgrado' }}>Posgrado</option>
+      <option value="evento" {{ 'selected' if filtroTipo == 'evento' }}>Evento</option>
+    </select>
+  </div>
+  <div class="form-group">
+    <label for="filtro-conflicto-modalidad">Modalidad</label>
+    <select name="modalidad" id="filtro-conflicto-modalidad" data-auto-submit>
+      <option value="">Todas</option>
+      <option value="presencial" {{ 'selected' if filtroModalidad == 'presencial' }}>Presencial</option>
+      <option value="virtual" {{ 'selected' if filtroModalidad == 'virtual' }}>Virtual</option>
+      <option value="hibrida" {{ 'selected' if filtroModalidad == 'hibrida' }}>Híbrida</option>
+    </select>
+  </div>
   <a href="{{ url_for('main.conflictos') }}" class="btn btn-secondary">Limpiar</a>
 </form>
+
+{{ resumen_filtros(total) }}
 
 {% if advertencias_disponibilidad %}
 <div class="card borde-warning separacion-inferior-amplia">

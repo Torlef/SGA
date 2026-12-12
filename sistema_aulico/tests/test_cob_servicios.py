@@ -131,7 +131,7 @@ def test_color_texto_contraste_usa_claro_si_el_color_no_es_valido():
 def test_generar_planilla_con_docente(app, carrera_materia_periodo):
     carrera = carrera_materia_periodo["carrera"]
     materia = carrera_materia_periodo["materia"]
-    docente = Docente(nombre="Ana", legajo="L-001", activo=True)
+    docente = Docente(nombre="Ana", legajo="1001", activo=True)
     docente.carreras = [carrera]
     docente.materias = [materia]
     db.session.add(docente)
@@ -140,7 +140,7 @@ def test_generar_planilla_con_docente(app, carrera_materia_periodo):
     libro = generar_planilla_docentes([docente])
     hoja = libro.active
     assert hoja["A2"].value == "Ana"
-    assert hoja["B2"].value == "L-001"
+    assert hoja["B2"].value == "1001"
     assert hoja["G2"].value == carrera.nombre
     assert hoja["H2"].value == materia.codigoSiu
 
@@ -159,13 +159,13 @@ def test_buscar_materia_por_nombre_y_vacio(app, carrera_materia_periodo):
 
 
 def test_docente_por_legajo_conflicto(app):
-    docente = Docente(nombre="Ana", legajo="L-001", activo=True)
+    docente = Docente(nombre="Ana", legajo="1001", activo=True)
     db.session.add(docente)
     db.session.commit()
 
-    encontrado, error = _docente_por_legajo("Ana", "L-002")
+    encontrado, error = _docente_por_legajo("Ana", "1002")
     assert encontrado is None
-    assert "L-001" in error
+    assert "1001" in error
 
     encontrado, error = _docente_por_legajo("Ana", "")
     assert encontrado is docente
@@ -248,14 +248,14 @@ def test_fusionar_conserva_cupo_y_color(app):
     db.session.add_all([origen_carrera, destino_carrera])
     db.session.commit()
     origen = Materia(
-        codigoSiu="B1",
+        codigoSiu="B1001",
         nombre="Materia origen",
         idCarrera=origen_carrera.idCarrera,
         cupo=50,
         color="#112233",
     )
     destino = Materia(
-        codigoSiu="B1",
+        codigoSiu="B1001",
         nombre="Materia destino",
         idCarrera=destino_carrera.idCarrera,
         cupo=10,
@@ -316,8 +316,10 @@ def test_leer_datos_materia_sin_codigo():
 
 
 def test_leer_datos_materia_sin_nombre():
-    resultado = _leer_datos_materia(["B1", None], {"codigo": 0, "materia": 1})
-    assert resultado == ("B1", None, None, "cuatrimestral")
+    resultado = _leer_datos_materia(
+        ["B1001", None], {"codigo": 0, "materia": 1}
+    )
+    assert resultado == ("B1001", None, None, "cuatrimestral")
 
 
 def test_leer_horario_sin_valor():
@@ -362,15 +364,15 @@ def test_parsear_excel_recorre_filas_especiales(tmp_path):
         [None, None, None, None, None],
         ["Codigo Materia", "Dia"],
         [None, None, "lunes", "10 a 12", None],
-        ["B1", "Materia uno", None, None, None],
-        ["B1", "Materia uno", "lunes", "10 a 12", "Aula 1"],
+        ["B1001", "Materia uno", None, None, None],
+        ["B1001", "Materia uno", "lunes", "10 a 12", "Aula 1"],
     ]
     ruta = _guardar_excel(tmp_path, filas)
 
     resultado = parsear_excel(ruta)
     assert len(resultado["materias"]) == 1
     materia = resultado["materias"][0]
-    assert materia["codigoSiu"] == "B1"
+    assert materia["codigoSiu"] == "B1001"
     assert len(materia["comisiones"]) == 1
 
 

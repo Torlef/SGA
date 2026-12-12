@@ -26,7 +26,7 @@ class TestEditorMaterias:
         carrera = carrera_materia_periodo["carrera"]
         db.session.add(
             Materia(
-                codigoSiu="ANIO1",
+                codigoSiu="ANI101",
                 nombre="Materia de Primer Año",
                 idCarrera=carrera.idCarrera,
                 modalidad="presencial",
@@ -35,7 +35,7 @@ class TestEditorMaterias:
         )
         db.session.add(
             Materia(
-                codigoSiu="ANIO2",
+                codigoSiu="ANI102",
                 nombre="Materia de Segundo Año",
                 idCarrera=carrera.idCarrera,
                 modalidad="presencial",
@@ -46,8 +46,8 @@ class TestEditorMaterias:
 
         html = client.get("/materias?anioPlan=1").get_data(as_text=True)
 
-        assert "ANIO1" in html
-        assert "ANIO2" not in html
+        assert "ANI101" in html
+        assert "ANI102" not in html
         assert "Año plan" in html
 
     def test_crear_materia_con_carrera_y_docentes(
@@ -103,7 +103,7 @@ class TestEditorMaterias:
         response = client.post(
             "/materias/nueva",
             data={
-                "codigoSiu": "OTRO101",
+                "codigoSiu": "OTR101",
                 "nombre": materia.nombre,
                 "idCarrera": str(carrera.idCarrera),
                 "regimen": "cuatrimestral",
@@ -113,7 +113,7 @@ class TestEditorMaterias:
 
         assert response.status_code == 200
         assert "nombre" in response.get_data(as_text=True).lower()
-        assert Materia.query.filter_by(codigoSiu="OTRO101").first() is None
+        assert Materia.query.filter_by(codigoSiu="OTR101").first() is None
 
     def test_crear_materia_con_cupo(
         self, client, seed_data, carrera_materia_periodo
@@ -123,7 +123,7 @@ class TestEditorMaterias:
         response = client.post(
             "/materias/nueva",
             data={
-                "codigoSiu": "CUPO01",
+                "codigoSiu": "CUP101",
                 "nombre": "Materia con Cupo",
                 "idCarrera": str(carrera.idCarrera),
                 "regimen": "cuatrimestral",
@@ -133,7 +133,7 @@ class TestEditorMaterias:
         )
 
         assert response.status_code == 302
-        assert Materia.query.filter_by(codigoSiu="CUPO01").one().cupo == 150
+        assert Materia.query.filter_by(codigoSiu="CUP101").one().cupo == 150
 
     def test_rechaza_cupo_mayor_a_200(
         self, client, seed_data, carrera_materia_periodo
@@ -143,7 +143,7 @@ class TestEditorMaterias:
         response = client.post(
             "/materias/nueva",
             data={
-                "codigoSiu": "CUPO02",
+                "codigoSiu": "CUP102",
                 "nombre": "Materia Cupo Excedido",
                 "idCarrera": str(carrera.idCarrera),
                 "regimen": "cuatrimestral",
@@ -154,7 +154,7 @@ class TestEditorMaterias:
 
         assert response.status_code == 200
         assert "cupo" in response.get_data(as_text=True).lower()
-        assert Materia.query.filter_by(codigoSiu="CUPO02").first() is None
+        assert Materia.query.filter_by(codigoSiu="CUP102").first() is None
 
     def test_crear_materia_virtual_se_muestra_en_el_listado(
         self, client, seed_data, carrera_materia_periodo
@@ -164,7 +164,7 @@ class TestEditorMaterias:
         response = client.post(
             "/materias/nueva",
             data={
-                "codigoSiu": "VIRT01",
+                "codigoSiu": "VIR101",
                 "nombre": "Materia Virtual",
                 "idCarrera": str(carrera.idCarrera),
                 "regimen": "cuatrimestral",
@@ -173,7 +173,7 @@ class TestEditorMaterias:
         )
 
         assert response.status_code == 302
-        materia = Materia.query.filter_by(codigoSiu="VIRT01").one()
+        materia = Materia.query.filter_by(codigoSiu="VIR101").one()
         assert materia.modalidad == "virtual"
         assert materia.esVirtual is True
         listado = client.get("/materias").get_data(as_text=True)
@@ -187,7 +187,7 @@ class TestEditorMaterias:
         response = client.post(
             "/materias/nueva",
             data={
-                "codigoSiu": "HIB01",
+                "codigoSiu": "HIB101",
                 "nombre": "Materia Híbrida",
                 "idCarrera": str(carrera.idCarrera),
                 "regimen": "cuatrimestral",
@@ -196,7 +196,7 @@ class TestEditorMaterias:
         )
 
         assert response.status_code == 302
-        materia = Materia.query.filter_by(codigoSiu="HIB01").one()
+        materia = Materia.query.filter_by(codigoSiu="HIB101").one()
         assert materia.modalidad == "hibrida"
         assert materia.esVirtual is False
         listado = client.get("/materias").get_data(as_text=True)
@@ -210,7 +210,7 @@ class TestEditorMaterias:
         response = client.post(
             "/materias/nueva",
             data={
-                "codigoSiu": "SINMOD",
+                "codigoSiu": "SIN102",
                 "nombre": "Materia Sin Modalidad",
                 "idCarrera": str(carrera.idCarrera),
                 "regimen": "cuatrimestral",
@@ -219,7 +219,7 @@ class TestEditorMaterias:
 
         assert response.status_code == 200
         assert "modalidad" in response.get_data(as_text=True).lower()
-        assert Materia.query.filter_by(codigoSiu="SINMOD").first() is None
+        assert Materia.query.filter_by(codigoSiu="SIN102").first() is None
 
     def test_editar_materia_cambia_modalidad(
         self, client, seed_data, carrera_materia_periodo
@@ -263,7 +263,7 @@ class TestEditorMaterias:
         response = client.post(
             f"/materias/{materia.idMateria}/editar",
             data={
-                "codigoSiu": "EDIT101",
+                "codigoSiu": "EDI101",
                 "nombre": "Materia Editada",
                 "idCarrera": str(otra_carrera.idCarrera),
                 "regimen": "anual",
@@ -274,7 +274,7 @@ class TestEditorMaterias:
 
         assert response.status_code == 302
         actualizada = db.session.get(Materia, materia.idMateria)
-        assert actualizada.codigoSiu == "EDIT101"
+        assert actualizada.codigoSiu == "EDI101"
         assert actualizada.nombre == "Materia Editada"
         assert actualizada.idCarrera == otra_carrera.idCarrera
         assert actualizada.regimen == "anual"
@@ -285,7 +285,7 @@ class TestEditorMaterias:
         asignacion = db.session.get(
             Asignacion, asignacion_ejemplo.id_asignacion
         )
-        assert asignacion.materia_codigo == "EDIT101"
+        assert asignacion.materia_codigo == "EDI101"
         assert asignacion.idCarrera == otra_carrera.idCarrera
 
     def test_formulario_materia_muestra_selector_de_color(
@@ -320,7 +320,7 @@ class TestEditorMaterias:
         response = client.post(
             "/materias/nueva",
             data={
-                "codigoSiu": "COLOR1",
+                "codigoSiu": "COL101",
                 "nombre": "Materia con color",
                 "idCarrera": str(carrera.idCarrera),
                 "regimen": "cuatrimestral",
@@ -330,7 +330,7 @@ class TestEditorMaterias:
         )
 
         assert response.status_code == 302
-        materia = Materia.query.filter_by(codigoSiu="COLOR1").one()
+        materia = Materia.query.filter_by(codigoSiu="COL101").one()
         assert materia.color == "#123456"
 
     def test_crear_materia_sin_color_genera_hex(
@@ -341,7 +341,7 @@ class TestEditorMaterias:
         response = client.post(
             "/materias/nueva",
             data={
-                "codigoSiu": "COLOR2",
+                "codigoSiu": "COL102",
                 "nombre": "Materia sin color",
                 "idCarrera": str(carrera.idCarrera),
                 "regimen": "cuatrimestral",
@@ -350,7 +350,7 @@ class TestEditorMaterias:
         )
 
         assert response.status_code == 302
-        materia = Materia.query.filter_by(codigoSiu="COLOR2").one()
+        materia = Materia.query.filter_by(codigoSiu="COL102").one()
         assert materia.color.startswith("#")
         assert len(materia.color) == 7
 
@@ -362,7 +362,7 @@ class TestEditorMaterias:
         response = client.post(
             "/materias/nueva",
             data={
-                "codigoSiu": "COLOR3",
+                "codigoSiu": "COL103",
                 "nombre": "Materia color inválido",
                 "idCarrera": str(carrera.idCarrera),
                 "regimen": "cuatrimestral",
@@ -373,7 +373,7 @@ class TestEditorMaterias:
 
         assert response.status_code == 200
         assert "hexadecimal" in response.get_data(as_text=True).lower()
-        assert Materia.query.filter_by(codigoSiu="COLOR3").first() is None
+        assert Materia.query.filter_by(codigoSiu="COL103").first() is None
 
     def test_editar_materia_guarda_color(
         self, client, seed_data, carrera_materia_periodo

@@ -32,6 +32,18 @@ from data.modelos import (
     db,
 )
 from data.respaldos import _crear_respaldo
+from modulos.academico.validaciones import (
+    error_codigo_materia,
+    error_email,
+    error_legajo,
+    error_nombre_docente,
+    error_telefono,
+    normalizar_codigo_materia,
+    normalizar_email,
+    normalizar_legajo,
+    normalizar_nombre_docente,
+    normalizar_telefono,
+)
 
 
 def _locaciones_por_id() -> dict[int, Locacion]:
@@ -221,6 +233,102 @@ def _virtuales_sin_link() -> list[Asignacion]:
     ).all()
 
 
+def _academico_invalido() -> dict[str, list[Any]]:
+    """Lista datos academicos que no cumplen las validaciones actuales.
+
+    Returns:
+        dict: Listas de materias, docentes y asignaciones a revisar.
+    """
+    materias = Materia.query.all()
+    docentes = Docente.query.all()
+    return {
+        "codigos": [
+            materia
+            for materia in materias
+            if error_codigo_materia(
+                normalizar_codigo_materia(materia.codigoSiu)
+            )
+            and materia.codigoSiu
+        ],
+        "sin_codigo": [
+            materia for materia in materias if not materia.codigoSiu
+        ],
+        "sin_plan": [
+            materia for materia in materias if materia.anioPlan is None
+        ],
+        "sin_periodo": [
+            materia for materia in materias if materia.idPeriodoDictado is None
+        ],
+        "nombres": [
+            docente
+            for docente in docentes
+            if error_nombre_docente(docente.nombre)
+        ],
+        "legajos": [
+            docente for docente in docentes if error_legajo(docente.legajo)
+        ],
+        "emails": [
+            docente for docente in docentes if error_email(docente.email)
+        ],
+        "telefonos": [
+            docente for docente in docentes if error_telefono(docente.telefono)
+        ],
+        "asignaciones_sin_carrera": Asignacion.query.filter(
+            Asignacion.idCarrera.is_(None),
+            Asignacion.tipo_uso != "evento",
+        ).all(),
+    }
+
+
+def _normalizar_academico() -> int:
+    """Normaliza espacios, mayúsculas y correos de materias y docentes.
+
+    Returns:
+        int: Cantidad de campos modificados.
+    """
+    cambios = 0
+    for materia in Materia.query.all():
+        codigo = normalizar_codigo_materia(materia.codigoSiu)
+        nombre = " ".join((materia.nombre or "").split())
+        if codigo != materia.codigoSiu:
+            materia.codigoSiu = codigo
+            cambios += 1
+        if nombre != materia.nombre:
+            materia.nombre = nombre
+            cambios += 1
+    for docente in Docente.query.all():
+        valores = {
+            "nombre": normalizar_nombre_docente(docente.nombre),
+            "email": normalizar_email(docente.email),
+            "telefono": normalizar_telefono(docente.telefono),
+            "legajo": normalizar_legajo(docente.legajo),
+        }
+        for campo, valor in valores.items():
+            if getattr(docente, campo) != valor:
+                setattr(docente, campo, valor)
+                cambios += 1
+    return cambios
+
+
+@bp.route("/diagnostico/normalizar-academico", methods=["POST"])
+def normalizar_academico() -> ResponseReturnValue:
+    """Normaliza datos académicos seguros y conserva un respaldo.
+
+    Returns:
+        ResponseReturnValue: Redirección al diagnóstico.
+    """
+    if not _respaldar_diagnostico("normalizar_datos_academicos"):
+        flash(
+            "No se pudo crear el respaldo. La normalización se canceló.",
+            "error",
+        )
+        return redirect(url_for("main.diagnostico"))
+    cambios = _normalizar_academico()
+    db.session.commit()
+    flash(f"{cambios} dato(s) académicos normalizados.", "success")
+    return redirect(url_for("main.diagnostico"))
+
+
 @bp.route("/diagnostico")
 def diagnostico() -> ResponseReturnValue:
     """Muestra inconsistencias de datos para revisión manual.
@@ -246,6 +354,7 @@ def diagnostico() -> ResponseReturnValue:
         ).all(),
         docentes_sin_disponibilidad=_docentes_sin_disponibilidad(),
         virtuales_sin_link=_virtuales_sin_link(),
+        academico=_academico_invalido(),
         dias=DIAS_SEMANA,
     )
 

@@ -150,3 +150,33 @@ def test_nuevo_periodo_duplicado(client, app):
 
     assert response.status_code == 302
     assert Periodo.query.count() == 1
+
+
+def test_nuevo_periodo_anio_invalido_no_da_500(client, app):
+    response = client.post(
+        "/periodos",
+        data={
+            "anio": "abc",
+            "tipo": "1",
+            "fecha_inicio": "2026-01-01",
+            "fecha_fin": "2026-06-30",
+        },
+    )
+
+    assert response.status_code == 302
+    assert Periodo.query.count() == 0
+
+
+def test_nuevo_periodo_fecha_invalida_no_da_500(client, app):
+    response = client.post(
+        "/periodos",
+        data={
+            "anio": "2026",
+            "tipo": "1",
+            "fecha_inicio": "31/12/2026",
+            "fecha_fin": "2026-06-30",
+        },
+    )
+
+    assert response.status_code == 302
+    assert Periodo.query.count() == 0

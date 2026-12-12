@@ -10,6 +10,7 @@
 {% set id_auxiliar_actual = v.get('id_auxiliar', '') if v else (auxiliar_vinculado.id_docente if auxiliar_vinculado else '') %}
 {% set auxiliar_actual = v.get('auxiliar', '') if v else (asignacion.auxiliar if asignacion else '') %}
 {% set materia_codigo_actual = v.get('materia_codigo', '') if v else (asignacion.materia_codigo if asignacion else '') %}
+{% set id_materia_actual = v.get('idMateria', '') if v else (asignacion.idMateria if asignacion else '') %}
 {% set evento_codigo_actual = v.get('evento_codigo', '') if v else (asignacion.evento_codigo if asignacion else '') %}
 {% set id_periodo_actual = v.get('idPeriodo', '') if v else (asignacion.idPeriodo if asignacion else '') %}
 {% set fecha_inicio_actual = v.get('fecha_inicio', '') if v else (asignacion.fecha_inicio if asignacion else '') %}
@@ -44,7 +45,7 @@
     <div class="form-row">
       <div class="form-group">
         <label for="tipo_uso">Tipo de uso *</label>
-        <select name="tipo_uso" id="tipo_uso" required data-change="toggleCodigo"{% if errores_campos.get('tipo_uso') %} aria-invalid="true" aria-describedby="error-tipo_uso"{% endif %}>
+        <select name="tipo_uso" id="tipo_uso" required data-change="aplicarTipoUso"{% if errores_campos.get('tipo_uso') %} aria-invalid="true" aria-describedby="error-tipo_uso"{% endif %}>
           <option value="grado"    {{ 'selected' if tipo_uso_actual == 'grado' }}>Grado</option>
           <option value="posgrado" {{ 'selected' if tipo_uso_actual == 'posgrado' }}>Posgrado</option>
           <option value="evento"   {{ 'selected' if tipo_uso_actual == 'evento' }}>Evento / Conferencia</option>
@@ -53,6 +54,10 @@
       </div>
       <div class="form-group">
         <label for="id_docente">Docente responsable</label>
+        <input type="search" id="filtro-docente-texto"
+               data-filtro-select="id_docente id_auxiliar"
+               placeholder="Filtrar docentes por nombre..."
+               aria-label="Filtrar docentes">
         <select name="id_docente" id="id_docente" data-change="toggleDocenteLibre"{% if errores_campos.get('id_docente') %} aria-invalid="true" aria-describedby="error-id_docente"{% endif %}>
           <option value="">Otro / no registrado</option>
           {% for d in docentes %}
@@ -74,7 +79,7 @@
     </div>
 
     {% set evento_unico = asignacion and asignacion.tipo_uso == 'evento' and asignacion.fecha_inicio == asignacion.fecha_fin %}
-    <div class="form-group oculto" id="campo-evento-unico">
+    <div class="form-group oculto" id="campo-evento-unico" data-solo-evento>
       <label class="fila-compacta">
         <input type="checkbox" name="evento_dia_especifico" id="evento_dia_especifico" class="ancho-auto"
                {{ 'checked' if evento_dia_actual }} data-change="toggleEventoUnico">
@@ -91,14 +96,41 @@
     </div>
 
     <div class="form-row">
-      <div class="form-group" id="campo-materia">
-        <label for="materia_codigo">Código de materia</label>
-        <input type="text" name="materia_codigo" id="materia_codigo" list="materias-disponibles" autocomplete="off"
-               data-input="sugerirModalidadMateria"
-               value="{{ materia_codigo_actual or '' }}" placeholder="Ej: INF301">
+      <div class="form-group" id="campo-materia" data-solo-materia>
+        <label for="materia_buscar">Materia</label>
+        <div class="form-row">
+          <div class="form-group sin-margen">
+            <label for="materia-filtro-carrera">Carrera</label>
+            <select id="materia-filtro-carrera"></select>
+          </div>
+          <div class="form-group sin-margen">
+            <label for="materia-filtro-anio">Año de plan</label>
+            <select id="materia-filtro-anio"></select>
+          </div>
+        </div>
+        <input type="hidden" name="idMateria" id="materia_id"
+               value="{{ id_materia_actual or '' }}">
+        <div class="buscador-campo">
+          <input type="text" name="materia_codigo" id="materia_buscar"
+                 autocomplete="off" role="combobox" aria-expanded="false"
+                 aria-controls="materia-resultados" aria-autocomplete="list"
+                 aria-keyshortcuts="Control+K"
+                 value="{{ materia_codigo_actual or '' }}"
+                 placeholder="Buscá por código o nombre... (Ctrl+K)">
+          <div id="materia-resultados" class="buscador-resultados"
+               role="listbox" aria-label="Materias disponibles"></div>
+        </div>
+        <div id="materia-seleccionada" class="chip-seleccion oculto"></div>
+        <div id="materias-recientes" class="chips-filtros oculto"
+             aria-label="Materias recientes"></div>
+        <p id="materia-error" class="campo-error oculto" role="alert"></p>
         <small id="materia-modalidad" class="texto-suave"></small>
+        <small class="texto-suave">
+          ¿No está en la lista?
+          <a href="{{ url_for('main.nueva_materia') }}" target="_blank">Crear materia</a>.
+        </small>
       </div>
-      <div class="form-group" id="campo-evento">
+      <div class="form-group" id="campo-evento" data-solo-evento>
         <label for="evento_codigo">Código / descripción del evento</label>
         <input type="text" name="evento_codigo" id="evento_codigo" value="{{ evento_codigo_actual or '' }}" placeholder="Ej: CONGRESO2026">
       </div>
@@ -146,6 +178,10 @@
       </div>
       <div class="form-group">
         <label for="id_aula">Aula</label>
+        <input type="search" id="filtro-aula-texto"
+               data-filtro-select="id_aula"
+               placeholder="Filtrar aulas..."
+               aria-label="Filtrar aulas">
         <select name="id_aula" id="id_aula" data-change="buscarSugerencias"{% if errores_campos.get('id_aula') %} aria-invalid="true" aria-describedby="error-id_aula"{% endif %}>
           <option value="" id="aula-sin-opcion">Sin aula (virtual)</option>
           {% for a in aulas %}
@@ -253,22 +289,23 @@
       </div>
     </div>
 
+    <details class="seccion-plegable" open>
+      <summary>Datos de la comisión (opcional)</summary>
     <div class="form-row-3">
-      <div class="form-group">
-        <label for="tipoComision">Tipo de comisión</label>
-        <select name="tipoComision" id="tipoComision">
-          <option value="">Sin especificar</option>
-          <option value="Teórico" {{ 'selected' if tipo_comision_actual == 'Teórico' }}>Teórico</option>
-          <option value="Práctico" {{ 'selected' if tipo_comision_actual == 'Práctico' }}>Práctico</option>
-          <option value="T-P" {{ 'selected' if tipo_comision_actual == 'T-P' }}>Teórico-Práctico</option>
-        </select>
+      <div class="form-group" data-solo-materia>
+        <label for="tipoComision">Comisión / tipo</label>
+        <input type="text" name="tipoComision" id="tipoComision"
+               list="comisiones-dictado"
+               value="{{ tipo_comision_actual or '' }}"
+               placeholder="Ej: Teórico, A, Única">
+        <small class="texto-suave">Se usa para agrupar el dictado.</small>
       </div>
-      <div class="form-group">
+      <div class="form-group" data-solo-materia>
         <label for="cupo">Cupo</label>
         <input type="number" name="cupo" id="cupo" min="1" max="{{ cupo_maximo }}" value="{{ cupo_actual or '' }}" placeholder="Opcional"{% if errores_campos.get('cupo') %} aria-invalid="true" aria-describedby="error-cupo"{% endif %}>
         {{ error_campo(errores_campos, 'cupo') }}
       </div>
-      <div class="form-group">
+      <div class="form-group" data-solo-materia>
         <label for="promociona">Promociona</label>
         <select name="promociona" id="promociona" data-change="toggleNotaPromocion">
           <option value="">Sin especificar</option>
@@ -279,7 +316,7 @@
     </div>
 
     <div class="form-row">
-      <div class="form-group">
+      <div class="form-group" data-solo-materia>
         <label for="id_auxiliar">Auxiliar</label>
         <select name="id_auxiliar" id="id_auxiliar" data-change="toggleAuxiliarLibre"{% if errores_campos.get('id_auxiliar') %} aria-invalid="true" aria-describedby="error-id_auxiliar"{% endif %}>
           <option value="">Otro / no registrado</option>
@@ -290,18 +327,19 @@
         <small class="texto-suave">Elegí un auxiliar registrado o cargá el nombre abajo.</small>
         {{ error_campo(errores_campos, 'id_auxiliar') }}
       </div>
-      <div class="form-group">
+      <div class="form-group" data-solo-materia>
         <label for="nota">Nota de promoción</label>
         <input type="text" name="nota" id="nota" value="{{ nota_actual or '' }}" placeholder="Ej: 7">
         <small id="nota-hint" class="texto-suave">Solo se habilita cuando la materia promociona.</small>
       </div>
     </div>
 
-    <div class="form-group" id="auxiliar-libre-wrap">
+    <div class="form-group" id="auxiliar-libre-wrap" data-solo-materia>
       <label for="auxiliar">Nombre del auxiliar no registrado</label>
       <input type="text" name="auxiliar" id="auxiliar"
              value="{{ auxiliar_actual or '' }}" placeholder="Nombre del auxiliar">
     </div>
+    </details>
 
     <div class="form-group">
       <label for="linkVirtual">Link virtual (Zoom, Meet, etc.)</label>
@@ -313,9 +351,11 @@
       {{ error_campo(errores_campos, 'linkVirtual') }}
     </div>
 
-    <h2 class="titulo-seccion">Equipamiento requerido (opcional)</h2>
+    <details class="seccion-plegable">
+      <summary>Equipamiento requerido (opcional)</summary>
     <p class="texto-ayuda-sin-superior">
-      Se usa para RF-16: avisa si el aula no tiene el equipamiento necesario.
+      Si pedís proyector, computadoras u otro equipamiento, el sistema te avisa
+      cuando el aula elegida no lo tiene. No impide guardar la asignación.
     </p>
     {{ error_campo(errores_campos, 'equipamiento') }}
     <div id="equip-req-container">
@@ -339,6 +379,7 @@
       {% endfor %}
     </div>
     <button type="button" data-accion="agregarEquipoRequerido" class="btn btn-secondary btn-sm separacion-inferior">+ Agregar equipamiento</button>
+    </details>
 
     <div class="form-group fila">
       <input type="checkbox" name="prioridad_secretaria" id="prio" {{ 'checked' if prioridad_actual }} class="ancho-auto">
@@ -352,12 +393,25 @@
   </form>
 </div>
 
+<div class="columna-lateral">
+<div class="card resumen-asignacion" id="resumen-asignacion">
+  <h2>Resumen de la asignación</h2>
+  <dl class="lista-resumen">
+    <dt>Materia</dt><dd id="resumen-materia">Sin materia</dd>
+    <dt>Docente</dt><dd id="resumen-docente">Sin docente</dd>
+    <dt>Aula</dt><dd id="resumen-aula">Sin aula</dd>
+    <dt>Día y horario</dt><dd id="resumen-horario">Sin horario</dd>
+    <dt>Modalidad</dt><dd id="resumen-modalidad">Presencial</dd>
+    <dt>Período</dt><dd id="resumen-periodo">Sin período</dd>
+  </dl>
+</div>
 <div class="card" id="panel-sugerencias">
-  <h2>[SUGERENCIA] Aulas sugeridas</h2>
+  <h2>Aulas sugeridas</h2>
   <p class="texto-chico-medio texto-ayuda separacion-superior-chica">
     Completá día, horario y cantidad de asistentes para ver aulas disponibles.
   </p>
   <div id="lista-sugerencias" class="separacion-superior"></div>
+</div>
 </div>
 </div>
 
@@ -459,6 +513,8 @@
 </div>
 {% endif %}
 
+<datalist id="comisiones-dictado"></datalist>
+
 <datalist id="materias-disponibles">
   {% for materia in materias %}
   {% if materia.codigoSiu %}
@@ -466,9 +522,86 @@
   {% endif %}
   {% endfor %}
 </datalist>
+<script type="application/json" id="materias-busqueda">{{ materias_busqueda|tojson }}</script>
+<script type="application/json" id="dictados-datos">{{ dictados|tojson }}</script>
 
 <script>
 let modalidadTocada = false;
+let materiaInicial = true;
+let buscadorMaterias = null;
+let codigosMaterias = new Set();
+try {
+  const datosMaterias = JSON.parse(
+    document.getElementById('materias-busqueda').textContent || '[]'
+  );
+  datosMaterias.forEach(function (materia) {
+    if (materia.codigo) {
+      codigosMaterias.add(String(materia.codigo).toUpperCase());
+    }
+  });
+} catch (error) {
+  codigosMaterias = new Set();
+}
+
+function textoOpcion(id) {
+  const select = document.getElementById(id);
+  if (!select || !select.value) return '';
+  const opcion = select.options[select.selectedIndex];
+  return opcion ? opcion.textContent.trim() : '';
+}
+
+function actualizarResumenAsignacion() {
+  const chipMateria = document.getElementById('materia-seleccionada');
+  const materia = chipMateria && !chipMateria.classList.contains('oculto')
+    ? chipMateria.textContent
+    : document.getElementById('materia_buscar').value;
+  const docente = textoOpcion('id_docente')
+    || document.getElementById('docente_responsable').value;
+  const aula = textoOpcion('id_aula');
+  const dia = textoOpcion('dia_semana');
+  const inicio = document.getElementById('hora_inicio').value;
+  const fin = document.getElementById('hora_fin').value;
+  const modalidad = textoOpcion('modalidad');
+  const periodo = textoOpcion('idPeriodo');
+  document.getElementById('resumen-materia').textContent =
+    materia || 'Sin materia';
+  document.getElementById('resumen-docente').textContent =
+    docente || 'Sin docente';
+  document.getElementById('resumen-aula').textContent = aula || 'Sin aula';
+  document.getElementById('resumen-horario').textContent =
+    dia && inicio && fin ? dia + ' ' + inicio + '–' + fin : 'Sin horario';
+  document.getElementById('resumen-modalidad').textContent =
+    modalidad || 'Presencial';
+  document.getElementById('resumen-periodo').textContent =
+    periodo || 'Sin período';
+}
+
+function validarMateriaSeleccionada(evento) {
+  const tipo = document.getElementById('tipo_uso').value;
+  if (tipo === 'evento') return;
+  const input = document.getElementById('materia_buscar');
+  const idMateria = document.getElementById('materia_id');
+  const error = document.getElementById('materia-error');
+  if (idMateria && idMateria.value) {
+    error.classList.add('oculto');
+    return;
+  }
+  const codigo = input.value.trim().toUpperCase();
+  if (!codigo) {
+    error.classList.add('oculto');
+    return;
+  }
+  if (codigosMaterias.has(codigo)) {
+    error.classList.add('oculto');
+    return;
+  }
+  evento.preventDefault();
+  error.textContent =
+    'La materia "' + input.value.trim() + '" no existe. ' +
+    'Elegí una de la lista, creala o usá el tipo Evento.';
+  error.classList.remove('oculto');
+  input.focus();
+}
 
 function autocompletarFechas() {
   const select = document.getElementById('idPeriodo');
@@ -480,32 +613,98 @@ function autocompletarFechas() {
   if (!fin.value) fin.value = opcion.dataset.fin;
 }
 
-function sugerirModalidadMateria() {
-  const codigo = document.querySelector('[name="materia_codigo"]').value.trim().toLowerCase();
+function aplicarMateriaSeleccionada(opcion) {
   const info = document.getElementById('materia-modalidad');
-  const etiquetas = {presencial: 'Presencial', virtual: 'Virtual', hibrida: 'Híbrida'};
-  const opcion = Array.from(document.querySelectorAll('#materias-disponibles option'))
-    .find(function(item) { return item.value.toLowerCase() === codigo; });
-  if (!opcion) {
-    info.textContent = '';
-    return;
+  const idMateria = document.getElementById('materia_id');
+  if (idMateria) idMateria.value = opcion.datos.idMateria || '';
+  const inputMateria = document.getElementById('materia_buscar');
+  if (inputMateria && !opcion.datos.codigo) inputMateria.value = '';
+  const etiquetas = {
+    presencial: 'Presencial',
+    virtual: 'Virtual',
+    hibrida: 'Híbrida',
+  };
+  const modalidad = opcion.datos.modalidad || '';
+  if (opcion.datos.codigo) {
+    registrarMateriaReciente(opcion.datos.codigo, opcion.datos.nombre);
   }
-  const modalidad = opcion.dataset.modalidad || '';
   info.textContent = modalidad
     ? 'Modalidad declarada: ' + (etiquetas[modalidad] || modalidad)
     : '';
-  if (!modalidadTocada && modalidad) {
+  if (!modalidadTocada && modalidad && !materiaInicial) {
     document.getElementById('modalidad').value = modalidad;
     aplicarModalidad();
   }
+  const periodoMateria = opcion.datos.periodoId;
+  const periodoAsignacion = document.getElementById('idPeriodo').value;
+  if (
+    periodoMateria &&
+    periodoAsignacion &&
+    String(periodoMateria) !== periodoAsignacion
+  ) {
+    info.textContent +=
+      ' · Recursada: la materia suele dictarse en ' +
+      (opcion.datos.periodo || 'otro período') +
+      '.';
+  }
+  actualizarComisionesDictado();
+  actualizarResumenAsignacion();
 }
 
-function toggleCodigo() {
+function actualizarComisionesDictado() {
+  const datalist = document.getElementById('comisiones-dictado');
+  if (!datalist) return;
+  let datos = [];
+  try {
+    datos = JSON.parse(
+      document.getElementById('dictados-datos').textContent || '[]'
+    );
+  } catch (error) {
+    datos = [];
+  }
+  const idMateria = document.getElementById('materia_id').value;
+  const idPeriodo = document.getElementById('idPeriodo').value;
+  const filtrados = datos.filter(function (dictado) {
+    if (idMateria && String(dictado.idMateria) !== String(idMateria)) {
+      return false;
+    }
+    if (idPeriodo && String(dictado.idPeriodo) !== String(idPeriodo)) {
+      return false;
+    }
+    return true;
+  });
+  let comisiones = Array.from(
+    new Set(
+      filtrados
+        .map(function (dictado) {
+          return dictado.comision;
+        })
+        .filter(Boolean)
+    )
+  );
+  if (!comisiones.length) {
+    comisiones = ['Única', 'Teórico', 'Práctico', 'T-P'];
+  }
+  datalist.innerHTML = '';
+  comisiones.sort().forEach(function (comision) {
+    const opcion = document.createElement('option');
+    opcion.value = comision;
+    datalist.appendChild(opcion);
+  });
+}
+
+function aplicarTipoUso() {
   const tipo = document.getElementById('tipo_uso').value;
-  document.getElementById('campo-materia').classList.toggle('opacidad-baja', tipo === 'evento');
-  document.getElementById('campo-evento').classList.toggle('opacidad-baja', tipo !== 'evento');
-  document.getElementById('campo-evento-unico').classList.toggle('oculto', tipo !== 'evento');
-  if (tipo !== 'evento') {
+  const esEvento = tipo === 'evento';
+  document.querySelectorAll('[data-solo-materia]').forEach(function (bloque) {
+    bloque.classList.toggle('oculto', esEvento);
+    window.deshabilitarControles(bloque, esEvento);
+  });
+  document.querySelectorAll('[data-solo-evento]').forEach(function (bloque) {
+    bloque.classList.toggle('oculto', !esEvento);
+    window.deshabilitarControles(bloque, !esEvento);
+  });
+  if (!esEvento) {
     document.getElementById('evento_dia_especifico').checked = false;
     document.getElementById('fecha-evento-unica').classList.add('oculto');
   }
@@ -681,10 +880,10 @@ function buscarSugerencias() {
         return;
       }
       el.innerHTML = data.map(a => `
-        <div data-aula-id="${a.id_aula}" title="Seleccionar esta aula" class="sugerencia-aula">
-          <strong>${a.nombre}</strong> – ${a.locacion_nombre}<br>
-          <small class="texto-suave">Capacidad: ${a.capacidad} personas</small>
-          ${a.equipamientos.map(e => `<span class="badge badge-grado">${e.nombre}</span>`).join(' ')}
+        <div data-aula-id="${esc(a.id_aula)}" title="Seleccionar esta aula" class="sugerencia-aula">
+          <strong>${esc(a.nombre)}</strong> – ${esc(a.locacion_nombre)}<br>
+          <small class="texto-suave">Capacidad: ${esc(a.capacidad)} personas</small>
+          ${a.equipamientos.map(e => `<span class="badge badge-grado">${esc(e.nombre)}</span>`).join(' ')}
         </div>`).join('');
     });
 }
@@ -709,7 +908,7 @@ function agregarEquipoRequerido() {
   const div = document.createElement('div');
   div.className = 'equip-req-row';
   const opciones = EQUIPOS_REQUERIDOS.map(function(equipo) {
-    return '<option value="' + equipo.id + '">' + equipo.nombre + '</option>';
+    return '<option value="' + esc(equipo.id) + '">' + esc(equipo.nombre) + '</option>';
   }).join('');
   div.innerHTML = `
     <div class="form-group sin-margen"><label>Equipamiento</label><select name="equip_req_id[]" aria-label="Equipamiento requerido"><option value="">Seleccionar...</option>${opciones}</select></div>
@@ -729,7 +928,6 @@ document.getElementById('lista-sugerencias').addEventListener('click', function 
   seleccionarAula(parseInt(tarjeta.dataset.aulaId, 10), tarjeta);
 });
 
-toggleCodigo();
 toggleEventoUnico();
 autocompletarFechas();
 aplicarModalidad();
@@ -737,5 +935,37 @@ toggleDocenteLibre();
 toggleAuxiliarLibre();
 toggleNotaPromocion();
 actualizarResumenDias();
+aplicarTipoUso();
+buscadorMaterias = inicializarBuscadorMaterias({
+  valorActual: document.getElementById('materia_buscar').value,
+  valorActualId: document.getElementById('materia_id').value,
+  alSeleccionar: aplicarMateriaSeleccionada,
+});
+materiaInicial = false;
+mostrarMateriasRecientes('materias-recientes', function (codigo) {
+  if (buscadorMaterias) buscadorMaterias.seleccionar(codigo);
+});
+document.addEventListener('keydown', function (evento) {
+  if (!(evento.ctrlKey || evento.metaKey)) return;
+  if (evento.key.toLowerCase() !== 'k') return;
+  evento.preventDefault();
+  const input = document.getElementById('materia_buscar');
+  input.focus();
+  input.select();
+});
+
+const formAsignacion = document.getElementById('form-asignacion');
+formAsignacion.addEventListener('submit', validarMateriaSeleccionada);
+document.getElementById('materia_buscar').addEventListener('input', function () {
+  const idMateria = document.getElementById('materia_id');
+  if (idMateria) idMateria.value = '';
+});
+document.getElementById('idPeriodo').addEventListener('change', function () {
+  actualizarComisionesDictado();
+});
+formAsignacion.addEventListener("input", actualizarResumenAsignacion);
+formAsignacion.addEventListener("change", actualizarResumenAsignacion);
+actualizarComisionesDictado();
+actualizarResumenAsignacion();
 </script>
 {% endblock %}

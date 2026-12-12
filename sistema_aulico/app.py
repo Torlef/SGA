@@ -8,8 +8,10 @@ from __future__ import annotations
 import argparse
 import os
 import secrets
+import sqlite3
 import threading
 import webbrowser
+from datetime import datetime
 
 from flask import Flask
 
@@ -26,6 +28,7 @@ LIMITE_SUBIDA_BYTES = LIMITE_SUBIDA_MB * 1024 * 1024
 HOST_SERVIDOR = "127.0.0.1"
 HILOS_SERVIDOR = 4
 REVISION_INICIAL = "340218fe79b2"
+REVISION_ACTUAL = "c0d1e2f3a4b5"
 LONGITUD_CLAVE_SECRETA = 32
 CACHE_CONFLICTOS_TTL = 60
 RETRASO_APERTURA_NAVEGADOR = 1.5
@@ -80,6 +83,8 @@ def create_app() -> Flask:
 
     with app.app_context():
         configurar_sqlite(db.engine)
+        _respaldar_pre_migracion(dbPath)
+        _prevalidar_migracion(dbPath)
         _run_migrations(dbPath)
         _normalizar_colores_materias()
         _seed_data()
@@ -109,6 +114,145 @@ def _cargar_env_local() -> None:
                 valor = valor.strip().strip('"').strip("'")
                 if clave and clave not in os.environ:
                     os.environ[clave] = valor
+
+
+def _respaldar_pre_migracion(db_path: str) -> None:
+    """Copia la base antes de aplicar migraciones pendientes.
+
+    La copia es a nivel de archivo para no depender de tablas que pueden no
+    existir en una base vieja. Si la base ya esta en la revision actual, no
+    crea una copia adicional.
+
+    Args:
+        db_path: Ruta absoluta al archivo SQLite.
+    """
+    if not os.path.exists(db_path):
+        return
+    try:
+        with sqlite3.connect(db_path) as conexion:
+            fila = conexion.execute(
+                "SELECT version_num FROM alembic_version"
+            ).fetchone()
+            version = fila[0] if fila else None
+    except sqlite3.Error:
+        version = None
+    if version == REVISION_ACTUAL:
+        return
+    directorio = os.path.join(get_data_path(), "backups")
+    os.makedirs(directorio, exist_ok=True)
+    marca = datetime.now().strftime("%Y%m%d_%H%M%S")
+    destino = os.path.join(
+        directorio, f"gestion_aulica_pre_migracion_{marca}.db"
+    )
+    try:
+        with (
+            sqlite3.connect(db_path) as origen,
+            sqlite3.connect(destino) as copia,
+        ):
+            origen.backup(copia)
+    except sqlite3.Error:
+        LOGGER.exception("No se pudo respaldar la base antes de migrar.")
+        return
+    LOGGER.info(
+        "[BACKUP] Respaldo previo a migraciones: %s", os.path.basename(destino)
+    )
+
+
+def _columnas_migracion(inspector: object, tabla: str) -> set[str]:
+    """Obtiene las columnas de una tabla de la base.
+
+    Args:
+        inspector: Inspector de SQLAlchemy.
+        tabla: Nombre de la tabla.
+
+    Returns:
+        set: Nombres de columnas de la tabla.
+    """
+    return {columna["name"] for columna in inspector.get_columns(tabla)}
+
+
+def _duplicados_migracion(
+    conexion: object,
+    tabla: str,
+    columna: str,
+) -> list[str]:
+    """Busca valores repetidos en una columna.
+
+    Args:
+        conexion: Conexion de SQLAlchemy.
+        tabla: Tabla a consultar.
+        columna: Columna a agrupar.
+
+    Returns:
+        list: Valores que aparecen mas de una vez.
+    """
+    from sqlalchemy import text
+
+    consulta = text(
+        f"SELECT {columna} FROM {tabla} "
+        f"WHERE {columna} IS NOT NULL "
+        f"GROUP BY {columna} HAVING COUNT(*) > 1"
+    )
+    return [fila[0] for fila in conexion.execute(consulta).fetchall()]
+
+
+def _detalle_duplicados(
+    codigos: list[str],
+    legajos: list[str],
+) -> list[str]:
+    """Arma el detalle legible de los duplicados encontrados."""
+    detalle = []
+    if codigos:
+        detalle.append(
+            "codigos de materia: " + ", ".join(map(str, codigos[:10]))
+        )
+    if legajos:
+        detalle.append("legajos: " + ", ".join(map(str, legajos[:10])))
+    return detalle
+
+
+def _prevalidar_migracion(db_path: str) -> None:
+    """Detecta duplicados antes de aplicar las restricciones unicas.
+
+    La migracion crea indices unicos de codigo de materia y legajo. Si la base
+    ya tiene duplicados, se detiene la ejecucion con un mensaje claro. El
+    respaldo se crea antes de esta comprobacion.
+
+    Args:
+        db_path: Ruta absoluta al archivo SQLite.
+
+    Raises:
+        RuntimeError: Si hay codigos o legajos duplicados.
+    """
+    from sqlalchemy import inspect
+
+    inspector = inspect(db.engine)
+    tablas = set(inspector.get_table_names())
+    if "materia" not in tablas or "docente" not in tablas:
+        return
+    columnasMateria = _columnas_migracion(inspector, "materia")
+    columnasDocente = _columnas_migracion(inspector, "docente")
+    duplicadosCodigo: list[str] = []
+    duplicadosLegajo: list[str] = []
+    with db.engine.connect() as conexion:
+        if "codigoSiu" in columnasMateria:
+            duplicadosCodigo = _duplicados_migracion(
+                conexion, "materia", "codigoSiu"
+            )
+        if "legajo" in columnasDocente:
+            duplicadosLegajo = _duplicados_migracion(
+                conexion, "docente", "legajo"
+            )
+    if not duplicadosCodigo and not duplicadosLegajo:
+        return
+    detalle = _detalle_duplicados(duplicadosCodigo, duplicadosLegajo)
+    raise RuntimeError(
+        "Hay datos duplicados que impiden crear los indices unicos. "
+        "Se creo un respaldo en backups/ antes de detener el arranque. "
+        "Corregilos y volve a iniciar. "
+        + " | ".join(detalle)
+        + f" (base: {os.path.basename(db_path)})"
+    )
 
 
 def _run_migrations(db_path: str) -> None:

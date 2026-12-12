@@ -90,6 +90,20 @@ def test_mensaje_archivo_generico():
     assert "formato inválido" in mensaje
 
 
+def test_mensaje_archivo_planilla_de_docentes():
+    from modulos.programacion import importacion as rutas
+
+    error = ValueError(
+        "Esta planilla es de docentes. Importala desde Docentes > Planilla."
+    )
+
+    mensaje = rutas._mensaje_error_archivo(error)
+
+    assert mensaje == (
+        "Esta planilla es de docentes. Importala desde Docentes > Planilla."
+    )
+
+
 def test_importar_avisa_si_el_archivo_esta_bloqueado(client, monkeypatch):
     from modulos.programacion import importacion as rutas
 

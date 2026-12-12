@@ -53,6 +53,11 @@ crearlos o pedir confirmación.
 4. Revisar siempre el preview antes de confirmar.
 5. Restaurar el respaldo al terminar.
 
+Cada mock supone una base limpia o un punto de partida controlado. Si se
+importan varios mocks sobre la misma base sin restaurar el respaldo, aparecen
+conflictos con las asignaciones ya importadas. Eso es esperado y no significa
+que el mock esté roto.
+
 ## Archivos válidos
 
 | Archivo | Materias | Comisiones | Qué prueba |
@@ -72,11 +77,15 @@ crearlos o pedir confirmación.
 
 ### `mock_docentes_2026.xlsx`
 
+- Se importa desde `/docentes/planilla`, no desde `/importar`. Si se sube a
+  `/importar`, el sistema ahora avisa que es una planilla de docentes.
+
 - Ana Pérez, Bruno Gómez, Carla Díaz, Diego Ruiz, Elena Ruiz y Fabián Soto se
   crean o actualizan por legajo.
 - `Docente Sin Legajo` se crea sin legajo.
 - `Docente Inactivo` queda inactivo.
-- `Docente Duplicado` repite el legajo `1001`: debe avisar o rechazar.
+- `Bruno Gómez` con legajo `1001` choca con Ana Pérez: debe avisar y no
+  modificar a ninguno de los dos.
 - `Docente Carrera Inexistente` debe advertir por carrera y materia no
   encontradas.
 
@@ -128,15 +137,20 @@ crearlos o pedir confirmación.
 
 ### `mock_sin_carrera_2026.xlsx`
 
-- El preview debe permitir elegir “Sin carrera / Sin asignar”.
+- El preview muestra una advertencia de carrera no detectada.
+- Se puede elegir una carrera existente o confirmar como "Sin carrera / Sin
+  asignar".
 
 ### `mock_sin_periodo_2026.xlsx`
 
-- El preview debe mostrar el error de período faltante o pedir su creación.
+- El preview muestra el error de período faltante y deshabilita la confirmación.
+- La importación no crea un período genérico ni confirma hasta corregir la
+  planilla o crear el período.
 
 ### `mock_codigos_duplicados_2026.xlsx`
 
-- Debe quedar una sola materia `DUP01` con dos comisiones.
+- El preview muestra una advertencia de código repetido con nombres distintos.
+- Debe quedar una sola materia `DUP101` con dos comisiones.
 - El nombre de la primera aparición se conserva.
 
 ### `mock_grande_2026.xlsx`

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import selector_locacion, selector_periodo, encabezado_pagina %}
+{% from "_macros.html" import selector_locacion, selector_periodo, encabezado_pagina, resumen_filtros %}
 {% block title %}Calendario{% endblock %}
 {% block content %}
 {{ encabezado_pagina('Calendario de Asignaciones') }}
@@ -7,6 +7,62 @@
 <form method="GET" class="filtros">
   {{ selector_locacion(locaciones, filtroLocacion) }}
   {{ selector_periodo(periodos, filtroPeriodo) }}
+  <div class="form-group">
+    <label for="filtro-calendario-carrera">Carrera</label>
+    <select name="carrera" id="filtro-calendario-carrera" data-auto-submit>
+      <option value="">Todas</option>
+      {% for carrera in carreras %}
+      <option value="{{ carrera.idCarrera }}" {{ 'selected' if filtroCarrera == carrera.idCarrera }}>{{ carrera.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label for="filtro-calendario-anio">Año de plan</label>
+    <select name="anioPlan" id="filtro-calendario-anio" data-auto-submit>
+      <option value="">Todos</option>
+      {% for anio in anios_plan %}
+      <option value="{{ anio }}" {{ 'selected' if filtroAnioPlan == anio }}>{{ anio }}º</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label for="filtro-calendario-tipo">Tipo</label>
+    <select name="tipo" id="filtro-calendario-tipo" data-auto-submit>
+      <option value="">Todos</option>
+      <option value="grado" {{ 'selected' if filtroTipo == 'grado' }}>Grado</option>
+      <option value="posgrado" {{ 'selected' if filtroTipo == 'posgrado' }}>Posgrado</option>
+      <option value="evento" {{ 'selected' if filtroTipo == 'evento' }}>Evento</option>
+    </select>
+  </div>
+  <div class="form-group">
+    <label for="filtro-calendario-modalidad">Modalidad</label>
+    <select name="modalidad" id="filtro-calendario-modalidad" data-auto-submit>
+      <option value="">Todas</option>
+      <option value="presencial" {{ 'selected' if filtroModalidad == 'presencial' }}>Presencial</option>
+      <option value="virtual" {{ 'selected' if filtroModalidad == 'virtual' }}>Virtual</option>
+      <option value="hibrida" {{ 'selected' if filtroModalidad == 'hibrida' }}>Híbrida</option>
+    </select>
+  </div>
+  <div class="form-group">
+    <label for="filtro-calendario-materia">Materia</label>
+    <input type="search" data-filtro-select="materia"
+           placeholder="Buscar materia..." aria-label="Filtrar materias">
+    <select name="materia" id="filtro-calendario-materia" data-auto-submit>
+      <option value="">Todas</option>
+      {% for materia in materias %}
+      <option value="{{ materia.idMateria }}" {{ 'selected' if filtroMateria == materia.idMateria }}>{{ materia.codigoSiu or 'Sin código' }} - {{ materia.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label for="filtro-calendario-docente">Docente</label>
+    <select name="docente" id="filtro-calendario-docente" data-auto-submit>
+      <option value="">Todos</option>
+      {% for docente in docentes %}
+      <option value="{{ docente.id_docente }}" {{ 'selected' if filtroDocente == docente.id_docente }}>{{ docente.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
   <div class="form-group campo-minimo">
     <label class="toggle" title="Muestra solo clases sin aula asignada">
       <input type="checkbox" name="sin_aula" value="1" {{ 'checked' if filtroSinAula }} data-auto-submit>
@@ -19,6 +75,8 @@
   </div>
   <a href="{{ url_for('main.calendario') }}" class="btn btn-secondary">Limpiar</a>
 </form>
+
+{{ resumen_filtros() }}
 
 <div class="barra-acciones-calendario">
   <a href="{{ url_ics }}" class="btn btn-primary">Exportar .ics</a>
@@ -228,6 +286,24 @@
       {% endif %}
       {% if filtroSinAula %}
       params.set('sin_aula', '1');
+      {% endif %}
+      {% if filtroCarrera %}
+      params.set('carrera', '{{ filtroCarrera }}');
+      {% endif %}
+      {% if filtroAnioPlan %}
+      params.set('anioPlan', '{{ filtroAnioPlan }}');
+      {% endif %}
+      {% if filtroTipo %}
+      params.set('tipo', '{{ filtroTipo }}');
+      {% endif %}
+      {% if filtroModalidad %}
+      params.set('modalidad', '{{ filtroModalidad }}');
+      {% endif %}
+      {% if filtroDocente %}
+      params.set('docente', '{{ filtroDocente }}');
+      {% endif %}
+      {% if filtroMateria %}
+      params.set('materia', '{{ filtroMateria }}');
       {% endif %}
       
       fetch(eventosUrl + '?' + params.toString())

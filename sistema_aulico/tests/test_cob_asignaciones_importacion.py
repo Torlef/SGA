@@ -16,7 +16,7 @@ from modulos.programacion import validacion as rutas_validacion
 def _crear_asignacion(
     periodo,
     aula,
-    materia="CONF01",
+    materia="CON101",
     dia=2,
     inicio="10:00",
     fin="12:00",
@@ -371,7 +371,8 @@ def test_multiples_rechaza_sesion_con_conflicto(
 ):
     aula = aula_con_equipamiento["aula"]
     periodo = carrera_materia_periodo["periodo"]
-    _crear_asignacion(periodo, aula)
+    materia = carrera_materia_periodo["materia"]
+    _crear_asignacion(periodo, aula, materia=materia.codigoSiu)
     datos = _payload_multiple(
         periodo,
         [
@@ -385,7 +386,7 @@ def test_multiples_rechaza_sesion_con_conflicto(
                 "hasta": "2025-11-25",
             }
         ],
-        materia_codigo="MULT02",
+        materia_codigo=materia.codigoSiu,
     )
 
     response = client.post("/asignaciones/nueva-multiple", data=datos)
@@ -398,10 +399,11 @@ def test_multiples_rechaza_duplicado_existente(
     client, seed_data, aula_con_equipamiento, carrera_materia_periodo
 ):
     periodo = carrera_materia_periodo["periodo"]
+    materia = carrera_materia_periodo["materia"]
     _crear_asignacion(
         periodo,
         None,
-        materia="DUP01",
+        materia=materia.codigoSiu,
         modalidad="virtual",
         virtualizada=True,
     )
@@ -417,7 +419,7 @@ def test_multiples_rechaza_duplicado_existente(
                 "hasta": "2025-11-25",
             }
         ],
-        materia_codigo="DUP01",
+        materia_codigo=materia.codigoSiu,
     )
 
     response = client.post("/asignaciones/nueva-multiple", data=datos)
@@ -588,7 +590,7 @@ def test_conflictos_importacion_contra_existentes(
 ):
     aula = aula_con_equipamiento["aula"]
     periodo = carrera_materia_periodo["periodo"]
-    docente = Docente(nombre="Docente Conflicto", legajo="L-900")
+    docente = Docente(nombre="Docente Conflicto", legajo="900")
     db.session.add(docente)
     db.session.commit()
     _crear_asignacion(
@@ -611,7 +613,7 @@ def test_conflictos_importacion_contra_existentes(
         "periodo": {"nombre": periodo.nombre},
         "materias": [
             {
-                "codigoSiu": "X1",
+                "codigoSiu": "X1001",
                 "nombre": "Materia X",
                 "comisiones": [
                     {
@@ -747,7 +749,7 @@ def test_cupo_materia_y_materia_hibrida(carrera_materia_periodo):
     assert rutas_importacion._cupo_materia([{"cupo": None}]) is None
 
     datos = {
-        "codigoSiu": "NEW1",
+        "codigoSiu": "NEW1001",
         "nombre": "Materia Nueva",
         "regimen": "cuatrimestral",
         "anioPlan": 2,
@@ -769,7 +771,7 @@ def test_crear_materia_existente_completa_anio_plan(
 ):
     carrera = carrera_materia_periodo["carrera"]
     materia = Materia(
-        codigoSiu="EX1",
+        codigoSiu="EX1001",
         nombre="Materia Existente",
         idCarrera=carrera.idCarrera,
         anioPlan=None,
@@ -777,7 +779,7 @@ def test_crear_materia_existente_completa_anio_plan(
     db.session.add(materia)
     db.session.commit()
     datos = {
-        "codigoSiu": "EX1",
+        "codigoSiu": "EX1001",
         "nombre": "Materia Existente",
         "regimen": "cuatrimestral",
         "anioPlan": 3,
@@ -801,3 +803,44 @@ def test_flashes_importacion_advertencias(app):
 
     assert any("link(s)" in mensaje for mensaje in mensajes)
     assert any("sin locación" in mensaje for mensaje in mensajes)
+
+
+def test_codigos_duplicados_importacion_informa_nombres_alternativos():
+    datos = {
+        "materias": [
+            {
+                "codigoSiu": "DUP101",
+                "nombre": "Materia Original",
+                "nombres_alternativos": ["Materia Duplicada"],
+            }
+        ]
+    }
+
+    duplicados = rutas_importacion._codigos_duplicados_importacion(datos)
+
+    assert duplicados == [
+        {
+            "codigo": "DUP101",
+            "principal": "Materia Original",
+            "alternativos": ["Materia Duplicada"],
+        }
+    ]
+
+
+def test_confirmar_importacion_sin_periodo_no_importa(
+    client, monkeypatch, carrera_materia_periodo
+):
+    carrera = carrera_materia_periodo["carrera"]
+    datos = {"carrera": carrera.nombre, "periodo": None, "materias": []}
+    monkeypatch.setattr(
+        rutas_importacion, "_cargar_datos_importacion", lambda: datos
+    )
+    monkeypatch.setattr(
+        rutas_importacion, "_carrera_importacion", lambda _datos: carrera
+    )
+
+    response = client.post("/importar/confirmar", data={})
+
+    assert response.status_code == 200
+    assert "no tiene período" in response.get_data(as_text=True)
+    assert Asignacion.query.count() == 0

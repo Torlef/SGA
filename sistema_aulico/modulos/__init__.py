@@ -3,7 +3,7 @@
 from core.blueprint import bp
 from core.seguridad import registrar_csrf
 from core.utilidades import registrar_contexto_plantillas
-from modulos.academico import academia, docentes, periodos
+from modulos.academico import academia, dictados, docentes, periodos
 from modulos.admin import ayuda, errores, panel, respaldos, salud
 from modulos.espacios import aulas, locaciones
 from modulos.programacion import (
@@ -34,6 +34,7 @@ __all__ = [
     "calendario",
     "conflictos",
     "diagnostico",
+    "dictados",
     "docentes",
     "errores",
     "excepciones",

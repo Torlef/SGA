@@ -322,7 +322,7 @@ class TestDocente:
             nombre="Ana Perez",
             email="ana@example.com",
             telefono="1234",
-            legajo="L-001",
+            legajo="1001",
             observaciones="Perfil",
         )
         docente.carreras.append(carrera)
@@ -355,7 +355,7 @@ class TestDocente:
         carrera = carrera_materia_periodo["carrera"]
         materia = carrera_materia_periodo["materia"]
         aula = aula_con_equipamiento["aula"]
-        docente = Docente(nombre="Ana Perez", legajo="L-001")
+        docente = Docente(nombre="Ana Perez", legajo="1001")
         docente.carreras.append(carrera)
         docente.materias.append(materia)
         docente.aulas_preferidas.append(aula)
@@ -379,7 +379,7 @@ class TestDocente:
         data = docente.to_dict()
 
         assert data["nombre"] == "Ana Perez"
-        assert data["legajo"] == "L-001"
+        assert data["legajo"] == "1001"
         assert data["carreras"] == ["Ingeniería en Computación"]
         assert data["materias"] == ["Programación I"]
         assert data["aulas_preferidas"] == ["B103"]

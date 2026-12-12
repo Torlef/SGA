@@ -121,8 +121,8 @@ def test_editar_docente_sin_nombre(client, app):
 def test_editar_docente_rechaza_legajo_duplicado(client, app):
     db.session.add_all(
         [
-            Docente(nombre="Uno", legajo="L1"),
-            Docente(nombre="Dos", legajo="L2"),
+            Docente(nombre="Uno", legajo="1"),
+            Docente(nombre="Dos", legajo="2"),
         ]
     )
     db.session.commit()
@@ -130,7 +130,7 @@ def test_editar_docente_rechaza_legajo_duplicado(client, app):
 
     response = client.post(
         f"/docentes/{segundo.id_docente}/editar",
-        data={"nombre": "Dos", "legajo": "L1"},
+        data={"nombre": "Dos", "legajo": "1"},
     )
 
     assert response.status_code == 200
@@ -145,7 +145,7 @@ def test_editar_docente_fusiona_franjas(client, app):
     response = client.post(
         f"/docentes/{docente.id_docente}/editar",
         data={
-            "nombre": "Fusion",
+            "nombre": "Fusion Docente",
             "disponibilidad_dia[]": ["1", "1"],
             "disponibilidad_inicio[]": ["08:00", "09:00"],
             "disponibilidad_fin[]": ["10:00", "11:00"],
@@ -181,12 +181,14 @@ def test_editar_docente_rechaza_franjas_superpuestas(client, app):
     assert "superpuestas" in response.get_data(as_text=True)
 
 
-def test_error_materia_exige_codigo():
-    assert "código" in academia._error_materia(None, "Materia")
+def test_error_materia_permite_codigo_vacio(app):
+    assert (
+        academia._error_materia(None, "Materia", modalidad="presencial") is None
+    )
 
 
 def test_error_materia_exige_nombre():
-    assert "nombre" in academia._error_materia("X1", "")
+    assert "nombre" in academia._error_materia("X1001", "")
 
 
 def test_error_periodo_exige_nombre():
@@ -244,7 +246,7 @@ def test_nueva_materia_exige_carrera(client):
     response = client.post(
         "/materias/nueva",
         data={
-            "codigoSiu": "SC01",
+            "codigoSiu": "SC1001",
             "nombre": "Materia sin carrera",
             "modalidad": "presencial",
         },
@@ -302,7 +304,7 @@ def test_reasignar_cancela_si_falla_el_respaldo(client, app, monkeypatch):
     db.session.add_all([carrera_sin, destino])
     db.session.flush()
     materia = Materia(
-        codigoSiu="SIN99",
+        codigoSiu="SIN1099",
         nombre="Materia huerfana",
         idCarrera=carrera_sin.idCarrera,
     )
@@ -384,7 +386,7 @@ def test_api_omite_eventos_no_presenciales_de_conflictos(
     crear_asignacion(
         carrera_materia_periodo["periodo"],
         asignacion_ejemplo.aula,
-        materia_codigo="VIRT01",
+        materia_codigo="VIR101",
         modalidad="virtual",
     )
 
@@ -599,14 +601,14 @@ def test_materia_por_siu_filtra_por_carrera(carrera_materia_periodo):
 
 
 def test_error_materia_exige_modalidad():
-    error = academia._error_materia("X1", "Materia", modalidad="rara")
+    error = academia._error_materia("X1001", "Materia", modalidad="rara")
 
     assert "modalidad" in error
 
 
 def test_error_materia_valida_cupo():
     error = academia._error_materia(
-        "X1", "Materia", cupo=0, modalidad="presencial"
+        "X1001", "Materia", cupo=0, modalidad="presencial"
     )
 
     assert "cupo" in error
@@ -626,7 +628,7 @@ def test_error_materia_rechaza_nombre_duplicado(carrera_materia_periodo):
     materia = carrera_materia_periodo["materia"]
 
     error = academia._error_materia(
-        "OTRO99", materia.nombre, modalidad="presencial"
+        "OTR199", materia.nombre, modalidad="presencial"
     )
 
     assert "nombre" in error
@@ -719,7 +721,7 @@ def test_nueva_materia_con_docente(client, carrera_materia_periodo):
     response = client.post(
         "/materias/nueva",
         data={
-            "codigoSiu": "NUEVA1",
+            "codigoSiu": "NUE101",
             "nombre": "Materia Nueva",
             "idCarrera": str(carrera.idCarrera),
             "modalidad": "presencial",
@@ -728,7 +730,7 @@ def test_nueva_materia_con_docente(client, carrera_materia_periodo):
     )
 
     assert response.status_code == 302
-    nueva = Materia.query.filter_by(codigoSiu="NUEVA1").one()
+    nueva = Materia.query.filter_by(codigoSiu="NUE101").one()
     assert [d.id_docente for d in nueva.docentes] == [docente.id_docente]
 
 
@@ -743,7 +745,7 @@ def test_editar_materia_actualiza_codigo_y_carrera(
     response = client.post(
         f"/materias/{materia.idMateria}/editar",
         data={
-            "codigoSiu": "CAMB01",
+            "codigoSiu": "CAM101",
             "nombre": "Materia Cambiada",
             "idCarrera": str(otra.idCarrera),
             "modalidad": "presencial",
@@ -752,7 +754,7 @@ def test_editar_materia_actualiza_codigo_y_carrera(
 
     assert response.status_code == 302
     actualizada = db.session.get(Materia, materia.idMateria)
-    assert actualizada.codigoSiu == "CAMB01"
+    assert actualizada.codigoSiu == "CAM101"
     assert actualizada.idCarrera == otra.idCarrera
 
 
@@ -820,7 +822,7 @@ def test_listado_materias_sin_carrera(client, app):
     db.session.add_all([carrera_sin, destino])
     db.session.flush()
     materia = Materia(
-        codigoSiu="SIN77",
+        codigoSiu="SIN1077",
         nombre="Materia Huerfana",
         idCarrera=carrera_sin.idCarrera,
     )
@@ -838,7 +840,7 @@ def test_reasignar_rechaza_carrera_sin(client, app):
     db.session.add(carrera_sin)
     db.session.flush()
     materia = Materia(
-        codigoSiu="SIN88",
+        codigoSiu="SIN1088",
         nombre="Materia Otra",
         idCarrera=carrera_sin.idCarrera,
     )
@@ -862,7 +864,7 @@ def test_reasignar_muestra_previsualizacion(client, app):
     db.session.add_all([carrera_sin, destino])
     db.session.flush()
     materia = Materia(
-        codigoSiu="SIN66",
+        codigoSiu="SIN1066",
         nombre="Materia Preview",
         idCarrera=carrera_sin.idCarrera,
     )
@@ -887,7 +889,7 @@ def test_reasignar_aplica_cambios(client, app):
     db.session.add_all([carrera_sin, destino])
     db.session.flush()
     materia = Materia(
-        codigoSiu="SIN55",
+        codigoSiu="SIN1055",
         nombre="Materia Aplicar",
         idCarrera=carrera_sin.idCarrera,
     )
@@ -1100,11 +1102,11 @@ def test_nuevo_periodo_invalido_redirige(client):
 
 
 def test_nuevo_docente_rechaza_legajo_duplicado(client, app):
-    db.session.add(Docente(nombre="Existente", legajo="DUP1"))
+    db.session.add(Docente(nombre="Existente", legajo="90001"))
     db.session.commit()
 
     response = client.post(
-        "/docentes/nuevo", data={"nombre": "Otro", "legajo": "DUP1"}
+        "/docentes/nuevo", data={"nombre": "Otro", "legajo": "90001"}
     )
 
     assert response.status_code == 200

@@ -64,7 +64,7 @@ FILAS = [
         "",
         "NO",
         30,
-        "L-1",
+        "1",
     ],
     [
         "Cultura Visual - HIBRIDA",
@@ -227,7 +227,7 @@ def test_vincula_docente_por_legajo(client, monkeypatch, tmp_path):
     monkeypatch.setattr(
         "modulos.programacion.importacion.get_data_path", lambda: str(tmp_path)
     )
-    docente = Docente(nombre="Nombre Distinto", legajo="L-1", activo=True)
+    docente = Docente(nombre="Nombre Distinto", legajo="1", activo=True)
     db.session.add(docente)
     db.session.commit()
 

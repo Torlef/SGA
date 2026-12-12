@@ -25,7 +25,12 @@ from data.modelos import (
 )
 from data.semillas import agregar_horarios_default
 from modulos.academico.academia import _carrera_sin_asignar, _materia_por_siu
+from modulos.academico.dictados import _vincular_dictado
 from modulos.academico.periodos import _fechas_cuatrimestre, _fechas_periodo
+from modulos.academico.validaciones import (
+    error_codigo_materia,
+    normalizar_codigo_materia,
+)
 from modulos.programacion.importacion_comisiones import (
     _docente_por_nombre,
 )
@@ -395,17 +400,17 @@ def _importar_comisiones_materia(
         if existente:
             conteo["omitidas"] += 1
             continue
-        db.session.add(
-            _crear_asignacion_importacion(
-                materia_data,
-                comisionData,
-                materia,
-                periodo,
-                aula,
-                docente,
-                carrera,
-            )
+        asignacion = _crear_asignacion_importacion(
+            materia_data,
+            comisionData,
+            materia,
+            periodo,
+            aula,
+            docente,
+            carrera,
         )
+        _vincular_dictado(asignacion)
+        db.session.add(asignacion)
         conteo["comisiones"] += 1
     return conteo
 
@@ -431,9 +436,21 @@ def _importar_materias(
         "omitidas": 0,
         "aulas": 0,
         "locaciones": 0,
+        "codigos_invalidos": 0,
     }
     for materiaData in datos["materias"]:
+        codigo = normalizar_codigo_materia(materiaData.get("codigoSiu"))
+        if codigo:
+            errorCodigo = error_codigo_materia(codigo)
+            if errorCodigo:
+                totales["codigos_invalidos"] += 1
+                continue
+        materiaData["codigoSiu"] = codigo
         materia, creada = _crear_materia_importacion(materiaData, carrera)
+        if materia.idPeriodoDictado is None:
+            materia.idPeriodoDictado = periodo.idPeriodo
+        if materia.cuatrimestrePlan is None:
+            materia.cuatrimestrePlan = periodo.cuatrimestre
         if creada:
             totales["materias"] += 1
         parcial = _importar_comisiones_materia(
@@ -463,6 +480,11 @@ def _mensaje_importacion(totales: dict[str, int]) -> str:
         resumen += f", {totales['aulas']} aulas nuevas"
     if totales["locaciones"] > 0:
         resumen += f", {totales['locaciones']} locaciones nuevas"
+    if totales["codigos_invalidos"] > 0:
+        resumen += (
+            f", {totales['codigos_invalidos']} materias omitidas por "
+            "código inválido"
+        )
     return resumen
 
 

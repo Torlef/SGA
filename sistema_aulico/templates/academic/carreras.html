@@ -1,10 +1,30 @@
 {% extends "base.html" %}
-{% from "_macros.html" import encabezado_pagina, estado_vacio %}
+{% from "_macros.html" import encabezado_pagina, estado_vacio, resumen_filtros %}
 {% block title %}Carreras{% endblock %}
 {% block content %}
 {% call encabezado_pagina("Carreras", "Creá, renombrá o eliminá carreras. Una carrera con materias no se puede eliminar: primero reasigná sus materias.") %}
   <a href="{{ url_for('main.nueva_carrera') }}" class="btn btn-primary">Nueva carrera</a>
 {% endcall %}
+
+<form method="GET" class="filtros">
+  <div class="form-group">
+    <label for="filtro-carrera-q">Buscar</label>
+    <input type="text" name="q" id="filtro-carrera-q" value="{{ filtro_q or '' }}" placeholder="Nombre o código">
+  </div>
+  <div class="form-group">
+    <label for="filtro-carrera-docente">Docente</label>
+    <select name="docente" id="filtro-carrera-docente" data-auto-submit>
+      <option value="">Todos</option>
+      {% for docente in docentes %}
+      <option value="{{ docente.id_docente }}" {{ 'selected' if filtro_docente == docente.id_docente }}>{{ docente.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button type="submit" class="btn btn-secondary">Filtrar</button>
+  <a href="{{ url_for('main.carreras') }}" class="btn btn-secondary">Limpiar</a>
+</form>
+
+{{ resumen_filtros(total) }}
 
 {% if carreras %}
 <div class="tabla-scroll">
@@ -14,6 +34,7 @@
       <th>Carrera</th>
       <th>Código</th>
       <th>Materias</th>
+      <th>Docentes</th>
       <th>Asignaciones</th>
       <th>Acciones</th>
     </tr>
@@ -29,6 +50,7 @@
       </td>
       <td>{{ carrera.codigo or '—' }}</td>
       <td>{{ materias_por_carrera.get(carrera.idCarrera, 0) }}</td>
+      <td>{{ carrera.docentes|length }}</td>
       <td>{{ asignaciones_por_carrera.get(carrera.idCarrera, 0) }}</td>
       <td>
         <div class="acciones-compactas">

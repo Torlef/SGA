@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import selector_locacion, controles_paginacion, encabezado_pagina, estado_vacio with context %}
+{% from "_macros.html" import selector_locacion, controles_paginacion, encabezado_pagina, estado_vacio, resumen_filtros with context %}
 {% block title %}Asignaciones{% endblock %}
 {% block content %}
 {% call encabezado_pagina("Asignaciones") %}
@@ -33,6 +33,26 @@
       <option value="">Todas</option>
       {% for carrera in carreras %}
       <option value="{{ carrera.idCarrera }}" {{ 'selected' if filtro_carrera == carrera.idCarrera }}>{{ carrera.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label for="filtro-asignacion-anio">Año de plan</label>
+    <select name="anioPlan" id="filtro-asignacion-anio" data-auto-submit>
+      <option value="">Todos</option>
+      {% for anio in anios_plan %}
+      <option value="{{ anio }}" {{ 'selected' if filtro_anio_plan == anio }}>{{ anio }}º</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label for="filtro-asignacion-materia">Materia</label>
+    <input type="search" data-filtro-select="materia"
+           placeholder="Buscar materia..." aria-label="Filtrar materias">
+    <select name="materia" id="filtro-asignacion-materia" data-auto-submit>
+      <option value="">Todas</option>
+      {% for materia in materias %}
+      <option value="{{ materia.idMateria }}" {{ 'selected' if filtro_materia == materia.idMateria }}>{{ materia.codigoSiu or 'Sin código' }} - {{ materia.nombre }}</option>
       {% endfor %}
     </select>
   </div>
@@ -85,6 +105,16 @@
     <input type="text" name="q" id="filtro-asignacion-q" value="{{ filtro_q or '' }}" placeholder="Materia, evento o docente">
   </div>
   <div class="form-group campo-minimo">
+    <label class="toggle" title="Muestra solo clases sin docente registrado">
+      <input type="checkbox" name="sin_docente" value="1" {{ 'checked' if filtro_sin_docente }} data-auto-submit>
+      <span class="switch"></span>
+      <span class="toggle-text">
+        <strong>Solo sin docente</strong>
+        <small>Clases sin docente registrado</small>
+      </span>
+    </label>
+  </div>
+  <div class="form-group campo-minimo">
     <label class="toggle" title="Muestra solo clases sin aula asignada">
       <input type="checkbox" name="sin_aula" value="1" {{ 'checked' if filtro_sin_aula }} data-auto-submit>
       <span class="switch"></span>
@@ -98,7 +128,19 @@
   <a href="{{ url_for('main.asignaciones') }}" class="btn btn-secondary">Limpiar</a>
 </form>
 
-<form id="formMasivo" method="POST" action="{{ url_for('main.asignaciones_masivas') }}" class="filtros" data-confirm="¿Aplicar la acción a las asignaciones seleccionadas?">
+{{ resumen_filtros(paginacion.total) }}
+
+<form id="formMasivo" method="POST"
+      action="{{ url_for('main.asignaciones_masivas', **filtros) }}"
+      class="filtros barra-masiva"
+      data-confirm="¿Aplicar la acción a las asignaciones seleccionadas?">
+  <input type="hidden" name="seleccionar_todo" id="seleccionarTodo" value="0">
+  <span id="contadorSeleccion" class="chip-total">0 seleccionadas</span>
+  <button type="button" class="btn btn-secondary btn-sm"
+          data-accion="seleccionarTodoFiltrado"
+          data-total="{{ paginacion.total }}">
+    Seleccionar todo lo filtrado
+  </button>
   <div class="form-group">
     <label for="accionMasiva">Acción masiva</label>
     <select name="accion" id="accionMasiva">
@@ -140,6 +182,7 @@
       <th>Aula / Locación</th>
       <th>Tipo</th>
       <th>Materia / Evento</th>
+      <th>Carrera</th>
       <th>Docente</th>
       <th>Día y Horario</th>
       <th>Asistentes</th>
@@ -165,7 +208,21 @@
         <span class="badge badge-{{ a.tipo_uso }}">{{ a.tipo_uso | capitalize }}</span>
         {% if a.prioridad_secretaria %}<br><span class="badge aviso-warning separacion-superior-minima">Sec. Acad.</span>{% endif %}
       </td>
-      <td>{{ a.materia_codigo or a.evento_codigo or '—' }}</td>
+      <td>
+        {% if a.materia %}
+          <strong>{{ a.materia.codigoSiu or 'Sin código' }}</strong>
+          <br><small>{{ a.materia.nombre }}</small>
+          {% if a.dictado %}
+          <br><small class="texto-suave">Comisión {{ a.dictado.comision }}</small>
+          {% endif %}
+          {% if a.materia.idPeriodoDictado and a.materia.idPeriodoDictado != a.idPeriodo %}
+          <br><span class="badge aviso-warning">Recursada</span>
+          {% endif %}
+        {% else %}
+          {{ a.evento_codigo or a.materia_codigo or '—' }}
+        {% endif %}
+      </td>
+      <td>{{ a.materia.carrera.nombre if a.materia and a.materia.carrera else '—' }}</td>
       <td>{{ a.docente.nombre if a.docente else (a.docente_responsable or '—') }}</td>
       <td>
         {{ a.to_dict().dia_nombre }}<br>
@@ -256,19 +313,60 @@
 {{ controles_paginacion(paginacion) }}
 <script>
 (function () {
+  var form = document.getElementById("formMasivo");
+  if (!form) return;
   var todas = document.getElementById("seleccionarTodas");
+  var checks = document.querySelectorAll('input[name="ids"]');
+  var contador = document.getElementById("contadorSeleccion");
+  var hiddenTodo = document.getElementById("seleccionarTodo");
+  var botonTodo = form.querySelector(
+    '[data-accion="seleccionarTodoFiltrado"]'
+  );
+
+  function actualizarContador() {
+    var marcados = 0;
+    for (var i = 0; i < checks.length; i++) {
+      if (checks[i].checked) marcados++;
+    }
+    var total = botonTodo ? botonTodo.dataset.total : checks.length;
+    if (hiddenTodo.value === "1") {
+      contador.textContent = "Todas las " + total + " filtradas";
+    } else {
+      contador.textContent = marcados + " seleccionadas";
+    }
+    form.classList.toggle(
+      "visible",
+      marcados > 0 || hiddenTodo.value === "1"
+    );
+  }
+
+  function marcarVisibles(estado) {
+    for (var i = 0; i < checks.length; i++) {
+      checks[i].checked = estado;
+    }
+    actualizarContador();
+  }
+
   if (todas) {
     todas.addEventListener("change", function () {
-      var checks = document.querySelectorAll('input[name="ids"]');
-      for (var i = 0; i < checks.length; i++) {
-        checks[i].checked = todas.checked;
-      }
+      hiddenTodo.value = "0";
+      marcarVisibles(todas.checked);
+    });
+  }
+  for (var i = 0; i < checks.length; i++) {
+    checks[i].addEventListener("change", function () {
+      hiddenTodo.value = "0";
+      actualizarContador();
+    });
+  }
+  if (botonTodo) {
+    botonTodo.addEventListener("click", function () {
+      hiddenTodo.value = "1";
+      marcarVisibles(true);
     });
   }
 
   var accion = document.getElementById("accionMasiva");
-  var form = document.getElementById("formMasivo");
-  if (!accion || !form) return;
   var aula = form.querySelector('select[name="id_aula"]');
   var modalidad = form.querySelector('select[name="modalidad"]');
 
@@ -279,6 +377,7 @@
 
   actualizar();
   accion.addEventListener("change", actualizar);
+  actualizarContador();
 })();
 </script>
 {% endblock %}

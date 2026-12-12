@@ -273,12 +273,18 @@ def _escribir_hoja_docente(
 def generar_reporte_docentes(
     idPeriodo: int,
     directorioBase: str,
+    carrera: int | None = None,
+    anio_plan: int | None = None,
+    tipo: str | None = None,
 ) -> dict[str, Any] | None:
     """Genera un Excel con una hoja por docente y su carga horaria.
 
     Args:
         idPeriodo: ID del periodo a reportar.
         directorioBase: Directorio donde guardar el archivo.
+        carrera: Carrera opcional para acotar el reporte.
+        anio_plan: Año de plan opcional.
+        tipo: Tipo de uso opcional.
 
     Returns:
         dict | None: Ruta, hojas y totales, o ``None`` si no hay datos.
@@ -286,15 +292,21 @@ def generar_reporte_docentes(
     periodo = db.session.get(Periodo, idPeriodo)
     if not periodo:
         return None
-    asignaciones = (
-        Asignacion.query.options(
-            selectinload(Asignacion.aula).selectinload(Aula.locacion),
-            selectinload(Asignacion.docente),
+    consulta = Asignacion.query.options(
+        selectinload(Asignacion.aula).selectinload(Aula.locacion),
+        selectinload(Asignacion.docente),
+    ).filter(Asignacion.idPeriodo == idPeriodo)
+    if carrera:
+        consulta = consulta.filter(Asignacion.idCarrera == carrera)
+    if anio_plan:
+        consulta = consulta.filter(
+            Asignacion.materia.has(Materia.anioPlan == anio_plan)
         )
-        .filter(Asignacion.idPeriodo == idPeriodo)
-        .order_by(Asignacion.dia_semana, Asignacion.hora_inicio)
-        .all()
-    )
+    if tipo:
+        consulta = consulta.filter(Asignacion.tipo_uso == tipo)
+    asignaciones = consulta.order_by(
+        Asignacion.dia_semana, Asignacion.hora_inicio
+    ).all()
     grupos = _agrupar_por_docente(asignaciones)
     if not grupos:
         return None

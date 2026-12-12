@@ -19,7 +19,16 @@ from sqlalchemy.orm import selectinload
 
 from core.blueprint import bp
 from core.colores import color_para_codigo, es_color_valido
-from core.constantes import CUPO_MAXIMO, MODALIDADES_VALIDAS
+from core.constantes import (
+    ANIO_PLAN_MAX,
+    ANIO_PLAN_MIN,
+    CUATRIMESTRES_PLAN,
+    CUPO_MAXIMO,
+    ETIQUETAS_CUATRIMESTRE_PLAN,
+    MODALIDADES_VALIDAS,
+    PAGINACION_MAXIMA,
+    PAGINACION_POR_DEFECTO,
+)
 from core.utilidades import (
     _entero_opcional,
     _ids_formulario,
@@ -29,12 +38,17 @@ from data.modelos import (
     Carrera,
     Docente,
     Materia,
+    Periodo,
     db,
 )
 from data.respaldos import _crear_respaldo
 from modulos.academico.materias import (
     aplicar_reasignacion,
     planificar_reasignacion,
+)
+from modulos.academico.validaciones import (
+    error_codigo_materia,
+    normalizar_codigo_materia,
 )
 
 CODIGO_SIN_CARRERA = "SIN"
@@ -69,12 +83,19 @@ def _datos_formulario_materia() -> dict[str, Any]:
     idCarrera = request.form.get("idCarrera")
     modalidad = request.form.get("modalidad", "").strip()
     return {
-        "codigoSiu": request.form.get("codigoSiu", "").strip() or None,
+        "codigoSiu": normalizar_codigo_materia(request.form.get("codigoSiu")),
         "nombre": request.form.get("nombre", "").strip(),
         "idCarrera": int(idCarrera) if idCarrera else None,
         "regimen": request.form.get("regimen", "cuatrimestral"),
         "modalidad": modalidad,
         "esVirtual": modalidad == "virtual",
+        "anioPlan": _entero_opcional(request.form.get("anioPlan")),
+        "cuatrimestrePlan": _entero_opcional(
+            request.form.get("cuatrimestrePlan")
+        ),
+        "idPeriodoDictado": _entero_opcional(
+            request.form.get("idPeriodoDictado")
+        ),
         "cupo": _entero_opcional(request.form.get("cupo")),
         "color": request.form.get("color", "").strip() or None,
     }
@@ -101,14 +122,85 @@ def _color_materia(
     return color_para_codigo(datos["codigoSiu"] or datos["nombre"])
 
 
+def _error_plan_materia(
+    anio_plan: int | None,
+    cuatrimestre_plan: int | None,
+    id_periodo_dictado: int | None,
+) -> str | None:
+    """Valida año, cuatrimestre y período de dictado de una materia.
+
+    Args:
+        anio_plan: Año del plan de estudios.
+        cuatrimestre_plan: Cuatrimestre del plan.
+        id_periodo_dictado: Período habitual de dictado.
+
+    Returns:
+        str | None: Mensaje de error, o ``None`` si es válido.
+    """
+    if anio_plan is not None and not (
+        ANIO_PLAN_MIN <= anio_plan <= ANIO_PLAN_MAX
+    ):
+        return (
+            "El año del plan debe estar entre "
+            f"{ANIO_PLAN_MIN} y {ANIO_PLAN_MAX}."
+        )
+    if (
+        cuatrimestre_plan is not None
+        and cuatrimestre_plan not in CUATRIMESTRES_PLAN
+    ):
+        return "El cuatrimestre del plan no es válido."
+    if id_periodo_dictado and not db.session.get(Periodo, id_periodo_dictado):
+        return "El período de dictado seleccionado no existe."
+    return None
+
+
+def _error_duplicado_materia(
+    codigo: str | None,
+    nombre: str,
+    id_materia: int | None,
+) -> str | None:
+    """Valida que código y nombre no estén repetidos.
+
+    Args:
+        codigo: Código de la materia.
+        nombre: Nombre de la materia.
+        id_materia: ID de la materia en edición.
+
+    Returns:
+        str | None: Mensaje de error, o ``None`` si no hay duplicados.
+    """
+    consultaCodigo = None
+    if codigo:
+        consultaCodigo = Materia.query.filter(
+            db.func.lower(Materia.codigoSiu) == codigo.lower()
+        )
+    consultaNombre = Materia.query.filter(
+        db.func.lower(Materia.nombre) == nombre.lower()
+    )
+    if id_materia:
+        if consultaCodigo is not None:
+            consultaCodigo = consultaCodigo.filter(
+                Materia.idMateria != id_materia
+            )
+        consultaNombre = consultaNombre.filter(Materia.idMateria != id_materia)
+    if consultaCodigo is not None and consultaCodigo.first():
+        return f"Ya existe una materia con el código '{codigo}'."
+    if consultaNombre.first():
+        return f"Ya existe una materia con el nombre '{nombre}'."
+    return None
+
+
 def _error_materia(
     codigo: str | None,
     nombre: str,
     id_materia: int | None = None,
     cupo: int | None = None,
     modalidad: str | None = None,
+    anio_plan: int | None = None,
+    cuatrimestre_plan: int | None = None,
+    id_periodo_dictado: int | None = None,
 ) -> str | None:
-    """Valida codigo, nombre, cupo, modalidad y unicidad de una materia.
+    """Valida codigo, nombre, plan, cupo, modalidad y unicidad.
 
     Args:
         codigo: Codigo SIU de la materia.
@@ -116,33 +208,28 @@ def _error_materia(
         id_materia: ID de la materia en edicion, para excluirse.
         cupo: Cupo de alumnos (puede ser None).
         modalidad: Modalidad declarada de la materia.
+        anio_plan: Año del plan de estudios (puede ser None).
+        cuatrimestre_plan: Cuatrimestre del plan (puede ser None).
+        id_periodo_dictado: Periodo habitual de dictado.
 
     Returns:
         str | None: Mensaje de error, o None si es valida.
     """
-    if not codigo:
-        return "El código de materia es obligatorio."
+    errorCodigo = error_codigo_materia(codigo)
+    if errorCodigo:
+        return errorCodigo
     if not nombre:
         return "El nombre de materia es obligatorio."
     if modalidad not in MODALIDADES_VALIDAS:
         return "Debés seleccionar la modalidad de la materia."
+    errorPlan = _error_plan_materia(
+        anio_plan, cuatrimestre_plan, id_periodo_dictado
+    )
+    if errorPlan:
+        return errorPlan
     if cupo is not None and (not 1 <= cupo <= CUPO_MAXIMO):
         return f"El cupo de la materia debe estar entre 1 y {CUPO_MAXIMO}."
-    consultaCodigo = Materia.query.filter(
-        db.func.lower(Materia.codigoSiu) == codigo.lower()
-    )
-    if id_materia:
-        consultaCodigo = consultaCodigo.filter(Materia.idMateria != id_materia)
-    if consultaCodigo.first():
-        return f"Ya existe una materia con el código '{codigo}'."
-    consultaNombre = Materia.query.filter(
-        db.func.lower(Materia.nombre) == nombre.lower()
-    )
-    if id_materia:
-        consultaNombre = consultaNombre.filter(Materia.idMateria != id_materia)
-    if consultaNombre.first():
-        return f"Ya existe una materia con el nombre '{nombre}'."
-    return None
+    return _error_duplicado_materia(codigo, nombre, id_materia)
 
 
 def _asignar_docentes_materia(materia: Materia) -> None:
@@ -186,21 +273,63 @@ def _error_docentes_materia() -> str | None:
     return None
 
 
+def _errores_campos_materia(error: str | None) -> dict[str, str]:
+    """Asocia un mensaje de materia con su campo del formulario.
+
+    Args:
+        error: Mensaje de error, o ``None``.
+
+    Returns:
+        dict[str, str]: Error indexado por nombre de campo.
+    """
+    if not error:
+        return {}
+    reglas = (
+        ("código", "codigoSiu"),
+        ("codigo", "codigoSiu"),
+        ("nombre", "nombre"),
+        ("año del plan", "anioPlan"),
+        ("cuatrimestre del plan", "cuatrimestrePlan"),
+        ("período de dictado", "idPeriodoDictado"),
+        ("cupo", "cupo"),
+        ("color", "color"),
+        ("carrera", "idCarrera"),
+        ("docente", "docentes"),
+        ("auxiliar", "docentes"),
+        ("modalidad", "modalidad"),
+    )
+    texto = error.lower()
+    for clave, campo in reglas:
+        if clave in texto:
+            return {campo: error}
+    return {}
+
+
 def _contexto_formulario_materia(
     materia: Materia | None = None,
+    errores: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Arma el contexto para alta y edicion de materias.
 
     Args:
         materia: Materia en edicion, o None para alta.
+        errores: Errores por campo del formulario.
 
     Returns:
         dict[str, Any]: Contexto para materia_form.html.
     """
+    erroresCampos = errores or {}
     return {
         "materia": materia,
         "carreras": Carrera.query.order_by(Carrera.nombre).all(),
         "docentes": Docente.query.order_by(Docente.nombre).all(),
+        "periodos": Periodo.query.order_by(
+            Periodo.anio.desc(), Periodo.cuatrimestre
+        ).all(),
+        "anios_plan": range(ANIO_PLAN_MIN, ANIO_PLAN_MAX + 1),
+        "etiquetas_cuatrimestre": ETIQUETAS_CUATRIMESTRE_PLAN,
+        "errores_campos": erroresCampos,
+        "errores_resumen": list(dict.fromkeys(erroresCampos.values())),
     }
 
 
@@ -241,6 +370,82 @@ def _conteos_carreras() -> tuple[dict[int, int], dict[int, int]]:
         .all()
     )
     return materias, asignaciones
+
+
+def _filtros_listado_materias() -> dict[str, Any]:
+    """Lee los filtros del listado de materias.
+
+    Returns:
+        dict: Filtros normalizados.
+    """
+    return {
+        "carrera": request.args.get("carrera", type=int),
+        "anio_plan": request.args.get("anioPlan", type=int),
+        "periodo": request.args.get("periodo", type=int),
+        "docente": request.args.get("docente", type=int),
+        "q": request.args.get("q", "").strip(),
+        "estado": request.args.get("estado", "").strip(),
+    }
+
+
+def _query_materias(filtros: dict[str, Any]) -> Any:
+    """Aplica los filtros al listado de materias.
+
+    Args:
+        filtros: Filtros normalizados.
+
+    Returns:
+        Any: Consulta de materias filtrada y ordenada.
+    """
+    query = Materia.query.options(
+        selectinload(Materia.carrera),
+        selectinload(Materia.docentes),
+        selectinload(Materia.periodo_dictado),
+    )
+    for clave, columna in (
+        ("carrera", Materia.idCarrera),
+        ("anio_plan", Materia.anioPlan),
+        ("periodo", Materia.idPeriodoDictado),
+    ):
+        if filtros[clave]:
+            query = query.filter(columna == filtros[clave])
+    if filtros["docente"]:
+        query = query.filter(
+            Materia.docentes.any(id_docente=filtros["docente"])
+        )
+    if filtros["q"]:
+        patron = f"%{filtros['q']}%"
+        query = query.filter(
+            db.or_(
+                Materia.nombre.ilike(patron),
+                Materia.codigoSiu.ilike(patron),
+            )
+        )
+    if filtros["estado"] == "sin_docentes":
+        query = query.filter(~Materia.docentes.any())
+    elif filtros["estado"] == "sin_codigo":
+        query = query.filter(
+            db.or_(Materia.codigoSiu.is_(None), Materia.codigoSiu == "")
+        )
+    elif filtros["estado"] == "sin_carrera":
+        query = query.join(Carrera).filter(Carrera.codigo == "SIN")
+    return query.order_by(Materia.nombre)
+
+
+def _anios_plan_disponibles() -> list[int]:
+    """Obtiene los años de plan usados por las materias.
+
+    Returns:
+        list: Años ordenados sin repetir.
+    """
+    return [
+        fila[0]
+        for fila in db.session.query(Materia.anioPlan)
+        .filter(Materia.anioPlan.isnot(None))
+        .distinct()
+        .order_by(Materia.anioPlan)
+        .all()
+    ]
 
 
 def _datos_formulario_carrera() -> dict[str, str | None]:
@@ -329,6 +534,18 @@ def _asignar_materias_carrera(carrera: Carrera) -> None:
             materia.idCarrera = _carrera_sin_asignar().idCarrera
 
 
+def _asignar_docentes_carrera(carrera: Carrera) -> None:
+    """Asigna los docentes seleccionados a una carrera.
+
+    Args:
+        carrera: Carrera que se esta editando.
+    """
+    ids = _ids_formulario("docentes")
+    carrera.docentes = (
+        Docente.query.filter(Docente.id_docente.in_(ids)).all() if ids else []
+    )
+
+
 def _contexto_formulario_carrera(
     carrera: Carrera | None,
     datos: dict[str, str | None],
@@ -346,6 +563,7 @@ def _contexto_formulario_carrera(
         "carrera": carrera,
         "datos": datos,
         "materias": Materia.query.order_by(Materia.nombre).all(),
+        "docentes": Docente.query.order_by(Docente.nombre).all(),
     }
 
 
@@ -356,13 +574,30 @@ def carreras() -> ResponseReturnValue:
     Returns:
         ResponseReturnValue: Respuesta HTTP de la vista.
     """
-    lista = Carrera.query.order_by(Carrera.nombre).all()
+    filtroQ = request.args.get("q", "").strip()
+    filtroDocente = request.args.get("docente", type=int)
+    query = Carrera.query.options(selectinload(Carrera.docentes))
+    if filtroQ:
+        patron = f"%{filtroQ}%"
+        query = query.filter(
+            db.or_(
+                Carrera.nombre.ilike(patron),
+                Carrera.codigo.ilike(patron),
+            )
+        )
+    if filtroDocente:
+        query = query.filter(Carrera.docentes.any(id_docente=filtroDocente))
+    lista = query.order_by(Carrera.nombre).all()
     materias, asignaciones = _conteos_carreras()
     return render_template(
         "academic/carreras.html",
         carreras=lista,
+        total=len(lista),
+        docentes=Docente.query.order_by(Docente.nombre).all(),
         materias_por_carrera=materias,
         asignaciones_por_carrera=asignaciones,
+        filtro_q=filtroQ,
+        filtro_docente=filtroDocente,
     )
 
 
@@ -387,6 +622,7 @@ def nueva_carrera() -> ResponseReturnValue:
         db.session.add(carrera)
         db.session.flush()
         _asignar_materias_carrera(carrera)
+        _asignar_docentes_carrera(carrera)
         try:
             db.session.commit()
         except IntegrityError:
@@ -431,6 +667,7 @@ def editar_carrera(id: int) -> ResponseReturnValue:
         carrera.nombre = datos["nombre"]
         carrera.codigo = datos["codigo"]
         _asignar_materias_carrera(carrera)
+        _asignar_docentes_carrera(carrera)
         try:
             db.session.commit()
         except IntegrityError:
@@ -491,18 +728,20 @@ def materias() -> ResponseReturnValue:
     Returns:
         ResponseReturnValue: Respuesta HTTP de la vista.
     """
-    from sqlalchemy import func
-
-    filtroCarrera = request.args.get("carrera", type=int)
-    filtroAnioPlan = request.args.get("anioPlan", type=int)
-    query = Materia.query.options(
-        selectinload(Materia.carrera), selectinload(Materia.docentes)
+    filtros = _filtros_listado_materias()
+    perPage = min(
+        max(
+            request.args.get("per_page", PAGINACION_POR_DEFECTO, type=int),
+            1,
+        ),
+        PAGINACION_MAXIMA,
     )
-    if filtroCarrera:
-        query = query.filter(Materia.idCarrera == filtroCarrera)
-    if filtroAnioPlan:
-        query = query.filter(Materia.anioPlan == filtroAnioPlan)
-    lista = query.order_by(Materia.nombre).all()
+    pagina = _query_materias(filtros).paginate(
+        page=request.args.get("page", 1, type=int),
+        per_page=perPage,
+        error_out=False,
+    )
+    lista = pagina.items
     sinDocentes = [materia for materia in lista if not materia.docentes]
     sinCodigo = [materia for materia in lista if not materia.codigoSiu]
     sinCarrera = [
@@ -523,21 +762,24 @@ def materias() -> ResponseReturnValue:
         .having(func.count() > 1)
         .all()
     )
-    aniosPlan = [
-        fila[0]
-        for fila in db.session.query(Materia.anioPlan)
-        .filter(Materia.anioPlan.isnot(None))
-        .distinct()
-        .order_by(Materia.anioPlan)
-        .all()
-    ]
     return render_template(
         "academic/materias.html",
         materias=lista,
+        paginacion=pagina,
+        total=pagina.total,
         carreras=Carrera.query.order_by(Carrera.nombre).all(),
-        anios_plan=aniosPlan,
-        filtro_carrera=filtroCarrera,
-        filtro_anio_plan=filtroAnioPlan,
+        docentes=Docente.query.order_by(Docente.nombre).all(),
+        periodos=Periodo.query.order_by(
+            Periodo.anio.desc(), Periodo.cuatrimestre
+        ).all(),
+        anios_plan=_anios_plan_disponibles(),
+        filtro_carrera=filtros["carrera"],
+        filtro_anio_plan=filtros["anio_plan"],
+        filtro_periodo=filtros["periodo"],
+        filtro_docente=filtros["docente"],
+        filtro_q=filtros["q"],
+        filtro_estado=filtros["estado"],
+        etiquetas_cuatrimestre=ETIQUETAS_CUATRIMESTRE_PLAN,
         sin_docentes=sinDocentes,
         sin_codigo=sinCodigo,
         sin_carrera=sinCarrera,
@@ -561,6 +803,9 @@ def nueva_materia() -> ResponseReturnValue:
             datos["nombre"],
             cupo=datos["cupo"],
             modalidad=datos["modalidad"],
+            anio_plan=datos["anioPlan"],
+            cuatrimestre_plan=datos["cuatrimestrePlan"],
+            id_periodo_dictado=datos["idPeriodoDictado"],
         )
         if not es_color_valido(datos["color"]):
             error = "El color debe ser hexadecimal (#RRGGBB)."
@@ -568,9 +813,11 @@ def nueva_materia() -> ResponseReturnValue:
             error = "Debés seleccionar una carrera."
         error = error or _error_docentes_materia()
         if error:
-            flash(error, "error")
             return render_template(
-                "academic/materia_form.html", **_contexto_formulario_materia()
+                "academic/materia_form.html",
+                **_contexto_formulario_materia(
+                    errores=_errores_campos_materia(error)
+                ),
             )
         materia = Materia(**datos)
         db.session.add(materia)
@@ -603,6 +850,9 @@ def editar_materia(id: int) -> ResponseReturnValue:
             id_materia=id,
             cupo=datos["cupo"],
             modalidad=datos["modalidad"],
+            anio_plan=datos["anioPlan"],
+            cuatrimestre_plan=datos["cuatrimestrePlan"],
+            id_periodo_dictado=datos["idPeriodoDictado"],
         )
         if not es_color_valido(datos["color"]):
             error = "El color debe ser hexadecimal (#RRGGBB)."
@@ -610,10 +860,11 @@ def editar_materia(id: int) -> ResponseReturnValue:
             error = "Debés seleccionar una carrera."
         error = error or _error_docentes_materia()
         if error:
-            flash(error, "error")
             return render_template(
                 "academic/materia_form.html",
-                **_contexto_formulario_materia(materia),
+                **_contexto_formulario_materia(
+                    materia, errores=_errores_campos_materia(error)
+                ),
             )
         codigoAnterior = materia.codigoSiu
         carreraAnterior = materia.idCarrera

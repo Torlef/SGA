@@ -20,6 +20,7 @@ from data.modelos import (
     Carrera,
     Docente,
     Locacion,
+    Materia,
     Periodo,
     db,
 )
@@ -39,6 +40,7 @@ CAMPOS_FILTRO_ASIGNACION = (
     ("docente", Asignacion.id_docente),
     ("modalidad", Asignacion.modalidad),
     ("periodo", Asignacion.idPeriodo),
+    ("materia", Asignacion.idMateria),
 )
 
 
@@ -61,6 +63,9 @@ def _filtros_listado() -> dict[str, Any]:
         "docente": request.args.get("docente", type=int),
         "modalidad": modalidad,
         "periodo": request.args.get("periodo", type=int),
+        "materia": request.args.get("materia", type=int),
+        "anio_plan": request.args.get("anioPlan", type=int),
+        "sin_docente": request.args.get("sin_docente") == "1",
         "orden": request.args.get("orden", "dia"),
         "dir": request.args.get("dir") == "desc",
     }
@@ -118,6 +123,20 @@ def _query_busqueda(query: Any, texto: str) -> Any:
             Asignacion.materia_codigo.ilike(patron),
             Asignacion.evento_codigo.ilike(patron),
             Asignacion.docente_responsable.ilike(patron),
+            Asignacion.materia.has(
+                db.or_(
+                    Materia.nombre.ilike(patron),
+                    Materia.codigoSiu.ilike(patron),
+                    Materia.carrera.has(Carrera.nombre.ilike(patron)),
+                )
+            ),
+            Asignacion.aula.has(
+                db.or_(
+                    Aula.nombre.ilike(patron),
+                    Aula.locacion.has(Locacion.nombre.ilike(patron)),
+                )
+            ),
+            Asignacion.docente.has(Docente.nombre.ilike(patron)),
         )
     )
 
@@ -134,9 +153,18 @@ def _query_listado(filtros: dict[str, Any]) -> Any:
     query = Asignacion.query.options(
         selectinload(Asignacion.aula).selectinload(Aula.locacion),
         selectinload(Asignacion.docente),
+        selectinload(Asignacion.materia).selectinload(Materia.carrera),
+        selectinload(Asignacion.materia).selectinload(Materia.periodo_dictado),
+        selectinload(Asignacion.dictado),
     )
     query = _query_ubicacion(query, filtros)
     query = _query_filtros_simples(query, filtros)
+    if filtros["anio_plan"]:
+        query = query.filter(
+            Asignacion.materia.has(Materia.anioPlan == filtros["anio_plan"])
+        )
+    if filtros["sin_docente"]:
+        query = query.filter(Asignacion.id_docente.is_(None))
     return _query_busqueda(query, filtros["q"])
 
 
@@ -171,6 +199,9 @@ def _filtros_url(filtros: dict[str, Any]) -> dict[str, Any]:
         "docente": _texto_filtro(filtros["docente"]),
         "modalidad": _texto_filtro(filtros["modalidad"]),
         "periodo": _texto_filtro(filtros["periodo"]),
+        "materia": _texto_filtro(filtros["materia"]),
+        "anioPlan": _texto_filtro(filtros["anio_plan"]),
+        "sin_docente": filtros["sin_docente"],
         "orden": filtros["orden"],
         "dir": "desc" if filtros["dir"] else "asc",
     }
@@ -227,6 +258,7 @@ def asignaciones() -> ResponseReturnValue:
         locaciones=Locacion.query.order_by(Locacion.nombre).all(),
         carreras=Carrera.query.order_by(Carrera.nombre).all(),
         docentes=Docente.query.order_by(Docente.nombre).all(),
+        materias=Materia.query.order_by(Materia.codigoSiu).all(),
         periodos=Periodo.query.order_by(
             Periodo.anio.desc(), Periodo.cuatrimestre.desc()
         ).all(),
@@ -240,8 +272,20 @@ def asignaciones() -> ResponseReturnValue:
         filtro_docente=filtros["docente"],
         filtro_modalidad=filtros["modalidad"],
         filtro_periodo=filtros["periodo"],
+        filtro_materia=filtros["materia"],
+        filtro_anio_plan=filtros["anio_plan"],
+        filtro_sin_docente=filtros["sin_docente"],
+        anios_plan=[
+            fila[0]
+            for fila in db.session.query(Materia.anioPlan)
+            .filter(Materia.anioPlan.isnot(None))
+            .distinct()
+            .order_by(Materia.anioPlan)
+            .all()
+        ],
         filtro_orden=filtros["orden"],
         filtro_dir="desc" if filtros["dir"] else "asc",
         paginacion=pagina,
+        total=pagina.total,
         filtros=_filtros_url(filtros),
     )

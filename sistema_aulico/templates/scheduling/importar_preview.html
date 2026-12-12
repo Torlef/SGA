@@ -7,12 +7,12 @@
 <div class="card separacion-inferior-amplia">
   <h2>Resumen</h2>
   <div class="rejilla-auto-160">
-    <div class="stat-card">
-      <div class="num">{{ datos.carrera or 'Sin carrera' }}</div>
+    <div class="stat-card stat-card-texto">
+      <div class="num num-texto">{{ datos.carrera or 'Sin carrera' }}</div>
       <div class="lbl">Carrera</div>
     </div>
-    <div class="stat-card">
-      <div class="num">{{ datos.periodo.nombre if datos.periodo else 'Sin período' }}</div>
+    <div class="stat-card stat-card-texto">
+      <div class="num num-texto">{{ datos.periodo.nombre if datos.periodo else 'Sin período' }}</div>
       <div class="lbl">Período</div>
     </div>
     <div class="stat-card">
@@ -33,6 +33,43 @@
     </div>
   </div>
 </div>
+
+{% if sin_periodo %}
+<div class="card separacion-inferior-amplia borde-error">
+  <h2 class="texto-error">Falta el período</h2>
+  <p class="texto-ayuda separacion-superior-chica">
+    El Excel no informa un período. Agregalo en el encabezado de la planilla
+    o creá el período en <a href="{{ url_for('main.periodos') }}">Períodos</a>
+    antes de confirmar la importación.
+  </p>
+</div>
+{% endif %}
+
+{% if sin_carrera %}
+<div class="card separacion-inferior-amplia borde-warning">
+  <h2 class="texto-aviso">Carrera no detectada</h2>
+  <p class="texto-ayuda separacion-superior-chica">
+    El Excel no informa una carrera. Si confirmás, las materias se importarán
+    como "Sin carrera". Podés elegir una carrera existente abajo.
+  </p>
+</div>
+{% endif %}
+
+{% if codigos_duplicados %}
+<div class="card separacion-inferior-amplia borde-warning">
+  <h2 class="texto-aviso">Códigos repetidos</h2>
+  <ul class="lista-ayuda texto-ayuda">
+    {% for duplicado in codigos_duplicados %}
+    <li>
+      El código <strong>{{ duplicado.codigo }}</strong> aparece con los nombres
+      "{{ duplicado.principal }}" y
+      "{{ duplicado.alternativos|join('", "') }}".
+      Se conserva el primer nombre y se agrupan todas las comisiones.
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
 
 {% if conflictos %}
 <div class="card separacion-inferior-amplia borde-error">
@@ -73,8 +110,25 @@
 <form method="POST" action="{{ url_for('main.confirmar_importacion') }}">
   <div class="card">
     <h2>Detalle de materias y comisiones</h2>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="filtro-comisiones">Buscar comisión</label>
+        <input type="search" id="filtro-comisiones"
+               placeholder="Materia, código, docente o aula">
+      </div>
+      <div class="form-group">
+        <label for="filtro-comisiones-materia">Materia</label>
+        <select id="filtro-comisiones-materia">
+          <option value="">Todas</option>
+          {% for materia in comisiones|map(attribute='materia')|unique %}
+          <option value="{{ materia }}">{{ materia }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <p id="contador-comisiones" class="texto-suave"></p>
     <div class="tabla-scroll separacion-superior">
-      <table>
+      <table id="tabla-comisiones">
       <thead>
         <tr>
           <th>Código</th>
@@ -82,7 +136,7 @@
           <th>Día</th>
           <th>Horario</th>
           <th>Modalidad</th>
-          <th>Locación</th>
+          <th class="col-locacion">Locación</th>
           <th>Aula</th>
           <th>Docente</th>
           <th>Cupo</th>
@@ -92,7 +146,7 @@
       </thead>
       <tbody>
         {% for comision in comisiones %}
-          <tr>
+          <tr data-materia="{{ comision.materia }}">
             <td>{{ comision.codigo }}</td>
             <td>
               <strong>{{ comision.materia }}</strong><br>
@@ -107,7 +161,7 @@
                 <option value="hibrida" {{ 'selected' if comision.modalidad == 'hibrida' }}>Híbrida</option>
               </select>
             </td>
-            <td>
+            <td class="col-locacion">
               <select name="locacion_{{ comision.indice }}" class="locacion-select" data-indice="{{ comision.indice }}">
                 <option value="">—</option>
                 {% for locacion in locaciones %}
@@ -166,12 +220,48 @@
         Bloquear la importación si hay conflictos
       </label>
     </div>
-    <button type="submit" class="btn btn-primary">Confirmar importación</button>
+    <button type="submit" class="btn btn-primary"{% if sin_periodo %} disabled{% endif %}>Confirmar importación</button>
     <a href="{{ url_for('main.importar') }}" class="btn btn-secondary">Cancelar</a>
   </div>
 </form>
 
 <script>
+  (function () {
+    var tabla = document.getElementById('tabla-comisiones');
+    var buscar = document.getElementById('filtro-comisiones');
+    var materia = document.getElementById('filtro-comisiones-materia');
+    var contador = document.getElementById('contador-comisiones');
+    if (!tabla || !buscar || !materia) return;
+    var filas = tabla.querySelectorAll('tbody tr');
+
+    function normalizar(texto) {
+      return (texto || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function filtrarComisiones() {
+      var texto = normalizar(buscar.value);
+      var seleccion = materia.value;
+      var visibles = 0;
+      for (var i = 0; i < filas.length; i++) {
+        var fila = filas[i];
+        var coincide =
+          (!texto || normalizar(fila.textContent).indexOf(texto) !== -1) &&
+          (!seleccion || fila.dataset.materia === seleccion);
+        fila.hidden = !coincide;
+        if (coincide) visibles++;
+      }
+      contador.textContent =
+        visibles + ' de ' + filas.length + ' comisiones visibles';
+    }
+
+    buscar.addEventListener('input', filtrarComisiones);
+    materia.addEventListener('change', filtrarComisiones);
+    filtrarComisiones();
+  })();
+
   function actualizarFila(indice) {
     const modalidad = document.querySelector('.modalidad-select[data-indice="' + indice + '"]');
     const locacion = document.querySelector('.locacion-select[data-indice="' + indice + '"]');
