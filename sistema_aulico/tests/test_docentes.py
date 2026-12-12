@@ -27,10 +27,10 @@ from modulos.programacion.logica import (
 def datos_docente(carrera, materia, aula):
     """Arma el formulario completo de un docente de prueba."""
     return {
-        "nombre": "Pérez, Juan",
+        "nombre": "Juan Pérez",
         "email": "juan@unrn.edu.ar",
         "telefono": "294 123 4567",
-        "legajo": "LEG-001",
+        "legajo": "1001",
         "activo": "on",
         "carreras": [str(carrera.idCarrera)],
         "materias": [str(materia.idMateria)],
@@ -52,8 +52,8 @@ def crear_docente(client, carrera, materia, aula):
 
 def _assert_relaciones_docente(docente, carrera, materia, aula):
     """Verifica las relaciones cargadas del docente."""
-    assert docente.nombre == "Pérez, Juan"
-    assert docente.legajo == "LEG-001"
+    assert docente.nombre == "Juan Pérez"
+    assert docente.legajo == "1001"
     assert docente.activo is True
     assert [c.idCarrera for c in docente.carreras] == [carrera.idCarrera]
     assert [m.idMateria for m in docente.materias] == [materia.idMateria]
@@ -108,7 +108,7 @@ class TestAltaDocente:
         html = response.get_data(as_text=True)
 
         assert response.status_code == 200
-        assert "Pérez, Juan" in html
+        assert "Juan Pérez" in html
         assert "08:00-12:00" in html
 
     def test_formularios_de_alta_y_edicion(
@@ -126,7 +126,7 @@ class TestAltaDocente:
         html = response.get_data(as_text=True)
 
         assert response.status_code == 200
-        assert "Pérez, Juan" in html
+        assert "Juan Pérez" in html
         assert "disponibilidad_dia[]" in html
         assert "preferido_dia[]" in html
 
@@ -141,7 +141,7 @@ class TestEdicionDocente:
         docente = crear_docente(client, carrera, materia, aula)
 
         datos = datos_docente(carrera, materia, aula)
-        datos["nombre"] = "Pérez, Juan Carlos"
+        datos["nombre"] = "Juan Pérez Carlos"
         datos["disponibilidad_dia[]"] = ["5"]
         datos["disponibilidad_inicio[]"] = ["18:00"]
         datos["disponibilidad_fin[]"] = ["22:00"]
@@ -155,7 +155,7 @@ class TestEdicionDocente:
 
         assert response.status_code == 302
         actualizado = db.session.get(Docente, docente.id_docente)
-        assert actualizado.nombre == "Pérez, Juan Carlos"
+        assert actualizado.nombre == "Juan Pérez Carlos"
         franjas = DisponibilidadDocente.query.filter_by(
             id_docente=docente.id_docente
         ).all()
@@ -557,7 +557,7 @@ class TestConflictosDeDocente:
                 "id_docente": str(docente.id_docente),
                 "tipo_uso": "grado",
                 "materia_codigo": "DOC06",
-                "docente_responsable": "Pérez, Juan",
+                "docente_responsable": "Juan Pérez",
                 "dia_semana": "1",
                 "hora_inicio": "09:00",
                 "hora_fin": "11:00",

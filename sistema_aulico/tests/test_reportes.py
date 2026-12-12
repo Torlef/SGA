@@ -7,7 +7,7 @@ Cubre la funcion:
 import os
 import tempfile
 
-from data.modelos import Reporte
+from data.modelos import Docente, Reporte, db
 from modulos.reportes.reportes import generar_reporte_completo
 
 
@@ -60,6 +60,50 @@ class TestGenerarReporteCompleto:
             )
             assert resultado is not None
 
+    def test_genera_con_filtros_academicos(
+        self, app, asignacion_ejemplo, seed_data, carrera_materia_periodo
+    ):
+        periodo = carrera_materia_periodo["periodo"]
+        carrera = carrera_materia_periodo["carrera"]
+        materia = carrera_materia_periodo["materia"]
+        materia.anioPlan = 1
+        docente = Docente(nombre="Juan Pérez", legajo="12345")
+        db.session.add(docente)
+        db.session.flush()
+        asignacion_ejemplo.id_docente = docente.id_docente
+        db.session.commit()
+        ids_locaciones = [seed_data["locaciones"][0].id_locacion]
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            resultado = generar_reporte_completo(
+                periodo.idPeriodo,
+                ids_locaciones,
+                tmpdir,
+                {
+                    "carrera": carrera.idCarrera,
+                    "anio_plan": 1,
+                    "tipo": "grado",
+                    "docente": docente.id_docente,
+                    "modalidad": "presencial",
+                },
+            )
+            assert resultado is not None
+
+    def test_filtros_sin_coincidencias_devuelve_none(
+        self, app, asignacion_ejemplo, seed_data, carrera_materia_periodo
+    ):
+        periodo = carrera_materia_periodo["periodo"]
+        ids_locaciones = [seed_data["locaciones"][0].id_locacion]
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            resultado = generar_reporte_completo(
+                periodo.idPeriodo,
+                ids_locaciones,
+                tmpdir,
+                {"carrera": 9999},
+            )
+            assert resultado is None
+
     def test_total_filas_correcto(
         self, app, asignacion_ejemplo, seed_data, carrera_materia_periodo
     ):
@@ -105,7 +149,7 @@ class TestGenerarReporteCompleto:
         hibrida = Asignacion(
             id_aula=aula.id_aula,
             tipo_uso="grado",
-            materia_codigo="HIB01",
+            materia_codigo="HIB101",
             dia_semana=3,
             hora_inicio="16:00",
             hora_fin="18:00",
@@ -132,5 +176,5 @@ class TestGenerarReporteCompleto:
                 if celda.value is not None
             ]
 
-        assert "HIB01" in valores
+        assert "HIB101" in valores
         assert "Híbrida" in valores

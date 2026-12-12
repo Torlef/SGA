@@ -22,7 +22,10 @@
 
     <div class="form-group">
       <label>Materias de la carrera</label>
-      <div class="check-list">
+      <input type="search" data-filtro-lista="lista-materias-carrera"
+             placeholder="Buscar materia..." aria-label="Filtrar materias">
+      <div class="check-list" id="lista-materias-carrera"
+           data-selector-modal data-titulo="Seleccionar materias">
         {% for materia in materias %}
         <label>
           <input type="checkbox" name="materias" value="{{ materia.idMateria }}"
@@ -34,6 +37,26 @@
       <small class="texto-suave">
         Las materias seleccionadas se mueven a esta carrera. Las que ya
         pertenecían y se desmarquen pasan a "Sin carrera".
+      </small>
+    </div>
+
+    <div class="form-group">
+      <label>Docentes de la carrera</label>
+      <input type="search" data-filtro-lista="lista-docentes-carrera"
+             placeholder="Buscar docente..." aria-label="Filtrar docentes">
+      <div class="check-list" id="lista-docentes-carrera"
+           data-selector-modal data-titulo="Seleccionar docentes">
+        {% for docente in docentes %}
+        <label>
+          <input type="checkbox" name="docentes" value="{{ docente.id_docente }}"
+                 {{ 'checked' if carrera and docente in carrera.docentes }}>
+          {{ docente.nombre }}
+        </label>
+        {% endfor %}
+      </div>
+      <small class="texto-suave">
+        La misma relación se puede editar desde Docentes y se mantiene
+        sincronizada.
       </small>
     </div>
 

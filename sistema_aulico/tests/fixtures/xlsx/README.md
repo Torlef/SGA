@@ -136,7 +136,7 @@ crearlos o pedir confirmación.
 
 ### `mock_codigos_duplicados_2026.xlsx`
 
-- Debe quedar una sola materia `DUP01` con dos comisiones.
+- Debe quedar una sola materia `DUP101` con dos comisiones.
 - El nombre de la primera aparición se conserva.
 
 ### `mock_grande_2026.xlsx`

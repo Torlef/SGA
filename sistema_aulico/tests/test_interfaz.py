@@ -66,6 +66,50 @@ class TestFormularios:
 
         assert 'data-sugerencias-url="/api/sugerir_aulas"' in html
 
+    def test_formulario_asignacion_tiene_buscador_de_materias(
+        self, client, seed_data
+    ):
+        html = client.get("/asignaciones/nueva").get_data(as_text=True)
+
+        for texto in (
+            'id="materia_buscar"',
+            'id="materia-filtro-carrera"',
+            'id="materia-filtro-anio"',
+            'id="materias-busqueda"',
+            "inicializarBuscadorMaterias",
+            "data-filtro-select",
+            "validarMateriaSeleccionada",
+            "materia-error",
+            "Crear materia",
+            "resumen-asignacion",
+            "actualizarResumenAsignacion",
+            'aria-keyshortcuts="Control+K"',
+            "seccion-plegable",
+            "comisiones-dictado",
+        ):
+            assert texto in html
+
+    def test_formulario_asignacion_oculta_campos_por_tipo_uso(
+        self, client, seed_data
+    ):
+        html = client.get("/asignaciones/nueva").get_data(as_text=True)
+
+        assert "data-solo-materia" in html
+        assert "data-solo-evento" in html
+        assert "aplicarTipoUso" in html
+        assert "RF-16" not in html
+        assert "No impide guardar la asignación" in html
+
+    def test_formulario_multiple_oculta_campos_por_tipo_uso(
+        self, client, seed_data
+    ):
+        html = client.get("/asignaciones/nueva-multiple").get_data(as_text=True)
+
+        assert "data-solo-materia" in html
+        assert "data-solo-evento" in html
+        assert "aplicarTipoUsoMultiple" in html
+        assert 'name="evento_codigo"' in html
+
     def test_formulario_asignacion_tiene_periodo_y_frecuencia(
         self, client, seed_data, carrera_materia_periodo
     ):
@@ -125,6 +169,14 @@ class TestFiltrosInterfaz:
         assert "Solo sin aula" in html
 
         assert 'name="sin_aula"' in html
+
+    def test_calendario_limita_eventos_por_dia(self, client, seed_data):
+        html = client.get("/calendario").get_data(as_text=True)
+
+        assert "dayMaxEvents" in html
+        assert "moreLinkText" in html
+        assert "más" in html
+        assert "data-resumen-filtros" in html
 
     def test_calendario_tiene_filtro_sin_aula_y_tooltip(
         self, client, seed_data
@@ -331,15 +383,21 @@ def test_calendario_con_filtro_genera_url_ics(client, seed_data):
 def test_pagina_ayuda_integrada(client, seed_data):
     html = client.get("/ayuda").get_data(as_text=True)
 
-    assert "Ayuda del sistema" in html
-    assert "Inicio y panel general" in html
-    assert "Materia, asignación y eventos" in html
-    assert "Diagnóstico de datos" in html
-    assert "Importación desde Excel y planilla de docentes" in html
-    assert "Reportes y respaldos" in html
-    assert "Tema claro y oscuro" in html
-    assert "tests/fixtures/xlsx/README.md" in html
-    assert 'href="/ayuda" class="active"' in html
+    for texto in (
+        "Ayuda del sistema",
+        "Inicio y panel general",
+        "Materia, asignación y eventos",
+        "Códigos, legajos y datos de contacto",
+        "Búsqueda y filtros con muchos datos",
+        "Recursadas",
+        "Diagnóstico de datos",
+        "Importación desde Excel y planilla de docentes",
+        "Reportes y respaldos",
+        "Tema claro y oscuro",
+        "tests/fixtures/xlsx/README.md",
+        'href="/ayuda" class="active"',
+    ):
+        assert texto in html
 
 
 def test_menu_ubica_ayuda_debajo_de_respaldos(client, seed_data):

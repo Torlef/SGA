@@ -17,6 +17,7 @@ from core.utilidades import (
 )
 from data.modelos import Asignacion, Aula, Docente, Periodo, db
 from modulos.academico.academia import _materia_por_siu
+from modulos.academico.dictados import _vincular_dictado
 from modulos.programacion.logica import (
     horarios_se_superponen,
     ocupa_aula,
@@ -38,8 +39,9 @@ def _datos_comunes_sesiones() -> dict[str, Any]:
     """
     asistentes = request.form.get("cantidad_asistentes", "").strip()
     promociona = _texto_opcional("promociona")
-    return {
-        "tipo_uso": request.form.get("tipo_uso", ""),
+    tipoUso = request.form.get("tipo_uso", "")
+    datos = {
+        "tipo_uso": tipoUso,
         "materia_codigo": _texto_opcional("materia_codigo"),
         "evento_codigo": _texto_opcional("evento_codigo"),
         "docente_responsable": _nombre_docente_seleccionado(
@@ -57,6 +59,20 @@ def _datos_comunes_sesiones() -> dict[str, Any]:
         "nota": _texto_opcional("nota") if promociona == "SI" else None,
         "tipoComision": _texto_opcional("tipoComision"),
     }
+    if tipoUso == "evento":
+        datos.update(
+            {
+                "materia_codigo": None,
+                "tipoComision": None,
+                "cupo": None,
+                "auxiliar": None,
+                "promociona": None,
+                "nota": None,
+            }
+        )
+    else:
+        datos["evento_codigo"] = None
+    return datos
 
 
 def _entero_lista(valores: list[str], indice: int) -> int | None:
@@ -380,6 +396,7 @@ def _crear_asignaciones_sesiones(
             fecha_virtualizacion=date.today() if esVirtual else None,
         )
         _actualizar_materia(asignacion, datos["materia_codigo"])
+        _vincular_dictado(asignacion)
         db.session.add(asignacion)
     db.session.commit()
 

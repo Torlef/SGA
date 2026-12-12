@@ -16,7 +16,7 @@ from modulos.programacion import validacion as rutas_validacion
 def _crear_asignacion(
     periodo,
     aula,
-    materia="CONF01",
+    materia="CON101",
     dia=2,
     inicio="10:00",
     fin="12:00",
@@ -588,7 +588,7 @@ def test_conflictos_importacion_contra_existentes(
 ):
     aula = aula_con_equipamiento["aula"]
     periodo = carrera_materia_periodo["periodo"]
-    docente = Docente(nombre="Docente Conflicto", legajo="L-900")
+    docente = Docente(nombre="Docente Conflicto", legajo="900")
     db.session.add(docente)
     db.session.commit()
     _crear_asignacion(
@@ -611,7 +611,7 @@ def test_conflictos_importacion_contra_existentes(
         "periodo": {"nombre": periodo.nombre},
         "materias": [
             {
-                "codigoSiu": "X1",
+                "codigoSiu": "X1001",
                 "nombre": "Materia X",
                 "comisiones": [
                     {
@@ -747,7 +747,7 @@ def test_cupo_materia_y_materia_hibrida(carrera_materia_periodo):
     assert rutas_importacion._cupo_materia([{"cupo": None}]) is None
 
     datos = {
-        "codigoSiu": "NEW1",
+        "codigoSiu": "NEW1001",
         "nombre": "Materia Nueva",
         "regimen": "cuatrimestral",
         "anioPlan": 2,
@@ -769,7 +769,7 @@ def test_crear_materia_existente_completa_anio_plan(
 ):
     carrera = carrera_materia_periodo["carrera"]
     materia = Materia(
-        codigoSiu="EX1",
+        codigoSiu="EX1001",
         nombre="Materia Existente",
         idCarrera=carrera.idCarrera,
         anioPlan=None,
@@ -777,7 +777,7 @@ def test_crear_materia_existente_completa_anio_plan(
     db.session.add(materia)
     db.session.commit()
     datos = {
-        "codigoSiu": "EX1",
+        "codigoSiu": "EX1001",
         "nombre": "Materia Existente",
         "regimen": "cuatrimestral",
         "anioPlan": 3,

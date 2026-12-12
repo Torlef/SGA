@@ -6,6 +6,7 @@ from datetime import date
 from typing import Any
 
 from flask import has_request_context, request
+from sqlalchemy.orm import selectinload
 
 from core.constantes import (
     CUPO_MAXIMO,
@@ -24,6 +25,7 @@ from data.modelos import (
     Asignacion,
     AsignacionEquipamientoRequerido,
     Aula,
+    DictadoMateria,
     Docente,
     Equipamiento,
     Materia,
@@ -354,12 +356,46 @@ def _contexto_asignacion(
             Periodo.anio.desc(), Periodo.cuatrimestre.desc()
         ).all()
     ]
+    materias = (
+        Materia.query.options(
+            selectinload(Materia.carrera),
+            selectinload(Materia.periodo_dictado),
+        )
+        .order_by(Materia.nombre)
+        .all()
+    )
+    comisiones = {"Única", "Teórico", "Práctico", "T-P"}
+    comisiones.update(
+        fila[0]
+        for fila in db.session.query(DictadoMateria.comision).distinct().all()
+    )
+    materiasBusqueda = [
+        {
+            "codigo": materia.codigoSiu,
+            "nombre": materia.nombre,
+            "carrera": (
+                materia.carrera.nombre if materia.carrera else "Sin carrera"
+            ),
+            "anioPlan": materia.anioPlan,
+            "periodo": (
+                materia.periodo_dictado.nombre
+                if materia.periodo_dictado
+                else ""
+            ),
+            "periodoId": materia.idPeriodoDictado,
+            "modalidad": materia.modalidad,
+        }
+        for materia in materias
+        if materia.codigoSiu
+    ]
     return {
         "asignacion": asignacion,
         "aulas": aulas,
         "equipamientos": equipamientos,
         "docentes": docentes,
-        "materias": Materia.query.order_by(Materia.nombre).all(),
+        "materias": materias,
+        "materias_busqueda": materiasBusqueda,
+        "comisiones_dictado": sorted(comisiones),
         "periodos": periodos,
         "requerimientos": requerimientos or [],
         "valores": valores,
@@ -486,8 +522,10 @@ def _actualizar_materia(asig: Asignacion, codigo: str | None) -> None:
     """
     if not codigo:
         asig.idMateria = None
+        asig.idCarrera = None
         return
-    materia = _materia_por_siu(codigo, asig.idCarrera)
+    materia = _materia_por_siu(codigo)
     asig.idMateria = materia.idMateria if materia else None
     if materia:
+        asig.idCarrera = materia.idCarrera
         asig.color = None

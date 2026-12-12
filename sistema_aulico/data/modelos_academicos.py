@@ -62,6 +62,8 @@ class Materia(db.Model):
             hibrida). Es un valor por defecto; cada asignacion puede tener
             la suya.
         anioPlan: Ano del plan de estudios al que pertenece (1, 2, 3, etc).
+        cuatrimestrePlan: Cuatrimestre del plan (0 anual, 1 o 2).
+        idPeriodoDictado: Periodo habitual de dictado de la materia.
         color: Color hexadecimal para visualizacion en calendario (ej: #1976d2).
     """
 
@@ -77,8 +79,16 @@ class Materia(db.Model):
     esVirtual = db.Column(db.Boolean, default=False)
     modalidad = db.Column(db.String(20), nullable=False, default="presencial")
     anioPlan = db.Column(db.Integer, nullable=True)
+    cuatrimestrePlan = db.Column(db.Integer, nullable=True)
+    idPeriodoDictado = db.Column(
+        db.Integer, db.ForeignKey("periodo.idPeriodo"), nullable=True
+    )
     color = db.Column(db.String(20), nullable=True)
     cupo = db.Column(db.Integer, nullable=True)
+
+    periodo_dictado = db.relationship(
+        "Periodo", backref=db.backref("materias_dictado", lazy=True)
+    )
 
     auxiliares = db.relationship(
         "Docente",
@@ -103,6 +113,11 @@ class Materia(db.Model):
             "esVirtual": self.esVirtual,
             "modalidad": self.modalidad,
             "anioPlan": self.anioPlan,
+            "cuatrimestrePlan": self.cuatrimestrePlan,
+            "idPeriodoDictado": self.idPeriodoDictado,
+            "periodoDictadoNombre": (
+                self.periodo_dictado.nombre if self.periodo_dictado else None
+            ),
             "color": self.color,
             "cupo": self.cupo,
         }
@@ -114,6 +129,92 @@ class Materia(db.Model):
             str: Texto que identifica la instancia.
         """
         return f"<Materia {self.codigoSiu} - {self.nombre}>"
+
+
+class DictadoMateria(db.Model):
+    """Representa una oferta concreta de una materia en un periodo.
+
+    Attributes:
+        idDictado: Identificador unico del dictado.
+        idMateria: Materia dictada.
+        idPeriodo: Periodo de la cursada.
+        id_docente: Docente responsable por defecto.
+        id_auxiliar: Auxiliar por defecto.
+        comision: Nombre o tipo de comision.
+        cupo: Cupo por defecto de la comision.
+        modalidad: Modalidad por defecto.
+        activo: Indica si el dictado esta vigente.
+        observaciones: Notas adicionales.
+    """
+
+    __tablename__ = "dictado_materia"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "idMateria",
+            "idPeriodo",
+            "comision",
+            name="ux_dictado_materia_periodo_comision",
+        ),
+    )
+
+    idDictado = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    idMateria = db.Column(
+        db.Integer, db.ForeignKey("materia.idMateria"), nullable=False
+    )
+    idPeriodo = db.Column(
+        db.Integer, db.ForeignKey("periodo.idPeriodo"), nullable=False
+    )
+    id_docente = db.Column(
+        db.Integer, db.ForeignKey("docente.id_docente"), nullable=True
+    )
+    id_auxiliar = db.Column(
+        db.Integer, db.ForeignKey("docente.id_docente"), nullable=True
+    )
+    comision = db.Column(db.String(50), nullable=False, default="Única")
+    cupo = db.Column(db.Integer, nullable=True)
+    modalidad = db.Column(db.String(20), nullable=False, default="presencial")
+    activo = db.Column(db.Boolean, default=True)
+    observaciones = db.Column(db.Text, nullable=True)
+
+    materia = db.relationship("Materia", backref="dictados")
+    periodo = db.relationship("Periodo", backref="dictados")
+    docente = db.relationship(
+        "Docente", foreign_keys=[id_docente], backref="dictados"
+    )
+    auxiliar = db.relationship(
+        "Docente", foreign_keys=[id_auxiliar], backref="dictados_auxiliar"
+    )
+
+    def to_dict(self) -> dict[str, Any]:
+        """Convierte el dictado a un diccionario serializable.
+
+        Returns:
+            dict: Datos del dictado y sus relaciones principales.
+        """
+        return {
+            "idDictado": self.idDictado,
+            "idMateria": self.idMateria,
+            "materiaNombre": self.materia.nombre if self.materia else None,
+            "idPeriodo": self.idPeriodo,
+            "periodoNombre": self.periodo.nombre if self.periodo else None,
+            "id_docente": self.id_docente,
+            "docenteNombre": self.docente.nombre if self.docente else None,
+            "id_auxiliar": self.id_auxiliar,
+            "auxiliarNombre": self.auxiliar.nombre if self.auxiliar else None,
+            "comision": self.comision,
+            "cupo": self.cupo,
+            "modalidad": self.modalidad,
+            "activo": self.activo,
+            "observaciones": self.observaciones,
+        }
+
+    def __repr__(self) -> str:
+        """Representacion legible para depuracion.
+
+        Returns:
+            str: Texto que identifica la instancia.
+        """
+        return f"<DictadoMateria {self.idDictado} - {self.comision}>"
 
 
 class Periodo(db.Model):

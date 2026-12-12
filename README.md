@@ -121,9 +121,9 @@ sistema_aulico/
 ## Funcionalidades principales
 
 - **CRUD completo:** Locaciones, aulas, equipamientos, docentes, asignaciones
-- **Asignaciones completas:** código, régimen, día, lugar, modalidad, aula, horario, período obligatorio, cupo, auxiliar, promoción, nota y docentes. Al elegir el período se completan las fechas del cuatrimestre y el código de materia tiene autocompletado. La base también exige un período para toda asignación.
+- **Asignaciones completas:** código, régimen, día, lugar, modalidad, aula, horario, período obligatorio, cupo, auxiliar, promoción, nota y docentes. Al elegir el período se completan las fechas del cuatrimestre. La materia se busca por código, nombre, carrera y año. El tipo Evento oculta los campos que no corresponden. La base exige un período para toda asignación.
 - **RF-16 equipamiento requerido:** El formulario carga equipamiento y cantidad; avisa si el aula no lo tiene.
-- **Docentes:** Carreras, materias, aulas preferidas, disponibilidad y horarios preferidos. La disponibilidad bloquea choques del docente y advierte fuera de sus franjas.
+- **Docentes:** Nombre y apellido, legajo opcional de 1 a 5 números, carreras, materias, aulas preferidas, datos de contacto validados, disponibilidad y horarios preferidos. La disponibilidad bloquea choques del docente y advierte fuera de sus franjas.
 - **Acceso directo:** el sistema no pide inicio de sesión ni maneja cuentas; todas las secciones están disponibles al abrir la aplicación.
 - **Diagnóstico de datos:** Página con inconsistencias de horarios, aulas, colores, períodos y docentes.
 - **Respaldos:** Copia automática antes de borrar locaciones o aulas y al iniciar la aplicación cada 24 horas.
@@ -132,13 +132,15 @@ sistema_aulico/
 - **CRUD de carreras:** Crear, renombrar y eliminar carreras desde `/carreras`. Una carrera con materias no se puede eliminar: primero hay que reasignar sus materias.
 - **Bloqueo opcional de importación:** El preview permite bloquear la confirmación si hay conflictos de aula o docente. Sin el bloqueo, la importación sigue siendo aditiva.
 - **Aviso de archivo bloqueado:** Si el Excel está abierto en Excel o bloqueado por otro programa, la importación avisa y pide cerrarlo antes de reintentar.
-- **Reporte de carga docente:** `/reportes/docentes` genera un Excel con una hoja por docente, materias, comisiones, aulas, días, horarios y total de horas semanales.
+- **Reporte de carga docente:** `/reportes/docentes` genera un Excel con una hoja por docente, materias, comisiones, aulas, días, horarios y total de horas semanales; se puede acotar por carrera. El reporte general también filtra por carrera, año de plan, tipo, modalidad y docente.
 - **Excepciones de la serie:** cada asignación recurrente permite cancelar o reubicar una fecha puntual sin crear otra asignación; el calendario y los conflictos respetan la excepción solo esa fecha.
 - **Operaciones masivas:** el listado de asignaciones permite mover a un aula, cambiar la modalidad o eliminar varias filas en lote, validando conflictos y sin aplicar cambios parciales.
-- **Filtros y orden:** asignaciones permite filtrar por carrera, docente, modalidad y período, y ordenar por día, materia, docente, aula o carrera conservando los filtros al paginar.
+- **Filtros y orden:** asignaciones permite filtrar por carrera, año de plan, materia, docente, modalidad, período y estado, y ordenar por día, materia, docente, aula o carrera conservando los filtros al paginar. Materias, docentes, carreras, aulas, calendario y conflictos tienen filtros equivalentes, con chips de filtros activos y contador de resultados.
+- **Búsqueda y selección:** selector de materias con búsqueda por código, nombre, carrera y año, materias recientes, listas múltiples con modal y paginación de materias.
+- **Acciones masivas:** barra fija con contador y opción de seleccionar todo lo filtrado, no solo la página visible.
 - **Menú lateral desplegable:** Navegación agrupada en Espacios, Académico, Programación y Administración, con animación de apertura, soporte de teclado y modo off-canvas en pantallas chicas.
 - **Ayuda integrada:** Administración incluye una guía de uso general con inicio, espacios, académico, programación, calendario, diagnóstico, importación, reportes, respaldos y temas.
-- **Año de plan:** el listado de materias muestra una columna "Año plan" y permite filtrar por año.
+- **Año y período de la materia:** el editor y el listado muestran año de plan, cuatrimestre del plan y período habitual de dictado. Si una asignación usa otro período, se advierte como recursada.
 - **Modalidad por clase:** cada asignación se marca como presencial, virtual o híbrida. Solo la presencial bloquea el aula; virtual e híbrida pueden conservar un aula de referencia. Una materia híbrida puede combinar sesiones presenciales y virtuales en días distintos. Los reportes completos agregan una hoja "Virtuales".
 - **Carga de varias sesiones:** una pantalla permite cargar de una vez varias sesiones de la misma materia, con distinto día, horario, modalidad, aula, frecuencia y rango de fechas. Rechaza duplicados y superposiciones.
 - **Frecuencia de clases:** cada asignación puede repetirse cada 1, 2, 3 o 4 semanas.
@@ -146,7 +148,10 @@ sistema_aulico/
 - **Evento de un solo día:** los eventos pueden fijarse a una fecha específica y usar el aula elegida solo para ese día.
 - **Períodos automáticos:** el nombre se genera como `Anual 2025`, `1er cuatrimestre 2025` o `2do cuatrimestre 2025`; no se escribe a mano y se valida que no se repita el año/tipo.
 - **Docentes y auxiliares por materia:** cada materia separa docentes y auxiliares, con un máximo de 5 de cada uno y sin repetir la misma persona en ambos roles.
-- **Materias desde la carrera:** al crear o editar una carrera se pueden seleccionar sus materias; las que se desmarcan pasan a "Sin carrera".
+- **Materias y docentes desde la carrera:** al crear o editar una carrera se pueden seleccionar sus materias y docentes; las materias que se desmarcan pasan a "Sin carrera" y la relación con docentes se refleja en su formulario.
+- **Dictados:** cada materia puede tener una oferta por período y comisión, con docente, cupo y modalidad por defecto. Las asignaciones se vinculan al dictado y se puede propagar un cambio de docente, cupo o modalidad.
+- **Integridad de datos:** los códigos de materia y legajos docentes tienen índices únicos en la base; el diagnóstico y la normalización segura ayudan a mantenerlos.
+- **Tablas largas:** las tablas con scroll interno muestran un degradado y una flecha cuando quedan filas por ver.
 - **Aula extensible:** Hasta dos aulas adyacentes se desactivan mientras se usa el aula combinada. En el formulario se llama "Aula extensible" y las adyacentes solo aparecen al marcarla.
 - **Equipamientos:** El catálogo se puede ordenar por número o por nombre haciendo clic en los encabezados. Cada aula admite hasta 15 equipamientos distintos.
 - **Confirmaciones en pantalla:** Las acciones destructivas usan un cartel modal propio, no el `confirm()` del navegador.
@@ -295,7 +300,7 @@ El ejecutable se genera en `sistema_aulico/dist/SGA/`.
 El proyecto incluye una suite de tests con pytest que cubre:
 - **Parser de Excel:** Funciones puras de parseo y normalización
 - **Lógica de negocio:** Reglas de negocio (RN-01 a RN-09) y validaciones
-- **Modelos:** Los 16 modelos SQLAlchemy y sus métodos `to_dict()`
+- **Modelos:** Los 17 modelos SQLAlchemy y sus métodos `to_dict()`
 - **Rutas:** Cobertura HTTP de todas las rutas, incluidas acciones, validaciones y errores
 - **Reportes:** Generador de reportes Excel y sus rutas de generación y descarga
 - **Respaldos:** Creación, restauración y auditoría
@@ -366,7 +371,7 @@ tests/
 
 Los tests usan SQLite en memoria para ejecutarse de forma aislada y rápida, sin afectar la base de datos de desarrollo. Los archivos temporales de importación, reportes y respaldos se crean en directorios de pytest (`tmp_path`), nunca en los directorios reales del proyecto.
 
-**Total: 862 tests**
+**Total: 947 tests**
 
 La cobertura se mide con `pytest-cov` sobre `app`, `core`, `data` y `modulos`.
 La corrida completa exige un mínimo de 100 %:

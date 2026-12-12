@@ -547,7 +547,7 @@ class TestParsearExcelModalidad:
         """Verifica aulas, indices, legajos y links detectados."""
         assert [c["aula"] for c in comisiones] == ["7", None, None]
         assert [c["indice"] for c in comisiones] == [1, 2, 3]
-        assert comisiones[0]["legajo"] == "L-001"
+        assert comisiones[0]["legajo"] == "1001"
         assert comisiones[1]["legajo"] is None
         assert all(c["linkVirtual"] is None for c in comisiones)
 
@@ -568,7 +568,7 @@ class TestParsearExcelModalidad:
                     "Auxiliar Uno",
                     "NO",
                     40,
-                    "L-001",
+                    "1001",
                 ],
                 [
                     "Cultura Visual - HIBRIDA",

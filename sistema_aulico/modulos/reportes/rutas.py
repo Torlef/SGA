@@ -9,7 +9,15 @@ from flask.typing import ResponseReturnValue
 
 from core.blueprint import bp
 from core.paths import get_data_path
-from data.modelos import Locacion, Periodo, Reporte, db
+from data.modelos import (
+    Carrera,
+    Docente,
+    Locacion,
+    Materia,
+    Periodo,
+    Reporte,
+    db,
+)
 from modulos.reportes.reportes import generar_reporte_completo
 from modulos.reportes.reportes_docentes import generar_reporte_docentes
 
@@ -26,10 +34,21 @@ def reportes() -> ResponseReturnValue:
     ).all()
     locaciones = Locacion.query.order_by(Locacion.nombre).all()
     listaReportes = Reporte.query.order_by(Reporte.fechaGeneracion.desc()).all()
+    aniosPlan = [
+        fila[0]
+        for fila in db.session.query(Materia.anioPlan)
+        .filter(Materia.anioPlan.isnot(None))
+        .distinct()
+        .order_by(Materia.anioPlan)
+        .all()
+    ]
     return render_template(
         "reporting/reportes.html",
         periodos=periodos,
         locaciones=locaciones,
+        carreras=Carrera.query.order_by(Carrera.nombre).all(),
+        docentes=Docente.query.order_by(Docente.nombre).all(),
+        anios_plan=aniosPlan,
         reportes=listaReportes,
     )
 
@@ -51,8 +70,15 @@ def generar_reporte() -> ResponseReturnValue:
         return redirect(url_for("main.reportes"))
     idsLocacionesInt = [int(idLoc) for idLoc in idsLocaciones]
     directorioBase = get_data_path()
+    filtros = {
+        "carrera": request.form.get("carrera", type=int),
+        "anio_plan": request.form.get("anioPlan", type=int),
+        "tipo": request.form.get("tipo") or None,
+        "docente": request.form.get("docente", type=int),
+        "modalidad": request.form.get("modalidad") or None,
+    }
     resultado = generar_reporte_completo(
-        idPeriodo, idsLocacionesInt, directorioBase
+        idPeriodo, idsLocacionesInt, directorioBase, filtros
     )
     if not resultado:
         flash(
@@ -73,10 +99,15 @@ def reporte_docentes() -> ResponseReturnValue:
         ResponseReturnValue: Archivo Excel o redireccion con aviso.
     """
     idPeriodo = request.args.get("idPeriodo", type=int)
+    carrera = request.args.get("carrera", type=int)
+    anioPlan = request.args.get("anioPlan", type=int)
+    tipo = request.args.get("tipo") or None
     if not idPeriodo:
         flash("Debes seleccionar un período.", "error")
         return redirect(url_for("main.reportes"))
-    resultado = generar_reporte_docentes(idPeriodo, get_data_path())
+    resultado = generar_reporte_docentes(
+        idPeriodo, get_data_path(), carrera, anioPlan, tipo
+    )
     if not resultado:
         flash(
             "No hay asignaciones con docente para ese período.",

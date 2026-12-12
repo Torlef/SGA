@@ -34,6 +34,48 @@ def _asignacion(
     )
 
 
+def test_filtra_por_anio_plan_y_busqueda_de_materia(
+    client, app, carrera_materia_periodo
+):
+    materia = carrera_materia_periodo["materia"]
+    periodo = carrera_materia_periodo["periodo"]
+    materia.anioPlan = 2
+    db.session.add(
+        _asignacion(
+            periodo,
+            codigo=materia.codigoSiu,
+            carrera=carrera_materia_periodo["carrera"],
+        )
+    )
+    db.session.commit()
+    asignacion = Asignacion.query.one()
+    asignacion.idMateria = materia.idMateria
+    db.session.commit()
+
+    html = client.get(f"/asignaciones?anioPlan=2&q={materia.nombre}").get_data(
+        as_text=True
+    )
+
+    assert materia.codigoSiu in html
+    assert "Recursada" not in html
+
+
+def test_filtra_solo_sin_docente(client, app, carrera_materia_periodo):
+    periodo = carrera_materia_periodo["periodo"]
+    db.session.add(
+        _asignacion(
+            periodo,
+            codigo="SIND101",
+            carrera=carrera_materia_periodo["carrera"],
+        )
+    )
+    db.session.commit()
+
+    html = client.get("/asignaciones?sin_docente=1").get_data(as_text=True)
+
+    assert "SIND101" in html
+
+
 def _preparar(app, carrera_materia_periodo):
     """Crea dos carreras, dos docentes y tres asignaciones."""
     periodo = carrera_materia_periodo["periodo"]

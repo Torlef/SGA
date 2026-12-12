@@ -212,7 +212,30 @@
 </div>
 {% endif %}
 
-{% if not (horarios_duplicados or aulas_duplicadas or materias_sin_color or materias_sin_asignaciones or asignaciones_sin_materia or asignaciones_sin_periodo or asignaciones_invalidas or sin_aula_presencial or docentes_sin_disponibilidad or virtuales_sin_link) %}
+{% if academico.codigos or academico.sin_plan or academico.sin_periodo or academico.nombres or academico.legajos or academico.emails or academico.telefonos or academico.asignaciones_sin_carrera %}
+<div class="card separacion-inferior">
+  <h2>Datos académicos para revisar</h2>
+  <ul class="lista-ayuda">
+    {% if academico.codigos %}<li>{{ academico.codigos|length }} materia(s) con código fuera de formato. <a href="{{ url_for('main.materias') }}">Revisar materias</a></li>{% endif %}
+    {% if academico.sin_plan %}<li>{{ academico.sin_plan|length }} materia(s) sin año de plan.</li>{% endif %}
+    {% if academico.sin_periodo %}<li>{{ academico.sin_periodo|length }} materia(s) sin período de dictado.</li>{% endif %}
+    {% if academico.nombres %}<li>{{ academico.nombres|length }} docente(s) con nombre incompleto. <a href="{{ url_for('main.docentes') }}">Revisar docentes</a></li>{% endif %}
+    {% if academico.legajos %}<li>{{ academico.legajos|length }} docente(s) con legajo fuera de formato.</li>{% endif %}
+    {% if academico.emails %}<li>{{ academico.emails|length }} docente(s) con email inválido.</li>{% endif %}
+    {% if academico.telefonos %}<li>{{ academico.telefonos|length }} docente(s) con teléfono inválido.</li>{% endif %}
+    {% if academico.asignaciones_sin_carrera %}<li>{{ academico.asignaciones_sin_carrera|length }} asignación(es) sin carrera. <a href="{{ url_for('main.asignaciones') }}">Revisar asignaciones</a></li>{% endif %}
+  </ul>
+  <form method="POST"
+        action="{{ url_for('main.normalizar_academico') }}"
+        data-confirm="¿Normalizar espacios, mayúsculas y correos? Se creará un respaldo.">
+    <button type="submit" class="btn btn-secondary">
+      Normalizar datos seguros
+    </button>
+  </form>
+</div>
+{% endif %}
+
+{% if not (horarios_duplicados or aulas_duplicadas or materias_sin_color or materias_sin_asignaciones or asignaciones_sin_materia or asignaciones_sin_periodo or asignaciones_invalidas or sin_aula_presencial or docentes_sin_disponibilidad or virtuales_sin_link or academico.codigos or academico.sin_plan or academico.sin_periodo or academico.nombres or academico.legajos or academico.emails or academico.telefonos or academico.asignaciones_sin_carrera) %}
 {{ estado_vacio(
   "No se encontraron inconsistencias",
   "Los datos de materias, aulas, horarios y asignaciones están completos.",

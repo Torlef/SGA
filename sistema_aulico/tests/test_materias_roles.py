@@ -11,7 +11,7 @@ def _docente(nombre):
     return docente
 
 
-def _datos_materia(carrera, codigo="ROL01"):
+def _datos_materia(carrera, codigo="ROL101"):
     """Datos minimos para crear una materia."""
     return {
         "codigoSiu": codigo,
@@ -36,7 +36,7 @@ def test_materia_guarda_docentes_y_auxiliares(
     response = client.post("/materias/nueva", data=datos)
 
     assert response.status_code == 302
-    materia = Materia.query.filter_by(codigoSiu="ROL01").one()
+    materia = Materia.query.filter_by(codigoSiu="ROL101").one()
     assert {docente.id_docente for docente in materia.docentes} == {
         docenteA.id_docente,
         docenteB.id_docente,
@@ -51,14 +51,14 @@ def test_materia_rechaza_mas_de_cinco_docentes(
 ):
     carrera = carrera_materia_periodo["carrera"]
     docentes = [_docente(f"Docente {indice}") for indice in range(6)]
-    datos = _datos_materia(carrera, codigo="ROL02")
+    datos = _datos_materia(carrera, codigo="ROL102")
     datos["docentes"] = [str(docente.id_docente) for docente in docentes]
 
     response = client.post("/materias/nueva", data=datos)
 
     assert response.status_code == 200
     assert "máximo 5 docentes" in response.get_data(as_text=True)
-    assert Materia.query.filter_by(codigoSiu="ROL02").first() is None
+    assert Materia.query.filter_by(codigoSiu="ROL102").first() is None
 
 
 def test_materia_rechaza_mas_de_cinco_auxiliares(
@@ -66,14 +66,14 @@ def test_materia_rechaza_mas_de_cinco_auxiliares(
 ):
     carrera = carrera_materia_periodo["carrera"]
     auxiliares = [_docente(f"Auxiliar {indice}") for indice in range(6)]
-    datos = _datos_materia(carrera, codigo="ROL03")
+    datos = _datos_materia(carrera, codigo="ROL103")
     datos["auxiliares"] = [str(auxiliar.id_docente) for auxiliar in auxiliares]
 
     response = client.post("/materias/nueva", data=datos)
 
     assert response.status_code == 200
     assert "máximo 5 auxiliares" in response.get_data(as_text=True)
-    assert Materia.query.filter_by(codigoSiu="ROL03").first() is None
+    assert Materia.query.filter_by(codigoSiu="ROL103").first() is None
 
 
 def test_materia_rechaza_mismo_docente_en_ambos_roles(
@@ -81,7 +81,7 @@ def test_materia_rechaza_mismo_docente_en_ambos_roles(
 ):
     carrera = carrera_materia_periodo["carrera"]
     docente = _docente("Docente repetido")
-    datos = _datos_materia(carrera, codigo="ROL04")
+    datos = _datos_materia(carrera, codigo="ROL104")
     datos["docentes"] = [str(docente.id_docente)]
     datos["auxiliares"] = [str(docente.id_docente)]
 
@@ -89,7 +89,7 @@ def test_materia_rechaza_mismo_docente_en_ambos_roles(
 
     assert response.status_code == 200
     assert "docente y auxiliar" in response.get_data(as_text=True)
-    assert Materia.query.filter_by(codigoSiu="ROL04").first() is None
+    assert Materia.query.filter_by(codigoSiu="ROL104").first() is None
 
 
 def test_formulario_materia_separa_docentes_y_auxiliares(

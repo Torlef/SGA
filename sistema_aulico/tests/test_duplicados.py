@@ -206,7 +206,7 @@ def test_elimina_aulas_duplicadas_vacias(client, app):
         Asignacion(
             id_aula=con_datos.id_aula,
             tipo_uso="grado",
-            materia_codigo="X1",
+            materia_codigo="X1001",
             dia_semana=1,
             hora_inicio="10:00",
             hora_fin="12:00",

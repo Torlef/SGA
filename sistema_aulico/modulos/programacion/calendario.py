@@ -12,10 +12,12 @@ from sqlalchemy.orm import selectinload
 from core.blueprint import bp
 from core.colores import color_para_codigo as _color_para_codigo
 from core.colores import color_texto_contraste, es_color_valido
-from core.constantes import DIAS_POR_SEMANA
+from core.constantes import DIAS_POR_SEMANA, MODALIDADES_VALIDAS
 from data.modelos import (
     Asignacion,
     Aula,
+    Carrera,
+    Docente,
     ExcepcionAsignacion,
     Locacion,
     Materia,
@@ -43,54 +45,95 @@ def calendario() -> ResponseReturnValue:
     periodos = Periodo.query.order_by(
         Periodo.anio.desc(), Periodo.cuatrimestre
     ).all()
-    filtroLocacion = request.args.get("locacion", type=int)
-    filtroPeriodo = request.args.get("periodo", type=int)
-    filtroSinAula = request.args.get("sin_aula") == "1"
-    filtros = {}
-    if filtroLocacion:
-        filtros["locacion"] = filtroLocacion
-    if filtroPeriodo:
-        filtros["periodo"] = filtroPeriodo
-    if filtroSinAula:
-        filtros["sin_aula"] = "1"
+    filtros = _filtros_calendario()
+    filtrosUrl = {
+        clave: valor
+        for clave, valor in filtros.items()
+        if valor not in (None, "")
+    }
     return render_template(
         "scheduling/calendario.html",
         locaciones=locaciones,
         periodos=periodos,
-        filtroLocacion=filtroLocacion,
-        filtroPeriodo=filtroPeriodo,
-        filtroSinAula=filtroSinAula,
-        url_ics=url_for("main.exportar_calendario_ics", **filtros),
+        carreras=Carrera.query.order_by(Carrera.nombre).all(),
+        docentes=Docente.query.order_by(Docente.nombre).all(),
+        anios_plan=[
+            fila[0]
+            for fila in db.session.query(Materia.anioPlan)
+            .filter(Materia.anioPlan.isnot(None))
+            .distinct()
+            .order_by(Materia.anioPlan)
+            .all()
+        ],
+        filtroLocacion=filtros["locacion"],
+        filtroPeriodo=filtros["periodo"],
+        filtroSinAula=filtros["sin_aula"],
+        filtroCarrera=filtros["carrera"],
+        filtroAnioPlan=filtros["anio_plan"],
+        filtroTipo=filtros["tipo"],
+        filtroModalidad=filtros["modalidad"],
+        filtroDocente=filtros["docente"],
+        filtroMateria=filtros["materia"],
+        url_ics=url_for("main.exportar_calendario_ics", **filtrosUrl),
     )
 
 
-def _asignaciones_json(
-    filtro_locacion: int | None,
-    filtro_periodo: int | None,
-    filtro_sin_aula: bool = False,
-) -> list[Asignacion]:
+def _filtros_calendario() -> dict[str, Any]:
+    """Lee y normaliza los filtros del calendario.
+
+    Returns:
+        dict: Filtros normalizados.
+    """
+    modalidad = request.args.get("modalidad")
+    if modalidad not in MODALIDADES_VALIDAS:
+        modalidad = None
+    return {
+        "locacion": request.args.get("locacion", type=int),
+        "periodo": request.args.get("periodo", type=int),
+        "sin_aula": request.args.get("sin_aula") == "1",
+        "carrera": request.args.get("carrera", type=int),
+        "anio_plan": request.args.get("anioPlan", type=int),
+        "tipo": request.args.get("tipo"),
+        "modalidad": modalidad,
+        "docente": request.args.get("docente", type=int),
+        "materia": request.args.get("materia", type=int),
+    }
+
+
+def _asignaciones_json(filtros: dict[str, Any]) -> list[Asignacion]:
     """Carga las asignaciones del calendario.
 
     Incluye presenciales, virtuales e hibridas. El bloqueo del aula se
     decide por modalidad, no por la visibilidad en el calendario.
 
     Args:
-        filtro_locacion: ID de locacion para filtrar.
-        filtro_periodo: ID de periodo para filtrar.
-        filtro_sin_aula: Restringe a asignaciones sin aula.
+        filtros: Filtros normalizados del calendario.
 
     Returns:
         list: Asignaciones con fecha de inicio.
     """
     query = Asignacion.query.options(
-        selectinload(Asignacion.aula).selectinload(Aula.locacion)
+        selectinload(Asignacion.aula).selectinload(Aula.locacion),
+        selectinload(Asignacion.materia).selectinload(Materia.carrera),
     )
-    if filtro_sin_aula:
+    if filtros["sin_aula"]:
         query = query.filter(Asignacion.id_aula.is_(None))
-    elif filtro_locacion:
-        query = query.join(Aula).filter(Aula.id_locacion == filtro_locacion)
-    if filtro_periodo:
-        query = query.filter(Asignacion.idPeriodo == filtro_periodo)
+    elif filtros["locacion"]:
+        query = query.join(Aula).filter(Aula.id_locacion == filtros["locacion"])
+    for clave, columna in (
+        ("periodo", Asignacion.idPeriodo),
+        ("carrera", Asignacion.idCarrera),
+        ("tipo", Asignacion.tipo_uso),
+        ("modalidad", Asignacion.modalidad),
+        ("docente", Asignacion.id_docente),
+        ("materia", Asignacion.idMateria),
+    ):
+        if filtros[clave]:
+            query = query.filter(columna == filtros[clave])
+    if filtros["anio_plan"]:
+        query = query.filter(
+            Asignacion.materia.has(Materia.anioPlan == filtros["anio_plan"])
+        )
     return query.all()
 
 
@@ -498,12 +541,7 @@ def exportar_calendario_ics() -> ResponseReturnValue:
     Returns:
         ResponseReturnValue: Archivo `.ics` para descargar.
     """
-    filtroLocacion = request.args.get("locacion", type=int)
-    filtroPeriodo = request.args.get("periodo", type=int)
-    filtroSinAula = request.args.get("sin_aula") == "1"
-    asignaciones = _asignaciones_json(
-        filtroLocacion, filtroPeriodo, filtroSinAula
-    )
+    asignaciones = _asignaciones_json(_filtros_calendario())
     idsMaterias = {a.idMateria for a in asignaciones if a.idMateria}
     materias = _materias_por_ids(idsMaterias)
     eventos = []
@@ -698,12 +736,7 @@ def api_asignaciones_json() -> ResponseReturnValue:
             - backgroundColor/borderColor: Color segun tipo_uso
             - extendedProps: Datos completos (materia, aula, docente, etc.)
     """
-    filtroLocacion = request.args.get("locacion", type=int)
-    filtroPeriodo = request.args.get("periodo", type=int)
-    filtroSinAula = request.args.get("sin_aula") == "1"
-    asignaciones = _asignaciones_json(
-        filtroLocacion, filtroPeriodo, filtroSinAula
-    )
+    asignaciones = _asignaciones_json(_filtros_calendario())
     idsMaterias = {a.idMateria for a in asignaciones if a.idMateria}
     materias = _materias_por_ids(idsMaterias)
     eventos = []

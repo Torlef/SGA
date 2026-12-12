@@ -35,6 +35,8 @@ from data.modelos import (
     Equipamiento,
     db,
 )
+from modulos.academico.academia import _materia_por_siu
+from modulos.academico.dictados import _vincular_dictado
 from modulos.programacion.logica import (
     deshacer_virtualizacion,
     horarios_se_superponen,
@@ -123,7 +125,7 @@ def _datos_formulario_asignacion() -> dict[str, Any]:
     idDocente = _entero_formulario("id_docente")
     promociona = _texto_opcional("promociona")
     nota = _texto_opcional("nota") if promociona == "SI" else None
-    return {
+    datos = {
         "id_aula": idAula,
         "id_docente": idDocente,
         "tipo_uso": tipoUso,
@@ -152,6 +154,20 @@ def _datos_formulario_asignacion() -> dict[str, Any]:
         "tipoComision": _texto_opcional("tipoComision"),
         "dias_virtuales": _dias_virtuales_formulario(modalidad),
     }
+    if tipoUso == "evento":
+        datos.update(
+            {
+                "materia_codigo": None,
+                "tipoComision": None,
+                "cupo": None,
+                "auxiliar": None,
+                "promociona": None,
+                "nota": None,
+            }
+        )
+    else:
+        datos["evento_codigo"] = None
+    return datos
 
 
 def _normalizar_dia_extra(
@@ -402,6 +418,23 @@ def _flashes_modalidad(datos: dict[str, Any]) -> None:
         )
 
 
+def _flashes_materia(datos: dict[str, Any]) -> None:
+    """Advierte cuando el codigo de materia no existe.
+
+    Args:
+        datos: Datos normalizados del formulario.
+    """
+    codigo = datos.get("materia_codigo")
+    if datos.get("tipo_uso") == "evento" or not codigo:
+        return
+    if _materia_por_siu(codigo) is None:
+        flash(
+            f'La materia "{codigo}" no existe en el catálogo. '
+            "La asignación quedó sin materia vinculada.",
+            "warning",
+        )
+
+
 def _modalidad_actual(asig: Asignacion) -> str:
     """Obtiene la modalidad guardada de una asignacion.
 
@@ -504,6 +537,9 @@ def nueva_asignacion() -> ResponseReturnValue:
         )
         return render_template("scheduling/asignacion_form.html", **contexto)
     creadas = _crear_sesiones(datos, extras, requerimientos)
+    for creada in creadas:
+        _actualizar_materia(creada, creada.materia_codigo)
+        _vincular_dictado(creada)
     db.session.commit()
     for advertencia in advertencias:
         flash(advertencia, "warning")
@@ -515,6 +551,7 @@ def nueva_asignacion() -> ResponseReturnValue:
             "success",
         )
     _flashes_modalidad(datos)
+    _flashes_materia(datos)
     return redirect(url_for("main.asignaciones"))
 
 
@@ -582,9 +619,12 @@ def editar_asignacion(id: int) -> ResponseReturnValue:
         setattr(asig, campo, valor)
     _actualizar_virtualizacion(asig, datos)
     _actualizar_materia(asig, datos["materia_codigo"])
+    _vincular_dictado(asig)
     _guardar_equipamientos_requeridos(id, requerimientos)
     for extra in extras:
-        _crear_asignacion_sesion({**datos, **extra}, requerimientos)
+        creada = _crear_asignacion_sesion({**datos, **extra}, requerimientos)
+        _actualizar_materia(creada, creada.materia_codigo)
+        _vincular_dictado(creada)
     db.session.commit()
     for advertencia in advertencias:
         flash(advertencia, "warning")
@@ -595,6 +635,7 @@ def editar_asignacion(id: int) -> ResponseReturnValue:
             "success",
         )
     _flashes_modalidad(datos)
+    _flashes_materia(datos)
     return redirect(url_for("main.asignaciones"))
 
 

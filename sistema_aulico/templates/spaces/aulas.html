@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import selector_locacion, encabezado_pagina, estado_vacio %}
+{% from "_macros.html" import selector_locacion, encabezado_pagina, estado_vacio, resumen_filtros %}
 {% block title %}Aulas{% endblock %}
 {% block content %}
 {% call encabezado_pagina("Aulas") %}
@@ -12,9 +12,57 @@
     <label for="filtro-capacidad-min">Capacidad mínima</label>
     <input type="number" name="capacidad_min" id="filtro-capacidad-min" value="{{ filtro_capacidad or '' }}" placeholder="Ej: 30" class="campo-angosto">
   </div>
+  <div class="form-group">
+    <label for="filtro-aula-equipamiento">Equipamiento</label>
+    <select name="equipamiento" id="filtro-aula-equipamiento" data-auto-submit>
+      <option value="">Todos</option>
+      {% for equipo in equipamientos %}
+      <option value="{{ equipo.id_equipamiento }}" {{ 'selected' if filtro_equipamiento == equipo.id_equipamiento }}>{{ equipo.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label for="filtro-aula-dia">Disponible el día</label>
+    <select name="dia" id="filtro-aula-dia" data-auto-submit>
+      <option value="">Cualquiera</option>
+      {% for num, nombre in [(1,'Lunes'),(2,'Martes'),(3,'Miércoles'),(4,'Jueves'),(5,'Viernes'),(6,'Sábado'),(7,'Domingo')] %}
+      <option value="{{ num }}" {{ 'selected' if filtro_dia == num }}>{{ nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label for="filtro-aula-inicio">Desde</label>
+    <input type="time" name="hora_inicio" id="filtro-aula-inicio" value="{{ filtro_hora_inicio or '' }}">
+  </div>
+  <div class="form-group">
+    <label for="filtro-aula-fin">Hasta</label>
+    <input type="time" name="hora_fin" id="filtro-aula-fin" value="{{ filtro_hora_fin or '' }}">
+  </div>
+  <div class="form-group campo-minimo">
+    <label class="toggle" title="Muestra solo aulas extensibles">
+      <input type="checkbox" name="abrible" value="1" {{ 'checked' if filtro_abrible }} data-auto-submit>
+      <span class="switch"></span>
+      <span class="toggle-text">
+        <strong>Solo extensibles</strong>
+        <small>Aulas que se pueden combinar</small>
+      </span>
+    </label>
+  </div>
+  <div class="form-group campo-minimo">
+    <label class="toggle" title="Muestra solo aulas de posgrado">
+      <input type="checkbox" name="posgrado" value="1" {{ 'checked' if filtro_posgrado }} data-auto-submit>
+      <span class="switch"></span>
+      <span class="toggle-text">
+        <strong>Solo posgrado</strong>
+        <small>Aulas prioritarias de posgrado</small>
+      </span>
+    </label>
+  </div>
   <button type="submit" class="btn btn-secondary">Filtrar</button>
   <a href="{{ url_for('main.aulas') }}" class="btn btn-secondary">Limpiar</a>
 </form>
+
+{{ resumen_filtros(total) }}
 
 {% if aulas %}
 <div class="tabla-scroll">

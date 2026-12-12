@@ -31,6 +31,16 @@ from modulos.academico.docentes_excel import (
     generar_planilla_docentes,
     importar_planilla_docentes,
 )
+from modulos.academico.validaciones import (
+    error_email,
+    error_legajo,
+    error_nombre_docente,
+    error_telefono,
+    normalizar_email,
+    normalizar_legajo,
+    normalizar_nombre_docente,
+    normalizar_telefono,
+)
 
 
 def _datos_formulario_docente() -> dict[str, Any]:
@@ -40,10 +50,10 @@ def _datos_formulario_docente() -> dict[str, Any]:
         dict: Datos listos para crear o actualizar una instancia de Docente.
     """
     return {
-        "nombre": request.form.get("nombre", "").strip(),
-        "email": request.form.get("email", "").strip() or None,
-        "telefono": request.form.get("telefono", "").strip() or None,
-        "legajo": request.form.get("legajo", "").strip() or None,
+        "nombre": normalizar_nombre_docente(request.form.get("nombre")),
+        "email": normalizar_email(request.form.get("email")),
+        "telefono": normalizar_telefono(request.form.get("telefono")),
+        "legajo": normalizar_legajo(request.form.get("legajo")),
         "activo": "activo" in request.form,
         "observaciones": request.form.get("observaciones", "").strip() or None,
     }
@@ -71,6 +81,35 @@ def _error_legajo(
     if consulta.first():
         return f"Ya existe un docente con el legajo '{legajo}'."
     return None
+
+
+def _errores_formulario_docente(
+    datos: dict[str, Any],
+    id_docente: int | None = None,
+) -> dict[str, str]:
+    """Valida los datos basicos del formulario de docente.
+
+    Args:
+        datos: Datos normalizados del formulario.
+        id_docente: ID del docente en edicion, para excluirse.
+
+    Returns:
+        dict[str, str]: Errores indexados por campo.
+    """
+    errores: dict[str, str] = {}
+    validaciones = (
+        ("nombre", error_nombre_docente(datos["nombre"])),
+        ("email", error_email(datos["email"])),
+        ("telefono", error_telefono(datos["telefono"])),
+        ("legajo", error_legajo(datos["legajo"])),
+    )
+    for campo, mensaje in validaciones:
+        if mensaje:
+            errores[campo] = mensaje
+    errorLegajo = _error_legajo(datos["legajo"], id_docente=id_docente)
+    if errorLegajo and "legajo" not in errores:
+        errores["legajo"] = errorLegajo
+    return errores
 
 
 def _leer_franjas(prefijo: str) -> list[tuple[int, str, str]]:
@@ -177,16 +216,23 @@ def _asignar_relaciones_docente(docente: Docente) -> None:
     idsCarreras = _ids_formulario("carreras")
     idsMaterias = _ids_formulario("materias")
     idsAulas = _ids_formulario("aulas_preferidas")
-    docente.carreras = (
+    carreras = (
         Carrera.query.filter(Carrera.idCarrera.in_(idsCarreras)).all()
         if idsCarreras
         else []
     )
-    docente.materias = (
+    materias = (
         Materia.query.filter(Materia.idMateria.in_(idsMaterias)).all()
         if idsMaterias
         else []
     )
+    idsCarrerasActuales = {carrera.idCarrera for carrera in carreras}
+    for materia in materias:
+        if materia.idCarrera and materia.idCarrera not in idsCarrerasActuales:
+            carreras.append(materia.carrera)
+            idsCarrerasActuales.add(materia.idCarrera)
+    docente.carreras = carreras
+    docente.materias = materias
     docente.aulas_preferidas = (
         Aula.query.filter(Aula.id_aula.in_(idsAulas)).all() if idsAulas else []
     )
@@ -248,6 +294,9 @@ def docentes() -> ResponseReturnValue:
         ResponseReturnValue: Respuesta HTTP de la vista.
     """
     filtroQ = request.args.get("q", "").strip()
+    filtroCarrera = request.args.get("carrera", type=int)
+    filtroMateria = request.args.get("materia", type=int)
+    filtroActivo = request.args.get("activo", "").strip()
     query = Docente.query.options(
         selectinload(Docente.carreras),
         selectinload(Docente.materias),
@@ -256,7 +305,22 @@ def docentes() -> ResponseReturnValue:
         selectinload(Docente.horarios_preferidos),
     )
     if filtroQ:
-        query = query.filter(Docente.nombre.ilike(f"%{filtroQ}%"))
+        patron = f"%{filtroQ}%"
+        query = query.filter(
+            db.or_(
+                Docente.nombre.ilike(patron),
+                Docente.email.ilike(patron),
+                Docente.legajo.ilike(patron),
+            )
+        )
+    if filtroCarrera:
+        query = query.filter(Docente.carreras.any(idCarrera=filtroCarrera))
+    if filtroMateria:
+        query = query.filter(Docente.materias.any(idMateria=filtroMateria))
+    if filtroActivo == "1":
+        query = query.filter(Docente.activo.is_(True))
+    elif filtroActivo == "0":
+        query = query.filter(Docente.activo.is_(False))
     perPage = min(
         max(
             request.args.get("per_page", PAGINACION_POR_DEFECTO, type=int),
@@ -273,9 +337,20 @@ def docentes() -> ResponseReturnValue:
     return render_template(
         "academic/docentes.html",
         docentes=lista,
+        carreras=Carrera.query.order_by(Carrera.nombre).all(),
+        materias=Materia.query.order_by(Materia.nombre).all(),
         filtro_q=filtroQ,
+        filtro_carrera=filtroCarrera,
+        filtro_materia=filtroMateria,
+        filtro_activo=filtroActivo,
         paginacion=pagina,
-        filtros={"q": filtroQ},
+        total=pagina.total,
+        filtros={
+            "q": filtroQ,
+            "carrera": filtroCarrera or "",
+            "materia": filtroMateria or "",
+            "activo": filtroActivo,
+        },
         dias=DIAS_SEMANA,
     )
 
@@ -346,18 +421,11 @@ def nuevo_docente() -> ResponseReturnValue:
     """
     if request.method == "POST":
         datos = _datos_formulario_docente()
-        if not datos["nombre"]:
+        erroresDatos = _errores_formulario_docente(datos)
+        if erroresDatos:
             return render_template(
                 "academic/docente_form.html",
-                **_contexto_formulario_docente(
-                    errores={"nombre": "El nombre del docente es obligatorio."}
-                ),
-            )
-        errorLegajo = _error_legajo(datos["legajo"])
-        if errorLegajo:
-            return render_template(
-                "academic/docente_form.html",
-                **_contexto_formulario_docente(errores={"legajo": errorLegajo}),
+                **_contexto_formulario_docente(errores=erroresDatos),
             )
         disponibilidades = _leer_franjas("disponibilidad")
         preferidos = _leer_franjas("preferido")
@@ -408,21 +476,11 @@ def editar_docente(id: int) -> ResponseReturnValue:
     docente = db.get_or_404(Docente, id)
     if request.method == "POST":
         datos = _datos_formulario_docente()
-        if not datos["nombre"]:
+        erroresDatos = _errores_formulario_docente(datos, id_docente=id)
+        if erroresDatos:
             return render_template(
                 "academic/docente_form.html",
-                **_contexto_formulario_docente(
-                    docente,
-                    errores={"nombre": "El nombre del docente es obligatorio."},
-                ),
-            )
-        errorLegajo = _error_legajo(datos["legajo"], id_docente=id)
-        if errorLegajo:
-            return render_template(
-                "academic/docente_form.html",
-                **_contexto_formulario_docente(
-                    docente, errores={"legajo": errorLegajo}
-                ),
+                **_contexto_formulario_docente(docente, errores=erroresDatos),
             )
         disponibilidades = _leer_franjas("disponibilidad")
         preferidos = _leer_franjas("preferido")

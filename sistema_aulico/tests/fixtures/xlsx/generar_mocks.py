@@ -913,7 +913,7 @@ def _generar_validos(salida: Path) -> None:
         _headers_computacion(),
         [
             [
-                "DUP01",
+                "DUP101",
                 "Materia Original",
                 "T-P",
                 "Lunes",
@@ -928,7 +928,7 @@ def _generar_validos(salida: Path) -> None:
                 "Primera aparición",
             ],
             [
-                "DUP01",
+                "DUP101",
                 "Materia Duplicada",
                 "Teo",
                 "Miércoles",

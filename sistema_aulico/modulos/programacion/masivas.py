@@ -12,12 +12,29 @@ from data.respaldos import _crear_respaldo
 from modulos.programacion.logica import ocupa_aula, verificar_disponibilidad
 
 
+def _asignaciones_filtradas() -> list[Asignacion]:
+    """Obtiene las asignaciones que coinciden con los filtros del listado.
+
+    Returns:
+        list: Asignaciones filtradas.
+    """
+    from modulos.programacion.listado import (
+        _filtros_listado,
+        _query_listado,
+    )
+
+    return _query_listado(_filtros_listado()).all()
+
+
 def _asignaciones_seleccionadas() -> list[Asignacion]:
     """Obtiene las asignaciones marcadas en el formulario masivo.
 
     Returns:
-        list: Asignaciones existentes para los IDs seleccionados.
+        list: Asignaciones existentes para los IDs seleccionados o todas las
+            filtradas cuando se eligio esa opcion.
     """
+    if request.form.get("seleccionar_todo") == "1":
+        return _asignaciones_filtradas()
     ids = [
         int(valor) for valor in request.form.getlist("ids") if valor.isdigit()
     ]

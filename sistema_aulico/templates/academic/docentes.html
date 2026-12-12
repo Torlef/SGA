@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import controles_paginacion, encabezado_pagina, estado_vacio with context %}
+{% from "_macros.html" import controles_paginacion, encabezado_pagina, estado_vacio, resumen_filtros with context %}
 {% block title %}Docentes{% endblock %}
 {% block content %}
 {% call encabezado_pagina("Docentes") %}
@@ -22,12 +22,40 @@
 
 <form method="GET" class="filtros">
   <div class="form-group">
-    <label for="filtro-docente-q">Buscar por nombre</label>
-    <input type="text" name="q" id="filtro-docente-q" value="{{ filtro_q or '' }}" placeholder="Ej: Pérez">
+    <label for="filtro-docente-q">Buscar</label>
+    <input type="text" name="q" id="filtro-docente-q" value="{{ filtro_q or '' }}" placeholder="Nombre, email o legajo">
+  </div>
+  <div class="form-group">
+    <label for="filtro-docente-carrera">Carrera</label>
+    <select name="carrera" id="filtro-docente-carrera" data-auto-submit>
+      <option value="">Todas</option>
+      {% for carrera in carreras %}
+      <option value="{{ carrera.idCarrera }}" {{ 'selected' if filtro_carrera == carrera.idCarrera }}>{{ carrera.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label for="filtro-docente-materia">Materia</label>
+    <select name="materia" id="filtro-docente-materia" data-auto-submit>
+      <option value="">Todas</option>
+      {% for materia in materias %}
+      <option value="{{ materia.idMateria }}" {{ 'selected' if filtro_materia == materia.idMateria }}>{{ materia.codigoSiu or 'S/C' }} - {{ materia.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label for="filtro-docente-activo">Estado</label>
+    <select name="activo" id="filtro-docente-activo" data-auto-submit>
+      <option value="">Todos</option>
+      <option value="1" {{ 'selected' if filtro_activo == '1' }}>Activos</option>
+      <option value="0" {{ 'selected' if filtro_activo == '0' }}>Inactivos</option>
+    </select>
   </div>
   <button type="submit" class="btn btn-secondary">Filtrar</button>
   <a href="{{ url_for('main.docentes') }}" class="btn btn-secondary">Limpiar</a>
 </form>
+
+{{ resumen_filtros(paginacion.total) }}
 
 {% if docentes %}
 <div class="tabla-scroll">

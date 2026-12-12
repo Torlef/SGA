@@ -68,6 +68,9 @@ class Asignacion(db.Model):
     idMateria = db.Column(
         db.Integer, db.ForeignKey("materia.idMateria"), nullable=True
     )
+    idDictado = db.Column(
+        db.Integer, db.ForeignKey("dictado_materia.idDictado"), nullable=True
+    )
     idPeriodo = db.Column(
         db.Integer, db.ForeignKey("periodo.idPeriodo"), nullable=False
     )
@@ -86,11 +89,14 @@ class Asignacion(db.Model):
     color = db.Column(db.String(20), nullable=True)
 
     docente = db.relationship("Docente", backref="asignaciones")
+    materia = db.relationship("Materia", backref="asignaciones")
+    dictado = db.relationship("DictadoMateria", backref="asignaciones")
 
     __table_args__ = (
         db.Index("ix_asignacion_aula_dia", "id_aula", "dia_semana"),
         db.Index("ix_asignacion_periodo", "idPeriodo"),
         db.Index("ix_asignacion_docente_dia", "id_docente", "dia_semana"),
+        db.Index("ix_asignacion_dictado", "idDictado"),
     )
 
     equipamientos_requeridos = db.relationship(
@@ -99,6 +105,17 @@ class Asignacion(db.Model):
         cascade="all, delete-orphan",
     )
 
+    def _materia_y_carrera(self) -> tuple[str | None, str | None]:
+        """Obtiene el nombre de la materia y su carrera.
+
+        Returns:
+            tuple: Nombre de materia y nombre de carrera.
+        """
+        if not self.materia:
+            return None, None
+        carrera = self.materia.carrera.nombre if self.materia.carrera else None
+        return self.materia.nombre, carrera
+
     def to_dict(self) -> dict[str, Any]:
         """Convierte la asignacion a un diccionario serializable.
 
@@ -106,6 +123,7 @@ class Asignacion(db.Model):
             dict: Diccionario con todos los datos de la asignacion incluyendo
                 nombres de aula, locacion y dia de la semana.
         """
+        materiaNombre, carreraNombre = self._materia_y_carrera()
         return {
             "id_asignacion": self.id_asignacion,
             "id_aula": self.id_aula,
@@ -138,6 +156,12 @@ class Asignacion(db.Model):
             ),
             "idCarrera": self.idCarrera,
             "idMateria": self.idMateria,
+            "idDictado": self.idDictado,
+            "dictadoComision": (
+                self.dictado.comision if self.dictado else None
+            ),
+            "materiaNombre": materiaNombre,
+            "carreraNombre": carreraNombre,
             "idPeriodo": self.idPeriodo,
             "tipoComision": self.tipoComision,
             "linkVirtual": self.linkVirtual,

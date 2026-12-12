@@ -60,20 +60,52 @@ FUENTE_HEADER = Font(
 FUENTE_VIRTUAL = Font(color="1565C0", italic=True)
 
 
+def _aplicar_filtros_reporte(
+    consulta: Any,
+    filtros: dict[str, Any] | None = None,
+) -> Any:
+    """Aplica los filtros academicos a una consulta de asignaciones.
+
+    Args:
+        consulta: Consulta SQLAlchemy de asignaciones.
+        filtros: Filtros opcionales de carrera, año, tipo o docente.
+
+    Returns:
+        Any: Consulta filtrada.
+    """
+    if not filtros:
+        return consulta
+    for clave, columna in (
+        ("carrera", Asignacion.idCarrera),
+        ("tipo", Asignacion.tipo_uso),
+        ("docente", Asignacion.id_docente),
+        ("modalidad", Asignacion.modalidad),
+    ):
+        if filtros.get(clave):
+            consulta = consulta.filter(columna == filtros[clave])
+    if filtros.get("anio_plan"):
+        consulta = consulta.filter(
+            Asignacion.materia.has(Materia.anioPlan == filtros["anio_plan"])
+        )
+    return consulta
+
+
 def _obtener_asignaciones(
     idPeriodo: int,
     idLocacion: int,
+    filtros: dict[str, Any] | None = None,
 ) -> list[Asignacion]:
     """Obtiene las asignaciones de un periodo y locacion ordenadas.
 
     Args:
         idPeriodo: ID del periodo academico.
         idLocacion: ID de la locacion.
+        filtros: Filtros academicos opcionales.
 
     Returns:
         list: Asignaciones encontradas.
     """
-    return (
+    consulta = (
         Asignacion.query.options(
             selectinload(Asignacion.aula).selectinload(Aula.locacion)
         )
@@ -87,16 +119,22 @@ def _obtener_asignaciones(
                 Asignacion.modalidad == "presencial",
             ),
         )
-        .order_by(Asignacion.dia_semana, Asignacion.hora_inicio)
-        .all()
     )
+    consulta = _aplicar_filtros_reporte(consulta, filtros)
+    return consulta.order_by(
+        Asignacion.dia_semana, Asignacion.hora_inicio
+    ).all()
 
 
-def _obtener_virtuales(idPeriodo: int) -> list[Asignacion]:
+def _obtener_virtuales(
+    idPeriodo: int,
+    filtros: dict[str, Any] | None = None,
+) -> list[Asignacion]:
     """Obtiene las asignaciones virtuales o hibridas del periodo.
 
     Args:
         idPeriodo: ID del periodo academico.
+        filtros: Filtros academicos opcionales.
 
     Returns:
         list: Asignaciones virtualizadas, sin aula o en aula virtual.
@@ -115,6 +153,7 @@ def _obtener_virtuales(idPeriodo: int) -> list[Asignacion]:
             ),
         )
     )
+    consulta = _aplicar_filtros_reporte(consulta, filtros)
     return consulta.order_by(
         Asignacion.dia_semana,
         Asignacion.hora_inicio,
@@ -413,6 +452,7 @@ def generar_reporte_completo(
     idPeriodo: int,
     idsLocaciones: list[int],
     directorioBase: str,
+    filtros: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
     """Genera un reporte Excel con multiples hojas (una por locacion).
 
@@ -420,6 +460,7 @@ def generar_reporte_completo(
         idPeriodo: ID del periodo a reportar.
         idsLocaciones: Lista de IDs de locaciones a incluir.
         directorioBase: Ruta del directorio donde guardar el archivo.
+        filtros: Filtros academicos opcionales.
 
     Returns:
         dict: Informacion del reporte generado con las claves
@@ -441,7 +482,7 @@ def generar_reporte_completo(
         if not locacion:
             continue
 
-        asignaciones = _obtener_asignaciones(idPeriodo, idLocacion)
+        asignaciones = _obtener_asignaciones(idPeriodo, idLocacion, filtros)
         if not asignaciones:
             continue
 
@@ -462,7 +503,7 @@ def generar_reporte_completo(
         db.session.add(reporte)
         reportesCreados.append(reporte)
 
-    virtuales = _obtener_virtuales(idPeriodo)
+    virtuales = _obtener_virtuales(idPeriodo, filtros)
     if virtuales:
         hoja = _hoja_nueva(workbook, primeraHoja)
         primeraHoja = False

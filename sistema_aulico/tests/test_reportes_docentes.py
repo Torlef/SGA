@@ -52,7 +52,7 @@ def test_genera_reporte_con_una_hoja_por_docente(
     materia = carrera_materia_periodo["materia"]
     periodo = carrera_materia_periodo["periodo"]
     aula = aula_con_equipamiento["aula"]
-    docente = Docente(nombre="Ana Pérez", legajo="L1")
+    docente = Docente(nombre="Ana Pérez", legajo="1")
     db.session.add(docente)
     db.session.flush()
     db.session.add_all(
@@ -82,7 +82,7 @@ def test_genera_reporte_con_una_hoja_por_docente(
     hoja = libro["Ana Pérez"]
     assert hoja["A1"].value == "Docente"
     assert hoja["A2"].value == "Ana Pérez"
-    assert hoja["B2"].value == "L1"
+    assert hoja["B2"].value == "1"
     assert hoja["K2"].value == 2.0
     assert hoja["A4"].value == "Total"
     assert hoja["K4"].value == 4.0

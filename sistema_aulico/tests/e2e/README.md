@@ -45,3 +45,15 @@ python tests\e2e\probar_evento_playwright.py
 
 Las capturas y el log del servidor se guardan en `tests/e2e/artifacts/`,
 que está excluido por `.gitignore`.
+
+## Prueba de escala
+
+`probar_escala_playwright.py` levanta `servidor_escala.py` con una base
+temporal de 300 materias, 300 docentes, 20 aulas y 120 asignaciones. Revisa
+el buscador de materias, listas filtrables, reportes, calendario, desbordes
+horizontales y errores de consola. Las capturas quedan en
+`tests/e2e/artifacts/escala/`.
+
+```powershell
+python tests\e2e\probar_escala_playwright.py
+```

@@ -54,7 +54,7 @@ def crear_asignacion_virtual():
     asignacion = Asignacion(
         id_aula=None,
         tipo_uso="grado",
-        materia_codigo="VIRT01",
+        materia_codigo="VIR101",
         docente_responsable="Docente Virtual",
         dia_semana=1,
         hora_inicio="10:00",
@@ -79,7 +79,7 @@ class TestAsignacionesVirtuales:
         response = client.get("/asignaciones")
 
         assert response.status_code == 200
-        assert b"VIRT01" in response.data
+        assert b"VIR101" in response.data
         assert b"Sin aula" in response.data
 
     def test_virtual_sin_aula_aparece_en_csv(self, client, seed_data):
@@ -88,7 +88,7 @@ class TestAsignacionesVirtuales:
         response = client.get("/exportar/csv")
 
         assert response.status_code == 200
-        assert b"VIRT01" in response.data
+        assert b"VIR101" in response.data
 
     def test_deshacer_virtualizacion_sin_aula_falla(self, app, seed_data):
         asignacion = crear_asignacion_virtual()

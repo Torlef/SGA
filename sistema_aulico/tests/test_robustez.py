@@ -286,7 +286,7 @@ def test_diagnostico_lista_materias_sin_asignaciones(
 ):
     carrera = carrera_materia_periodo["carrera"]
     materia = Materia(
-        codigoSiu="SINASIG",
+        codigoSiu="SIN101",
         nombre="Materia Sin Asignaciones",
         idCarrera=carrera.idCarrera,
         modalidad="virtual",
@@ -297,7 +297,7 @@ def test_diagnostico_lista_materias_sin_asignaciones(
     html = client.get("/diagnostico").get_data(as_text=True)
 
     assert "Materias sin asignaciones" in html
-    assert "SINASIG" in html
+    assert "SIN101" in html
 
 
 def test_crear_respaldo_de_base(app, monkeypatch, tmp_path):
@@ -519,7 +519,7 @@ def test_reporte_por_locacion_incluye_hoja_virtuales(
     virtual = Asignacion(
         id_aula=None,
         tipo_uso="grado",
-        materia_codigo="VIRT01",
+        materia_codigo="VIR101",
         dia_semana=2,
         hora_inicio="14:00",
         hora_fin="16:00",
@@ -778,7 +778,7 @@ def test_importar_preview_detecta_conflictos(
             },
             "materias": [
                 {
-                    "codigoSiu": "CONF01",
+                    "codigoSiu": "CON101",
                     "nombre": "Materia Conflictiva",
                     "regimen": "cuatrimestral",
                     "anioPlan": 1,
@@ -812,6 +812,10 @@ def test_importar_preview_detecta_conflictos(
     assert response.status_code == 200
     assert "Conflictos detectados" in html
     assert "choca" in html
+    assert 'id="tabla-comisiones"' in html
+    assert 'id="filtro-comisiones"' in html
+    assert 'data-materia="Materia Conflictiva"' in html
+    assert "comisiones visibles" in html
 
 
 def test_reporte_completo_agrega_hoja_virtuales(

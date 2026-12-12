@@ -1,6 +1,6 @@
 """Tests de materias asignadas desde el formulario de carrera."""
 
-from data.modelos import Carrera, Materia, db
+from data.modelos import Carrera, Docente, Materia, db
 from modulos.academico.academia import _carrera_sin_asignar
 
 
@@ -9,7 +9,7 @@ def test_crear_carrera_asigna_materias(client, app):
     db.session.add(carreraOrigen)
     db.session.flush()
     materia = Materia(
-        codigoSiu="CM01",
+        codigoSiu="CM101",
         nombre="Materia movida",
         idCarrera=carreraOrigen.idCarrera,
         modalidad="presencial",
@@ -38,7 +38,7 @@ def test_editar_carrera_mueve_y_desasigna_materias(client, app):
     db.session.add(carrera)
     db.session.flush()
     materia = Materia(
-        codigoSiu="CM02",
+        codigoSiu="CM102",
         nombre="Materia de carrera",
         idCarrera=carrera.idCarrera,
         modalidad="presencial",
@@ -68,6 +68,63 @@ def test_editar_carrera_mueve_y_desasigna_materias(client, app):
     assert materia.idCarrera == carrera.idCarrera
 
 
+def test_docentes_se_sincronizan_entre_carrera_y_docente(client, app):
+    carrera = Carrera(nombre="Carrera con docentes", codigo="CCD")
+    docente = Docente(nombre="Ana Pérez", legajo="12345")
+    db.session.add_all([carrera, docente])
+    db.session.commit()
+
+    client.post(
+        "/carreras/nueva",
+        data={
+            "nombre": "Otra carrera",
+            "codigo": "OCC",
+            "docentes": [str(docente.id_docente)],
+        },
+    )
+    otra = Carrera.query.filter_by(codigo="OCC").one()
+    db.session.refresh(docente)
+    assert otra in docente.carreras
+
+    client.post(
+        f"/docentes/{docente.id_docente}/editar",
+        data={
+            "nombre": "Ana Pérez",
+            "legajo": "12345",
+            "carreras": [str(carrera.idCarrera)],
+        },
+    )
+    db.session.refresh(carrera)
+    assert docente in carrera.docentes
+
+
+def test_docente_agrega_carrera_de_sus_materias(client, app):
+    carrera = Carrera(nombre="Carrera de materia", codigo="CDM")
+    db.session.add(carrera)
+    db.session.flush()
+    materia = Materia(
+        codigoSiu="CDM101",
+        nombre="Materia asociada",
+        idCarrera=carrera.idCarrera,
+        modalidad="presencial",
+    )
+    db.session.add(materia)
+    db.session.commit()
+
+    response = client.post(
+        "/docentes/nuevo",
+        data={
+            "nombre": "Ana Pérez",
+            "legajo": "12345",
+            "materias": [str(materia.idMateria)],
+        },
+    )
+
+    assert response.status_code == 302
+    docente = Docente.query.one()
+    assert carrera in docente.carreras
+
+
 def test_carrera_sin_asignar_reutiliza(app):
     primera = _carrera_sin_asignar()
     segunda = _carrera_sin_asignar()
@@ -81,7 +138,7 @@ def test_formulario_carrera_muestra_materias(client, app):
     db.session.flush()
     db.session.add(
         Materia(
-            codigoSiu="CM03",
+            codigoSiu="CM103",
             nombre="Materia visible",
             idCarrera=carrera.idCarrera,
             modalidad="presencial",

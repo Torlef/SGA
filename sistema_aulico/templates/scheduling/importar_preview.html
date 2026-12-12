@@ -73,8 +73,25 @@
 <form method="POST" action="{{ url_for('main.confirmar_importacion') }}">
   <div class="card">
     <h2>Detalle de materias y comisiones</h2>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="filtro-comisiones">Buscar comisión</label>
+        <input type="search" id="filtro-comisiones"
+               placeholder="Materia, código, docente o aula">
+      </div>
+      <div class="form-group">
+        <label for="filtro-comisiones-materia">Materia</label>
+        <select id="filtro-comisiones-materia">
+          <option value="">Todas</option>
+          {% for materia in comisiones|map(attribute='materia')|unique %}
+          <option value="{{ materia }}">{{ materia }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <p id="contador-comisiones" class="texto-suave"></p>
     <div class="tabla-scroll separacion-superior">
-      <table>
+      <table id="tabla-comisiones">
       <thead>
         <tr>
           <th>Código</th>
@@ -92,7 +109,7 @@
       </thead>
       <tbody>
         {% for comision in comisiones %}
-          <tr>
+          <tr data-materia="{{ comision.materia }}">
             <td>{{ comision.codigo }}</td>
             <td>
               <strong>{{ comision.materia }}</strong><br>
@@ -172,6 +189,42 @@
 </form>
 
 <script>
+  (function () {
+    var tabla = document.getElementById('tabla-comisiones');
+    var buscar = document.getElementById('filtro-comisiones');
+    var materia = document.getElementById('filtro-comisiones-materia');
+    var contador = document.getElementById('contador-comisiones');
+    if (!tabla || !buscar || !materia) return;
+    var filas = tabla.querySelectorAll('tbody tr');
+
+    function normalizar(texto) {
+      return (texto || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function filtrarComisiones() {
+      var texto = normalizar(buscar.value);
+      var seleccion = materia.value;
+      var visibles = 0;
+      for (var i = 0; i < filas.length; i++) {
+        var fila = filas[i];
+        var coincide =
+          (!texto || normalizar(fila.textContent).indexOf(texto) !== -1) &&
+          (!seleccion || fila.dataset.materia === seleccion);
+        fila.hidden = !coincide;
+        if (coincide) visibles++;
+      }
+      contador.textContent =
+        visibles + ' de ' + filas.length + ' comisiones visibles';
+    }
+
+    buscar.addEventListener('input', filtrarComisiones);
+    materia.addEventListener('change', filtrarComisiones);
+    filtrarComisiones();
+  })();
+
   function actualizarFila(indice) {
     const modalidad = document.querySelector('.modalidad-select[data-indice="' + indice + '"]');
     const locacion = document.querySelector('.locacion-select[data-indice="' + indice + '"]');

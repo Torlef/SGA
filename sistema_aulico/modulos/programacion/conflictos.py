@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from datetime import datetime
+from typing import Any
 
 from flask import (
     current_app,
@@ -16,7 +17,7 @@ from flask import (
 from flask.typing import ResponseReturnValue
 
 from core.blueprint import bp
-from data.modelos import DIAS_SEMANA, Asignacion, Periodo, db
+from data.modelos import DIAS_SEMANA, Asignacion, Carrera, Periodo, db
 from modulos.programacion.logica import (
     detectar_advertencias_disponibilidad,
     detectar_conflictos_periodo,
@@ -60,6 +61,121 @@ def contar_conflictos_periodos() -> int:
     return total
 
 
+def _conflicto_coincide(
+    conflicto: dict[str, Any],
+    filtro_carrera: int | None,
+    filtro_tipo: str | None,
+    filtro_modalidad: str | None,
+) -> bool:
+    """Indica si un conflicto coincide con los filtros academicos.
+
+    Args:
+        conflicto: Conflicto con sus dos asignaciones.
+        filtro_carrera: Carrera solicitada.
+        filtro_tipo: Tipo de uso solicitado.
+        filtro_modalidad: Modalidad solicitada.
+
+    Returns:
+        bool: ``True`` si alguna asignacion del conflicto coincide.
+    """
+    for asignacion in (conflicto["asignacionA"], conflicto["asignacionB"]):
+        if filtro_carrera and asignacion.idCarrera != filtro_carrera:
+            continue
+        if filtro_tipo and asignacion.tipo_uso != filtro_tipo:
+            continue
+        if filtro_modalidad and asignacion.modalidad != filtro_modalidad:
+            continue
+        return True
+    return False
+
+
+def _cargar_conflictos(
+    filtro_periodo: int | None,
+    periodos: list[Periodo],
+) -> tuple[list[dict[str, Any]], list[Any]]:
+    """Carga conflictos y advertencias del periodo o de todos los periodos.
+
+    Args:
+        filtro_periodo: Periodo solicitado.
+        periodos: Periodos disponibles.
+
+    Returns:
+        tuple: Conflictos y advertencias de disponibilidad.
+    """
+    if filtro_periodo:
+        return (
+            detectar_conflictos_periodo(filtro_periodo),
+            detectar_advertencias_disponibilidad(filtro_periodo),
+        )
+    conflictos: list[dict[str, Any]] = []
+    advertencias: list[Any] = []
+    for periodo in periodos:
+        conflictos.extend(detectar_conflictos_periodo(periodo.idPeriodo))
+        advertencias.extend(
+            detectar_advertencias_disponibilidad(periodo.idPeriodo)
+        )
+    return conflictos, advertencias
+
+
+def _filtrar_conflictos(
+    conflictos: list[dict[str, Any]],
+    filtro_carrera: int | None,
+    filtro_tipo: str | None,
+    filtro_modalidad: str | None,
+) -> list[dict[str, Any]]:
+    """Filtra los conflictos por carrera, tipo y modalidad.
+
+    Args:
+        conflictos: Conflictos detectados.
+        filtro_carrera: Carrera solicitada.
+        filtro_tipo: Tipo de uso solicitado.
+        filtro_modalidad: Modalidad solicitada.
+
+    Returns:
+        list: Conflictos que coinciden con los filtros.
+    """
+    if not (filtro_carrera or filtro_tipo or filtro_modalidad):
+        return conflictos
+    return [
+        conflicto
+        for conflicto in conflictos
+        if _conflicto_coincide(
+            conflicto,
+            filtro_carrera,
+            filtro_tipo,
+            filtro_modalidad,
+        )
+    ]
+
+
+def _preparar_alternativas(
+    conflictos: list[dict[str, Any]],
+) -> tuple[dict[int, Any], dict[int, Any]]:
+    """Calcula alternativas de aula y horario para cada asignacion.
+
+    Args:
+        conflictos: Conflictos detectados.
+
+    Returns:
+        tuple: Alternativas de aula y horarios sugeridos.
+    """
+    alternativas: dict[int, Any] = {}
+    horarios: dict[int, Any] = {}
+    for conflicto in conflictos:
+        for asignacion in (
+            conflicto["asignacionA"],
+            conflicto["asignacionB"],
+        ):
+            idAsignacion = asignacion.id_asignacion
+            if idAsignacion not in alternativas:
+                alternativas[idAsignacion] = obtener_alternativas_conflicto(
+                    idAsignacion
+                )
+            if idAsignacion not in horarios:
+                horarios[idAsignacion] = sugerir_horarios(idAsignacion)
+    return alternativas, horarios
+
+
 @bp.route("/conflictos")
 def conflictos() -> ResponseReturnValue:
     """Muestra todos los conflictos horarios del periodo seleccionado.
@@ -68,42 +184,32 @@ def conflictos() -> ResponseReturnValue:
         ResponseReturnValue: Respuesta HTTP de la vista.
     """
     filtroPeriodo = request.args.get("periodo", type=int)
+    filtroCarrera = request.args.get("carrera", type=int)
+    filtroTipo = request.args.get("tipo")
+    filtroModalidad = request.args.get("modalidad")
     periodos = Periodo.query.order_by(
         Periodo.anio.desc(), Periodo.cuatrimestre
     ).all()
-    listaConflictos = []
-    alternativas = {}
-    horarios = {}
-    advertenciasDisponibilidad = []
-    if filtroPeriodo:
-        listaConflictos = detectar_conflictos_periodo(filtroPeriodo)
-        advertenciasDisponibilidad = detectar_advertencias_disponibilidad(
-            filtroPeriodo
-        )
-    else:
-        for periodo in periodos:
-            listaConflictos.extend(
-                detectar_conflictos_periodo(periodo.idPeriodo)
-            )
-            advertenciasDisponibilidad.extend(
-                detectar_advertencias_disponibilidad(periodo.idPeriodo)
-            )
-    for conflicto in listaConflictos:
-        idA = conflicto["asignacionA"].id_asignacion
-        idB = conflicto["asignacionB"].id_asignacion
-        if idA not in alternativas:
-            alternativas[idA] = obtener_alternativas_conflicto(idA)
-        if idB not in alternativas:
-            alternativas[idB] = obtener_alternativas_conflicto(idB)
-        if idA not in horarios:
-            horarios[idA] = sugerir_horarios(idA)
-        if idB not in horarios:
-            horarios[idB] = sugerir_horarios(idB)
+    listaConflictos, advertenciasDisponibilidad = _cargar_conflictos(
+        filtroPeriodo, periodos
+    )
+    listaConflictos = _filtrar_conflictos(
+        listaConflictos,
+        filtroCarrera,
+        filtroTipo,
+        filtroModalidad,
+    )
+    alternativas, horarios = _preparar_alternativas(listaConflictos)
     return render_template(
         "scheduling/conflictos.html",
         conflictos=listaConflictos,
+        total=len(listaConflictos),
         periodos=periodos,
+        carreras=Carrera.query.order_by(Carrera.nombre).all(),
         filtroPeriodo=filtroPeriodo,
+        filtroCarrera=filtroCarrera,
+        filtroTipo=filtroTipo,
+        filtroModalidad=filtroModalidad,
         dias=DIAS_SEMANA,
         alternativas=alternativas,
         horarios=horarios,

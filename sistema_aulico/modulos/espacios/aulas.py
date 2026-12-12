@@ -147,19 +147,54 @@ def aulas() -> ResponseReturnValue:
     """
     idLoc = request.args.get("locacion", type=int)
     capacidadMin = request.args.get("capacidad_min", type=int)
-    query = Aula.query
+    idEquipamiento = request.args.get("equipamiento", type=int)
+    filtroAbrible = request.args.get("abrible") == "1"
+    filtroPosgrado = request.args.get("posgrado") == "1"
+    dia = request.args.get("dia", type=int)
+    horaInicio = request.args.get("hora_inicio", "").strip()
+    horaFin = request.args.get("hora_fin", "").strip()
+    query = Aula.query.options(
+        selectinload(Aula.locacion),
+        selectinload(Aula.equipamientos).selectinload(
+            AulaEquipamiento.equipamiento
+        ),
+    )
     if idLoc:
         query = query.filter_by(id_locacion=idLoc)
     if capacidadMin:
         query = query.filter(Aula.capacidad >= capacidadMin)
+    if idEquipamiento:
+        query = query.filter(
+            Aula.equipamientos.any(id_equipamiento=idEquipamiento)
+        )
+    if filtroAbrible:
+        query = query.filter(Aula.abrible.is_(True))
+    if filtroPosgrado:
+        query = query.filter(Aula.esPosgrado.is_(True))
+    if dia and horaInicio and horaFin:
+        ocupadas = db.session.query(Asignacion.id_aula).filter(
+            Asignacion.id_aula.isnot(None),
+            Asignacion.dia_semana == dia,
+            Asignacion.hora_inicio < horaFin,
+            Asignacion.hora_fin > horaInicio,
+        )
+        query = query.filter(~Aula.id_aula.in_(ocupadas))
     todas = query.order_by(Aula.nombre).all()
     locaciones = Locacion.query.order_by(Locacion.nombre).all()
     return render_template(
         "spaces/aulas.html",
         aulas=todas,
         locaciones=locaciones,
+        equipamientos=Equipamiento.query.order_by(Equipamiento.nombre).all(),
         filtro_locacion=idLoc,
         filtro_capacidad=capacidadMin,
+        filtro_equipamiento=idEquipamiento,
+        filtro_abrible=filtroAbrible,
+        filtro_posgrado=filtroPosgrado,
+        filtro_dia=dia,
+        filtro_hora_inicio=horaInicio,
+        filtro_hora_fin=horaFin,
+        total=len(todas),
     )
 
 

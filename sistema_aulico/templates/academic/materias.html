@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import encabezado_pagina, estado_vacio %}
+{% from "_macros.html" import encabezado_pagina, estado_vacio, controles_paginacion, resumen_filtros with context %}
 {% block title %}Materias{% endblock %}
 {% block content %}
 {% call encabezado_pagina("Materias") %}
@@ -25,8 +25,42 @@
       {% endfor %}
     </select>
   </div>
+  <div class="form-group">
+    <label for="filtro-materia-periodo">Período de dictado</label>
+    <select name="periodo" id="filtro-materia-periodo" data-auto-submit>
+      <option value="">Todos</option>
+      {% for periodo in periodos %}
+      <option value="{{ periodo.idPeriodo }}" {{ 'selected' if filtro_periodo == periodo.idPeriodo }}>{{ periodo.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label for="filtro-materia-docente">Docente</label>
+    <select name="docente" id="filtro-materia-docente" data-auto-submit>
+      <option value="">Todos</option>
+      {% for docente in docentes %}
+      <option value="{{ docente.id_docente }}" {{ 'selected' if filtro_docente == docente.id_docente }}>{{ docente.nombre }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label for="filtro-materia-estado">Estado</label>
+    <select name="estado" id="filtro-materia-estado" data-auto-submit>
+      <option value="">Todos</option>
+      <option value="sin_docentes" {{ 'selected' if filtro_estado == 'sin_docentes' }}>Sin docentes</option>
+      <option value="sin_codigo" {{ 'selected' if filtro_estado == 'sin_codigo' }}>Sin código</option>
+      <option value="sin_carrera" {{ 'selected' if filtro_estado == 'sin_carrera' }}>Sin carrera</option>
+    </select>
+  </div>
+  <div class="form-group">
+    <label for="filtro-materia-q">Buscar</label>
+    <input type="text" name="q" id="filtro-materia-q" value="{{ filtro_q or '' }}" placeholder="Código o nombre">
+  </div>
+  <button type="submit" class="btn btn-secondary">Filtrar</button>
   <a href="{{ url_for('main.materias') }}" class="btn btn-secondary">Limpiar</a>
 </form>
+
+{{ resumen_filtros(total) }}
 
 {% if sin_docentes or sin_codigo or sin_carrera or codigos_duplicados or nombres_duplicados %}
 <div class="card borde-warning">
@@ -45,7 +79,7 @@
 <div class="tabla-scroll">
   <table>
   <thead>
-    <tr><th>Código</th><th>Materia</th><th>Carrera</th><th>Año plan</th><th>Docentes</th><th>Acciones</th></tr>
+    <tr><th>Código</th><th>Materia</th><th>Carrera</th><th>Año plan</th><th>Cuatrimestre</th><th>Período</th><th>Docentes</th><th>Acciones</th></tr>
   </thead>
   <tbody>
     {% for materia in materias %}
@@ -55,6 +89,8 @@
       <td><strong>{{ materia.nombre }}</strong> <span class="badge badge-{{ materia.modalidad }}">{{ etiquetas_modalidad.get(materia.modalidad, materia.modalidad) }}</span><br><small class="texto-suave">{{ materia.regimen }}{% if materia.cupo %} · cupo {{ materia.cupo }}{% endif %}</small></td>
       <td>{{ materia.carrera.nombre if materia.carrera else '—' }}</td>
       <td>{{ materia.anioPlan if materia.anioPlan else '—' }}</td>
+      <td>{{ etiquetas_cuatrimestre.get(materia.cuatrimestrePlan, '—') }}</td>
+      <td>{{ materia.periodo_dictado.nombre if materia.periodo_dictado else '—' }}</td>
       <td>
         {% if materia.docentes %}
           {% for docente in materia.docentes %}<div><small>{{ docente.nombre }}</small></div>{% endfor %}
@@ -80,6 +116,7 @@
   </tbody>
 </table>
 </div>
+{{ controles_paginacion(paginacion) }}
 {% else %}
 {{ estado_vacio(
   "No hay materias registradas",

@@ -5,6 +5,7 @@ import io
 from openpyxl import Workbook, load_workbook
 
 from data.modelos import Carrera, Docente, Materia, db
+from modulos.academico.docentes_excel import _aplicar_datos_docente
 
 
 def _crear_datos():
@@ -77,13 +78,13 @@ def _assert_ana_actualizada(ana):
 def _assert_beto_creado(beto):
     """Verifica los datos del docente nuevo."""
     assert beto.activo is False
-    assert beto.legajo == "L-002"
+    assert beto.legajo == "1002"
     assert beto.carreras == []
 
 
 def test_importa_crea_y_actualiza_docentes(client, app):
     _, materia = _crear_datos()
-    existente = Docente(nombre="Ana Pérez", legajo="L-001", activo=True)
+    existente = Docente(nombre="Ana Pérez", legajo="1001", activo=True)
     db.session.add(existente)
     db.session.commit()
 
@@ -91,7 +92,7 @@ def test_importa_crea_y_actualiza_docentes(client, app):
         [
             [
                 "Ana Pérez",
-                "L-001",
+                "1001",
                 "ana@unrn.edu.ar",
                 "123",
                 "SI",
@@ -101,7 +102,7 @@ def test_importa_crea_y_actualiza_docentes(client, app):
             ],
             [
                 "Beto Gómez",
-                "L-002",
+                "1002",
                 "",
                 "",
                 "NO",
@@ -124,22 +125,83 @@ def test_importa_crea_y_actualiza_docentes(client, app):
     _assert_beto_creado(beto)
 
 
+def test_aplicar_datos_avisa_legajo_invalido(app):
+    docente = Docente(nombre="Ana Pérez", activo=True)
+    db.session.add(docente)
+    db.session.flush()
+
+    advertencias = _aplicar_datos_docente(
+        docente,
+        {
+            "nombre": "Ana Pérez",
+            "legajo": "ABC",
+            "email": "",
+            "telefono": "",
+            "activo": True,
+            "observaciones": None,
+            "carreras": "",
+            "materias": "",
+        },
+    )
+
+    assert any("1 y 5" in advertencia for advertencia in advertencias)
+    assert docente.legajo is None
+
+
+def test_omite_nombre_invalido_y_avisa(client, app):
+    _crear_datos()
+    buffer = _crear_planilla(
+        [["Ana", "1001", "ana@unrn.edu.ar", "", "SI", "", "", ""]]
+    )
+
+    response = _subir(client, buffer)
+
+    html = response.get_data(as_text=True)
+    assert "nombre y apellido" in html
+    assert Docente.query.count() == 0
+
+
+def test_avisa_legajo_y_email_invalidos(client, app):
+    _crear_datos()
+    buffer = _crear_planilla(
+        [["Ana Pérez", "ABC", "ana", "", "SI", "", "", ""]]
+    )
+
+    response = _subir(client, buffer)
+
+    html = response.get_data(as_text=True)
+    assert "1 y 5" in html
+    assert "correo válido" in html
+    docente = Docente.query.one()
+    assert docente.legajo is None
+    assert docente.email is None
+
+
 def test_adhiere_por_legajo_aunque_cambie_el_nombre(client, app):
     _crear_datos()
-    existente = Docente(nombre="Ana Pérez", legajo="L-001", activo=True)
+    existente = Docente(nombre="Ana Pérez", legajo="1001", activo=True)
     db.session.add(existente)
     db.session.commit()
 
     buffer = _crear_planilla(
         [
-            ["Ana P.", "L-001", "nueva@unrn.edu.ar", "", "SI", "", "", ""],
+            [
+                "Ana Pérez Gómez",
+                "1001",
+                "nueva@unrn.edu.ar",
+                "",
+                "SI",
+                "",
+                "",
+                "",
+            ],
         ]
     )
     _subir(client, buffer)
 
     assert Docente.query.count() == 1
     actualizado = db.session.get(Docente, existente.id_docente)
-    assert actualizado.nombre == "Ana P."
+    assert actualizado.nombre == "Ana Pérez Gómez"
     assert actualizado.email == "nueva@unrn.edu.ar"
 
 
@@ -147,19 +209,19 @@ def test_adhiere_conflicto_de_legajo(client, app):
     _crear_datos()
     db.session.add_all(
         [
-            Docente(nombre="Ana Pérez", legajo="L-001", activo=True),
-            Docente(nombre="Beto Gómez", legajo="L-002", activo=True),
+            Docente(nombre="Ana Pérez", legajo="1001", activo=True),
+            Docente(nombre="Beto Gómez", legajo="1002", activo=True),
         ]
     )
     db.session.commit()
 
     buffer = _crear_planilla(
         [
-            ["Ana Pérez", "L-002", "", "", "SI", "", "", ""],
+            ["Ana Pérez", "1002", "", "", "SI", "", "", ""],
         ]
     )
     response = _subir(client, buffer)
 
     assert "pertenece a" in response.get_data(as_text=True)
     ana = Docente.query.filter_by(nombre="Ana Pérez").one()
-    assert ana.legajo == "L-001"
+    assert ana.legajo == "1001"
