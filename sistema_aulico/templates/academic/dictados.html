@@ -52,7 +52,7 @@
       <th>Cupo</th>
       <th>Modalidad</th>
       <th>Clases</th>
-      <th>Estado</th>
+      <th class="col-estado">Estado</th>
       <th>Acciones</th>
     </tr>
   </thead>
@@ -68,7 +68,7 @@
       <td>{{ dictado.cupo if dictado.cupo else '—' }}</td>
       <td>{{ dictado.modalidad|capitalize }}</td>
       <td>{{ dictado.asignaciones|length }}</td>
-      <td>
+      <td class="col-estado">
         {% if dictado.activo %}
         <span class="badge badge-ok">Activo</span>
         {% else %}
