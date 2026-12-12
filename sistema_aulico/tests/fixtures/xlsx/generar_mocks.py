@@ -6,7 +6,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
@@ -102,7 +102,7 @@ def _docentes(salida: Path) -> None:
             "Ana Pérez",
             "1001",
             "ana@example.com",
-            "111",
+            "+54 9 294 411-1001",
             "SI",
             "Docente base",
             None,
@@ -112,7 +112,7 @@ def _docentes(salida: Path) -> None:
             "Bruno Gómez",
             "1002",
             "bruno@example.com",
-            "222",
+            "+54 9 294 411-1002",
             "SI",
             "Docente base",
             None,
@@ -122,7 +122,7 @@ def _docentes(salida: Path) -> None:
             "Carla Díaz",
             "1003",
             "carla@example.com",
-            "333",
+            "+54 9 294 411-1003",
             "SI",
             "Docente base",
             None,
@@ -132,7 +132,7 @@ def _docentes(salida: Path) -> None:
             "Diego Ruiz",
             "1004",
             "diego@example.com",
-            "444",
+            "+54 9 294 411-1004",
             "SI",
             "Docente base",
             None,
@@ -142,7 +142,7 @@ def _docentes(salida: Path) -> None:
             "Elena Ruiz",
             "1005",
             "elena@example.com",
-            "555",
+            "+54 9 294 411-1005",
             "SI",
             "Docente base",
             None,
@@ -152,7 +152,7 @@ def _docentes(salida: Path) -> None:
             "Fabián Soto",
             "1006",
             "fabian@example.com",
-            "666",
+            "+54 9 294 411-1006",
             "SI",
             "Docente base",
             None,
@@ -179,12 +179,12 @@ def _docentes(salida: Path) -> None:
             None,
         ],
         [
-            "Docente Duplicado",
+            "Bruno Gómez",
             "1001",
             "duplicado@example.com",
             None,
             "SI",
-            "Legajo duplicado",
+            "Legajo duplicado de Ana Pérez",
             None,
             None,
         ],
@@ -1037,6 +1037,36 @@ def _generar_invalidos(salida: Path, incluir_pesado: bool) -> None:
         )
 
 
+def _validar_docentes(salida: Path) -> None:
+    """Valida nombres, legajos, correos y telefonos de la planilla."""
+    from modulos.academico.validaciones import (
+        error_email,
+        error_legajo,
+        error_nombre_docente,
+        error_telefono,
+    )
+
+    libro = load_workbook(salida / "mock_docentes_2026.xlsx", data_only=True)
+    hoja = libro.active
+    filas = list(hoja.iter_rows(values_only=True))
+    errores = []
+    for numero, fila in enumerate(filas[1:], 2):
+        nombre, legajo, email, telefono = fila[:4]
+        validaciones = (
+            ("nombre", error_nombre_docente(nombre)),
+            ("legajo", error_legajo(legajo)),
+            ("email", error_email(email)),
+            ("telefono", error_telefono(telefono)),
+        )
+        for campo, error in validaciones:
+            if error:
+                errores.append(f"Fila {numero}, {campo}: {error}")
+    libro.close()
+    if errores:
+        raise SystemExit("\n".join(errores))
+    print("Validación de docentes: OK")
+
+
 def _validar(salida: Path) -> None:
     """Valida los mocks válidos con el parser real."""
     sys.path.insert(0, str(RAIZ_APP))
@@ -1072,6 +1102,7 @@ def _validar(salida: Path) -> None:
     if errores:
         raise SystemExit("\n".join(errores))
     print("Validación del parser: OK")
+    _validar_docentes(salida)
 
 
 def main() -> None:

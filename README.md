@@ -82,7 +82,14 @@ sistema_aulico/
 ├── modulos/
 │   ├── __init__.py             # Registro de modulos de rutas
 │   ├── espacios/               # Locaciones, aulas, equipamientos y estados
-│   ├── academico/              # Carreras, materias, docentes y periodos
+│   ├── academico/              # Carreras, materias, dictados y docentes
+│   │   ├── academia.py          # Carreras, materias y periodos
+│   │   ├── dictados.py          # Dictados por materia, periodo y comision
+│   │   ├── docentes.py          # Docentes y auxiliares
+│   │   ├── docentes_excel.py    # Planilla de docentes
+│   │   ├── materias.py          # Reasignacion de materias
+│   │   ├── periodos.py          # Periodos academicos
+│   │   └── validaciones.py      # Validacion de codigos, legajos y contactos
 │   ├── programacion/           # Asignaciones, conflictos, calendario e importacion
 │   │   ├── logica.py           # Fachada de reglas
 │   │   ├── reglas/             # Reglas por dominio
@@ -107,7 +114,7 @@ sistema_aulico/
 │   ├── reporting/              # Reportes
 │   └── admin/                  # Panel, respaldos y ayuda
 ├── static/                     # Logo oficial UNRN y FullCalendar local
-├── tests/                      # Suite pytest
+├── tests/                      # Suite pytest y pruebas E2E
 ├── herramientas/               # Calidad, complejidad y nombres
 ├── dist/                       # Ejecutable compilado (onedir)
 │   └── SGA/

@@ -824,10 +824,10 @@ function buscarSugerencias() {
         return;
       }
       el.innerHTML = data.map(a => `
-        <div data-aula-id="${a.id_aula}" title="Seleccionar esta aula" class="sugerencia-aula">
-          <strong>${a.nombre}</strong> – ${a.locacion_nombre}<br>
-          <small class="texto-suave">Capacidad: ${a.capacidad} personas</small>
-          ${a.equipamientos.map(e => `<span class="badge badge-grado">${e.nombre}</span>`).join(' ')}
+        <div data-aula-id="${esc(a.id_aula)}" title="Seleccionar esta aula" class="sugerencia-aula">
+          <strong>${esc(a.nombre)}</strong> – ${esc(a.locacion_nombre)}<br>
+          <small class="texto-suave">Capacidad: ${esc(a.capacidad)} personas</small>
+          ${a.equipamientos.map(e => `<span class="badge badge-grado">${esc(e.nombre)}</span>`).join(' ')}
         </div>`).join('');
     });
 }
@@ -852,7 +852,7 @@ function agregarEquipoRequerido() {
   const div = document.createElement('div');
   div.className = 'equip-req-row';
   const opciones = EQUIPOS_REQUERIDOS.map(function(equipo) {
-    return '<option value="' + equipo.id + '">' + equipo.nombre + '</option>';
+    return '<option value="' + esc(equipo.id) + '">' + esc(equipo.nombre) + '</option>';
   }).join('');
   div.innerHTML = `
     <div class="form-group sin-margen"><label>Equipamiento</label><select name="equip_req_id[]" aria-label="Equipamiento requerido"><option value="">Seleccionar...</option>${opciones}</select></div>

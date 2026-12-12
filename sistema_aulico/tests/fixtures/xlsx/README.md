@@ -76,7 +76,8 @@ crearlos o pedir confirmación.
   crean o actualizan por legajo.
 - `Docente Sin Legajo` se crea sin legajo.
 - `Docente Inactivo` queda inactivo.
-- `Docente Duplicado` repite el legajo `1001`: debe avisar o rechazar.
+- `Bruno Gómez` con legajo `1001` choca con Ana Pérez: debe avisar y no
+  modificar a ninguno de los dos.
 - `Docente Carrera Inexistente` debe advertir por carrera y materia no
   encontradas.
 
