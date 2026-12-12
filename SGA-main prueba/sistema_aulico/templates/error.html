@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ titulo }}{% endblock %}
+{% block content %}
+<div class="card card-error">
+  <h1>{{ codigo }}</h1>
+  <p class="separacion-inferior-24 separacion-superior-16">{{ mensaje }}</p>
+  <a href="{{ url_for('main.index') }}" class="btn btn-primary">
+    Volver al inicio
+  </a>
+</div>
+{% endblock %}

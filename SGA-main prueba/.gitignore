@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+
+# Entorno virtual
+venv/
+env/
+ENV/
+.venv
+
+# PyInstaller
+build/
+dist/
+*.manifest
+*.spec.bak
+
+# Base de datos SQLite
+*.db
+*.sqlite
+*.sqlite3
+
+# Reportes generados
+reportes/
+
+# Temporales
+temp_*.xlsx
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

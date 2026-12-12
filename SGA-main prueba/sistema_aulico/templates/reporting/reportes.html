@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina, estado_vacio %}
+{% block title %}Reportes{% endblock %}
+{% block content %}
+{{ encabezado_pagina('Reportes Excel') }}
+
+<div class="card separacion-inferior-amplia">
+  <h2>Generar nuevo reporte</h2>
+  <form method="POST" action="{{ url_for('main.generar_reporte') }}">
+    <div class="form-row">
+      <div class="form-group">
+        <label for="reporte-periodo">Período *</label>
+        <select name="idPeriodo" id="reporte-periodo" required>
+          <option value="">Seleccionar...</option>
+          {% for periodo in periodos %}
+          <option value="{{ periodo.idPeriodo }}">{{ periodo.nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Locaciones (seleccionar una o varias)</label>
+      <div class="rejilla-tres-columnas">
+        {% for loc in locaciones %}
+        <label class="fila-etiqueta">
+          <input type="checkbox" name="locaciones" value="{{ loc.id_locacion }}" class="ancho-auto">
+          {{ loc.nombre }}
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary separacion-superior">Generar reporte</button>
+  </form>
+</div>
+
+<div class="card separacion-inferior-amplia">
+  <h2>Reporte de carga docente</h2>
+  <p class="texto-ayuda separacion-inferior">
+    Genera un Excel con una hoja por docente, sus materias, comisiones,
+    aulas, días, horarios y total de horas semanales.
+  </p>
+  <form method="GET" action="{{ url_for('main.reporte_docentes') }}">
+    <div class="form-row">
+      <div class="form-group">
+        <label for="reporte-docente-periodo">Período *</label>
+        <select name="idPeriodo" id="reporte-docente-periodo" required>
+          <option value="">Seleccionar...</option>
+          {% for periodo in periodos %}
+          <option value="{{ periodo.idPeriodo }}">{{ periodo.nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary separacion-superior">
+      Descargar reporte por docente
+    </button>
+  </form>
+</div>
+
+{% if reportes %}
+<div class="card">
+  <h2>Reportes generados</h2>
+  <div class="tabla-scroll separacion-superior">
+    <table>
+    <thead>
+      <tr>
+        <th>Hoja</th>
+        <th>Período</th>
+        <th>Locación</th>
+        <th>Fecha de generación</th>
+        <th>Acciones</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for reporte in reportes %}
+      <tr>
+        <td><strong>{{ reporte.nombreHoja }}</strong></td>
+        <td>{{ reporte.periodo.nombre if reporte.periodo else '—' }}</td>
+        <td>{{ reporte.locacion.nombre if reporte.locacion else '—' }}</td>
+        <td>{{ reporte.fechaGeneracion.strftime('%d/%m/%Y %H:%M') if reporte.fechaGeneracion else '—' }}</td>
+        <td>
+          <a href="{{ url_for('main.descargar_reporte', id=reporte.idReporte) }}" class="btn btn-sm btn-primary">Descargar</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% else %}
+{{ estado_vacio(
+  "No hay reportes generados aún",
+  "Elegí un período y locaciones para generar el primer reporte Excel."
+) }}
+{% endif %}
+{% endblock %}

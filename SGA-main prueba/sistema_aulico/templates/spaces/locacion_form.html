@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina, resumen_errores, error_campo %}
+{% block title %}{{ 'Editar' if locacion else 'Nueva' }} Locación{% endblock %}
+{% block content %}
+{{ encabezado_pagina(('Editar' if locacion else 'Nueva') ~ ' Locación') }}
+
+<div class="card">
+  <form method="POST">
+    {{ resumen_errores(errores_resumen) }}
+    <div class="form-row">
+      <div class="form-group">
+        <label for="locacion-nombre">Nombre *</label>
+        <input type="text" name="nombre" id="locacion-nombre" required value="{{ request.form.get('nombre', locacion.nombre if locacion else '') }}" placeholder="Ej: Anasagasti"{% if errores_campos.get('nombre') %} aria-invalid="true" aria-describedby="error-nombre"{% endif %}>
+        {{ error_campo(errores_campos, 'nombre') }}
+      </div>
+      <div class="form-group">
+        <label for="locacion-direccion">Dirección *</label>
+        <input type="text" name="direccion" id="locacion-direccion" required value="{{ request.form.get('direccion', locacion.direccion if locacion else '') }}" placeholder="Ej: Anasagasti 1463, Bariloche">
+      </div>
+    </div>
+    <div class="form-group">
+      <label for="locacion-preferencia">Preferencia de uso <small class="sin-negrita texto-suave">(orientativa, no obligatoria)</small></label>
+      <input type="text" name="preferencia_uso" id="locacion-preferencia" value="{{ request.form.get('preferencia_uso', locacion.preferencia_uso if locacion and locacion.preferencia_uso else '') }}" placeholder="Ej: Ingenierías, Ciencias Sociales...">
+    </div>
+
+    <h2 class="titulo-seccion">Horarios de apertura por día</h2>
+    {{ error_campo(errores_campos, 'horarios') }}
+    <div id="horarios-container">
+      {% if locacion and locacion.horarios %}
+        {% for h in locacion.horarios %}
+        <div class="horario-row fila-franja">
+          <div class="form-group sin-margen">
+            <label for="horario-dia-{{ loop.index }}">Día</label>
+            <select name="dia_semana[]" id="horario-dia-{{ loop.index }}">
+              {% for num, nombre in [(1,'Lunes'),(2,'Martes'),(3,'Miércoles'),(4,'Jueves'),(5,'Viernes'),(6,'Sábado'),(7,'Domingo')] %}
+              <option value="{{ num }}" {{ 'selected' if h.dia_semana == num }}>{{ nombre }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group sin-margen">
+            <label for="horario-apertura-{{ loop.index }}">Apertura</label>
+            <input type="time" name="hora_apertura[]" id="horario-apertura-{{ loop.index }}" value="{{ h.hora_apertura }}" required>
+          </div>
+          <div class="form-group sin-margen">
+            <label for="horario-cierre-{{ loop.index }}">Cierre</label>
+            <input type="time" name="hora_cierre[]" id="horario-cierre-{{ loop.index }}" value="{{ h.hora_cierre }}" required>
+          </div>
+          <button type="button" data-quitar=".horario-row" class="btn btn-danger btn-sm sin-margen-inferior" aria-label="Quitar horario">X</button>
+        </div>
+        {% endfor %}
+      {% endif %}
+    </div>
+
+    <button type="button" data-accion="agregarHorario" class="btn btn-secondary btn-sm separacion-inferior-amplia">+ Agregar día</button>
+
+    <div class="acciones separacion-superior-chica">
+      <button type="submit" class="btn btn-primary">{{ 'Guardar cambios' if locacion else 'Crear locación' }}</button>
+      <a href="{{ url_for('main.locaciones') }}" class="btn btn-secondary">Cancelar</a>
+    </div>
+  </form>
+</div>
+
+<script>
+const dias = [[1,'Lunes'],[2,'Martes'],[3,'Miércoles'],[4,'Jueves'],[5,'Viernes'],[6,'Sábado'],[7,'Domingo']];
+let contadorHorario = 0;
+function agregarHorario() {
+  const container = document.getElementById('horarios-container');
+  const div = document.createElement('div');
+  div.className = 'horario-row fila-franja';
+  const opts = dias.map(([v,l]) => `<option value="${v}">${l}</option>`).join('');
+  const sufijo = `horario-${++contadorHorario}`;
+  div.innerHTML = `
+    <div class="form-group sin-margen"><label for="${sufijo}-dia">Día</label><select name="dia_semana[]" id="${sufijo}-dia">${opts}</select></div>
+    <div class="form-group sin-margen"><label for="${sufijo}-apertura">Apertura</label><input type="time" name="hora_apertura[]" id="${sufijo}-apertura" required></div>
+    <div class="form-group sin-margen"><label for="${sufijo}-cierre">Cierre</label><input type="time" name="hora_cierre[]" id="${sufijo}-cierre" required></div>
+    <button type="button" class="btn btn-danger btn-sm" data-quitar=".horario-row" aria-label="Quitar horario">X</button>`;
+  container.appendChild(div);
+}
+</script>
+{% endblock %}

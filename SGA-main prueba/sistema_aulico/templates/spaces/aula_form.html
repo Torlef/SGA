@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina, resumen_errores, error_campo %}
+{% block title %}{{ 'Editar' if aula else 'Nueva' }} Aula{% endblock %}
+{% block content %}
+{{ encabezado_pagina(('Editar' if aula else 'Nueva') ~ ' Aula') }}
+
+<div class="card">
+  <form method="POST">
+    {{ resumen_errores(errores_resumen) }}
+    <div class="form-row">
+      <div class="form-group">
+        <label for="aula-nombre">Nombre / Identificador *</label>
+        <input type="text" name="nombre" id="aula-nombre" required value="{{ aula.nombre if aula else '' }}" placeholder="Ej: Aula 1, Lab A"{% if errores_campos.get('nombre') %} aria-invalid="true" aria-describedby="error-nombre"{% endif %}>
+        {{ error_campo(errores_campos, 'nombre') }}
+      </div>
+      <div class="form-group">
+        <label for="aula-locacion">Locación *</label>
+        <select name="id_locacion" id="aula-locacion" required>
+          {% for loc in locaciones %}
+          <option value="{{ loc.id_locacion }}" {{ 'selected' if aula and aula.id_locacion == loc.id_locacion }}>{{ loc.nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="aula-capacidad">Capacidad (personas) *</label>
+        <input type="number" name="capacidad" id="aula-capacidad" required min="1" max="{{ cupo_maximo }}" value="{{ aula.capacidad if aula else '' }}"{% if errores_campos.get('capacidad') %} aria-invalid="true" aria-describedby="error-capacidad"{% endif %}>
+        {{ error_campo(errores_campos, 'capacidad') }}
+      </div>
+      <div class="form-group fila-campo">
+        <input type="checkbox" name="abrible" id="abrible" {{ 'checked' if aula and aula.abrible }} class="ancho-auto">
+        <label for="abrible" class="sin-margen">Aula extensible (puede unirse con aulas adyacentes)</label>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group fila">
+        <input type="checkbox" name="esPosgrado" id="esPosgrado" {{ 'checked' if aula and aula.esPosgrado }} class="ancho-auto">
+        <label for="esPosgrado" class="sin-margen">Aula de posgrado (prioridad para cursos de posgrado)</label>
+      </div>
+    </div>
+    <div id="adyacentes" class="{% if not (aula and aula.abrible) %}oculto{% endif %}">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="aula-adyacente-1">Aula adyacente 1</label>
+          <select name="id_aula_adyacente" id="aula-adyacente-1"{% if errores_campos.get('id_aula_adyacente') %} aria-invalid="true" aria-describedby="error-id-aula-adyacente"{% endif %}>
+            <option value="">Ninguna</option>
+            {% for a in todas_aulas %}
+            <option value="{{ a.id_aula }}" {{ 'selected' if aula and aula.id_aula_adyacente == a.id_aula }}>
+              {{ a.nombre }} ({{ a.locacion.nombre }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="aula-adyacente-2">Aula adyacente 2</label>
+          <select name="id_aula_adyacente2" id="aula-adyacente-2"{% if errores_campos.get('id_aula_adyacente2') %} aria-invalid="true" aria-describedby="error-id-aula-adyacente2"{% endif %}>
+            <option value="">Ninguna</option>
+            {% for a in todas_aulas %}
+            <option value="{{ a.id_aula }}" {{ 'selected' if aula and aula.id_aula_adyacente2 == a.id_aula }}>
+              {{ a.nombre }} ({{ a.locacion.nombre }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <p class="texto-chico-medio texto-ayuda separacion-superior-negativa-chica">
+        Si esta aula es la combinada (por ejemplo 202), seleccioná las aulas que
+        se desactivan mientras se usa (por ejemplo 202-A y 202-B).
+      </p>
+      {{ error_campo(errores_campos, 'id_aula_adyacente') }}
+    </div>
+
+    <h2 class="titulo-seccion">Equipamiento disponible</h2>
+    {{ error_campo(errores_campos, 'equipamiento') }}
+    <div id="equip-container">
+      {% if aula %}
+        {% for ae in aula.equipamientos %}
+        <div class="equip-row">
+          <div class="form-group sin-margen">
+            <label>Equipamiento</label>
+            <select name="equip_id[]">
+              {% for eq in equipamientos %}
+              <option value="{{ eq.id_equipamiento }}" {{ 'selected' if ae.id_equipamiento == eq.id_equipamiento }}>{{ eq.nombre }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group sin-margen">
+            <label>Cantidad</label>
+            <input type="number" name="equip_cantidad[]" min="1" max="20" value="{{ ae.cantidad }}" required>
+          </div>
+          <button type="button" data-quitar=".equip-row" class="btn btn-danger btn-sm" aria-label="Quitar equipamiento">X</button>
+        </div>
+        {% endfor %}
+      {% endif %}
+    </div>
+    <button type="button" data-accion="agregarEquip" class="btn btn-secondary btn-sm separacion-inferior-amplia">+ Agregar equipamiento</button>
+    <p class="texto-chico-medio texto-ayuda separacion-superior-negativa-amplia">
+      Máximo 15 equipamientos distintos por aula.
+    </p>
+
+    <div class="acciones">
+      <button type="submit" class="btn btn-primary">{{ 'Guardar cambios' if aula else 'Crear aula' }}</button>
+      <a href="{{ url_for('main.aulas') }}" class="btn btn-secondary">Cancelar</a>
+    </div>
+  </form>
+</div>
+
+<script>
+const equipOpts = `{% for eq in equipamientos %}<option value="{{ eq.id_equipamiento }}">{{ eq.nombre }}</option>{% endfor %}`;
+const totalEquipamientos = {{ equipamientos|length }};
+const limiteEquipamientos = Math.min(totalEquipamientos, 15);
+
+function verificarDuplicados() {
+  const selects = document.querySelectorAll('#equip-container select[name="equip_id[]"]');
+  const valores = Array.from(selects).map(s => s.value).filter(v => v);
+  const duplicados = valores.filter((v, i) => valores.indexOf(v) !== i);
+  return duplicados.length > 0;
+}
+
+function agregarEquip() {
+  const c = document.getElementById('equip-container');
+  const filasActuales = c.querySelectorAll('.equip-row').length;
+
+  if (filasActuales >= limiteEquipamientos) {
+    mostrarAviso('Máximo 15 equipamientos distintos por aula.', 'warning');
+    return;
+  }
+
+  const div = document.createElement('div');
+  div.className = 'equip-row';
+  div.innerHTML = `
+    <div class="form-group sin-margen"><label>Equipamiento</label><select name="equip_id[]" data-change="validarSelect" aria-label="Equipamiento">${equipOpts}</select></div>
+    <div class="form-group sin-margen"><label>Cantidad</label><input type="number" name="equip_cantidad[]" min="1" max="20" value="1" required aria-label="Cantidad"></div>
+    <button type="button" data-quitar=".equip-row" class="btn btn-danger btn-sm" aria-label="Quitar equipamiento">X</button>`;
+  c.appendChild(div);
+}
+
+function validarSelect(select) {
+  if (verificarDuplicados()) {
+    mostrarAviso('Este equipamiento ya fue agregado. Seleccioná otro.', 'warning');
+    select.value = '';
+  }
+}
+
+document.querySelectorAll('#equip-container select[name="equip_id[]"]').forEach(s => {
+  s.addEventListener('change', function() { validarSelect(this); });
+});
+const abrible = document.getElementById('abrible');
+const adyacentes = document.getElementById('adyacentes');
+
+function actualizarAdyacentes() {
+  if (!abrible || !adyacentes) return;
+  adyacentes.classList.toggle('oculto', !abrible.checked);
+  if (!abrible.checked) {
+    adyacentes.querySelectorAll('select').forEach(function (select) {
+      select.value = '';
+    });
+  }
+}
+
+if (abrible) {
+  abrible.addEventListener('change', actualizarAdyacentes);
+  actualizarAdyacentes();
+}
+</script>
+{% endblock %}

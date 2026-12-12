@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina %}
+{% block title %}Previsualizar reasignación{% endblock %}
+{% block content %}
+{{ encabezado_pagina('Reasignar materias a ' ~ plan.carrera.nombre) }}
+<p class="texto-ayuda-inferior">
+  Revisá el plan antes de confirmar. La operación crea un respaldo previo de la base.
+</p>
+
+<div class="card">
+  <h2 class="sin-margen-superior">Mover a la carrera destino: {{ plan.mover|length }}</h2>
+  {% if plan.mover %}
+  <div class="tabla-scroll">
+    <table>
+    <thead><tr><th>Código</th><th>Materia</th><th>Asignaciones</th></tr></thead>
+    <tbody>
+      {% for accion in plan.mover %}
+      <tr>
+        <td>{{ accion.materia.codigoSiu or '—' }}</td>
+        <td>{{ accion.materia.nombre }}</td>
+        <td>{{ accion.asignaciones }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="texto-suave">No hay materias para mover.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 class="sin-margen-superior">Fusionar con una materia existente: {{ plan.fusionar|length }}</h2>
+  {% if plan.fusionar %}
+  <div class="tabla-scroll">
+    <table>
+    <thead><tr><th>Origen</th><th>Destino</th><th>Coincidencia</th><th>Asignaciones</th><th>Advertencia</th></tr></thead>
+    <tbody>
+      {% for accion in plan.fusionar %}
+      <tr>
+        <td>{{ accion.origen.codigoSiu or '—' }} - {{ accion.origen.nombre }}</td>
+        <td>{{ accion.destino.codigoSiu or '—' }} - {{ accion.destino.nombre }}</td>
+        <td>{{ accion.motivo }}</td>
+        <td>{{ accion.asignaciones }}</td>
+        <td>
+          {% if accion.advertencia %}
+          <small class="texto-aviso">{{ accion.advertencia }}</small>
+          {% else %}
+          —
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="texto-suave">No hay materias para fusionar.</p>
+  {% endif %}
+</div>
+
+{% if plan.omitir %}
+<div class="card">
+  <h2 class="sin-margen-superior">Omitir: {{ plan.omitir|length }}</h2>
+  <ul class="lista-sangria-simple">
+    {% for accion in plan.omitir %}
+    <li>{{ accion.materia.nombre }}: {{ accion.motivo }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<form method="POST" action="{{ url_for('main.reasignar_materias_carrera') }}">
+  <input type="hidden" name="idCarreraDestino" value="{{ id_destino }}">
+  <input type="hidden" name="confirmar" value="1">
+  {% for id_materia in ids %}
+  <input type="hidden" name="ids" value="{{ id_materia }}">
+  {% endfor %}
+  <div class="acciones separacion-superior">
+    <button type="submit" class="btn btn-primary"
+            {{ 'disabled' if not plan.mover and not plan.fusionar }}>
+      Confirmar reasignación
+    </button>
+    <a href="{{ url_for('main.materias_sin_carrera') }}" class="btn btn-secondary">Volver</a>
+  </div>
+</form>
+{% endblock %}

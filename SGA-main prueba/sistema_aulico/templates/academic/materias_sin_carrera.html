@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina, estado_vacio %}
+{% block title %}Materias en Sin carrera{% endblock %}
+{% block content %}
+{{ encabezado_pagina('Materias en “Sin carrera”') }}
+<p class="texto-ayuda-inferior">
+  Movelas a una carrera real. Si la carrera destino ya tiene una materia con
+  el mismo código o nombre, se fusionan y se conservan las asignaciones y los
+  docentes.
+</p>
+
+{% if not materias %}
+{{ estado_vacio(
+  "No hay materias en “Sin carrera”",
+  "Todas las materias tienen una carrera asignada.",
+  tipo="exito"
+) }}
+{% else %}
+<form method="POST" action="{{ url_for('main.reasignar_materias_carrera') }}">
+  <div class="card">
+    <div class="tabla-scroll">
+      <table>
+      <thead>
+        <tr>
+          <th><input type="checkbox" id="seleccionar-todas" class="ancho-auto"></th>
+          <th>Código</th>
+          <th>Materia</th>
+          <th>Asignaciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for materia in materias %}
+        <tr>
+          <td><input type="checkbox" name="ids" value="{{ materia.idMateria }}" class="materia-check ancho-auto" aria-label="Seleccionar {{ materia.nombre }}"></td>
+          <td>{{ materia.codigoSiu or '—' }}</td>
+          <td>
+            <strong>{{ materia.nombre }}</strong><br>
+            <small class="texto-suave">{{ materia.regimen }}{% if materia.cupo %} · cupo {{ materia.cupo }}{% endif %}</small>
+          </td>
+          <td>{{ conteos.get(materia.idMateria, 0) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+
+  <div class="acciones acciones-alineadas separacion-superior-amplia">
+    <div class="form-group campo-ancho-medio">
+      <label>Carrera destino</label>
+      <select name="idCarreraDestino" required>
+        <option value="">Seleccioná una carrera</option>
+        {% for carrera in carreras %}
+        <option value="{{ carrera.idCarrera }}">{{ carrera.nombre }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Previsualizar reasignación</button>
+    <a href="{{ url_for('main.materias') }}" class="btn btn-secondary">Volver</a>
+  </div>
+</form>
+
+<script>
+  document.getElementById('seleccionar-todas').addEventListener('change', function (evento) {
+    document.querySelectorAll('.materia-check').forEach(function (check) {
+      check.checked = evento.target.checked;
+    });
+  });
+</script>
+{% endif %}
+{% endblock %}

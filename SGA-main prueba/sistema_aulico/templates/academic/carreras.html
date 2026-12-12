@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina, estado_vacio %}
+{% block title %}Carreras{% endblock %}
+{% block content %}
+{% call encabezado_pagina("Carreras", "Creá, renombrá o eliminá carreras. Una carrera con materias no se puede eliminar: primero reasigná sus materias.") %}
+  <a href="{{ url_for('main.nueva_carrera') }}" class="btn btn-primary">Nueva carrera</a>
+{% endcall %}
+
+{% if carreras %}
+<div class="tabla-scroll">
+  <table>
+  <thead>
+    <tr>
+      <th>Carrera</th>
+      <th>Código</th>
+      <th>Materias</th>
+      <th>Asignaciones</th>
+      <th>Acciones</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for carrera in carreras %}
+    <tr>
+      <td>
+        <strong>{{ carrera.nombre }}</strong>
+        {% if carrera.codigo == 'SIN' %}
+        <span class="badge badge-virtual">Sin asignar</span>
+        {% endif %}
+      </td>
+      <td>{{ carrera.codigo or '—' }}</td>
+      <td>{{ materias_por_carrera.get(carrera.idCarrera, 0) }}</td>
+      <td>{{ asignaciones_por_carrera.get(carrera.idCarrera, 0) }}</td>
+      <td>
+        <div class="acciones-compactas">
+          <a href="{{ url_for('main.editar_carrera', id=carrera.idCarrera) }}"
+             class="btn btn-secondary btn-sm">Editar</a>
+
+          {% if carrera.codigo != 'SIN' %}
+          <form method="POST"
+                action="{{ url_for('main.eliminar_carrera', id=carrera.idCarrera) }}"
+                data-confirm="¿Eliminar esta carrera? Esta acción no se puede deshacer.">
+            <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+          </form>
+          {% endif %}
+        </div>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+{{ estado_vacio(
+  "No hay carreras registradas",
+  "Registrá una carrera para agrupar materias y docentes.",
+  "Nueva carrera",
+  url_for('main.nueva_carrera')
+) }}
+{% endif %}
+{% endblock %}

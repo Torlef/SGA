@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% from "_macros.html" import selector_locacion, selector_periodo, encabezado_pagina, estado_vacio %}
+{% block title %}Estados de Aulas{% endblock %}
+{% block content %}
+{% set nombres_dias = {1: "Lunes", 2: "Martes", 3: "Miércoles", 4: "Jueves", 5: "Viernes", 6: "Sábado", 7: "Domingo"} %}
+{{ encabezado_pagina('Estados de aulas por período') }}
+
+<form method="GET" class="filtros filtros-estados">
+  {{ selector_periodo(periodos, filtroPeriodo, placeholder="Seleccionar periodo...") }}
+  <div class="filtros-derecha">
+    {{ selector_locacion(locaciones, filtroLocacion, etiqueta="Locacion") }}
+    <a href="{{ url_for('main.estados_aulas') }}" class="btn btn-secondary">Limpiar</a>
+  </div>
+</form>
+
+{% if filtroPeriodo and aulas %}
+<div class="tabla-scroll">
+  <table>
+  <thead>
+    <tr>
+      <th>Aula</th>
+      <th>Locación</th>
+      <th>Capacidad</th>
+      <th>Estado</th>
+      <th>Asignaciones</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in aulas %}
+    <tr>
+      <td>
+        <strong>{{ item.aula.nombre }}</strong>
+        {% if item.aula.esPosgrado %}<span class="badge badge-hibrida">Posgrado</span>{% endif %}
+      </td>
+      <td>{{ item.aula.locacion.nombre }}</td>
+      <td>{{ item.aula.capacidad }}</td>
+      <td>
+        {% if item.estado == 'ocupada' %}
+          <span class="badge badge-ocupada">Ocupada</span>
+        {% elif item.estado == 'disponible' %}
+          <span class="badge badge-libre">Disponible</span>
+        {% else %}
+          <span class="badge badge-inactivo">No asignada</span>
+        {% endif %}
+      </td>
+      <td>
+        {% if item.asignaciones %}
+          <span class="badge badge-grado">{{ item.asignaciones|length }} clases</span>
+          {% for asig in item.asignaciones[:2] %}
+            <div class="detalle-aula">
+              {{ nombres_dias.get(asig.dia_semana, '?') }} {{ asig.hora_inicio }}–{{ asig.hora_fin }}
+              · {{ asig.materia_codigo or asig.evento_codigo or 'Sin código' }}
+            </div>
+          {% endfor %}
+          {% if item.asignaciones|length > 2 %}
+            <div class="detalle-aula">+{{ item.asignaciones|length - 2 }} más</div>
+          {% endif %}
+          <button type="button" class="btn btn-secondary btn-sm btn-icono btn-ver-horario separacion-superior-chica" data-plantilla="horario-aula-{{ item.aula.id_aula }}" data-nombre="{{ item.aula.nombre }} — {{ item.aula.locacion.nombre }}" title="Ver horario del aula" aria-label="Ver horario del aula">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M12 7v5l3 2"/>
+            </svg>
+          </button>
+          <template id="horario-aula-{{ item.aula.id_aula }}">
+            <div class="horario-semana">
+              {% for dia, nombre in nombres_dias.items() %}
+              {% set clases = item.asignaciones|selectattr('dia_semana', 'equalto', dia)|list %}
+              <div class="horario-dia">
+                <div class="horario-dia-titulo">{{ nombre }}</div>
+                {% if clases %}
+                  {% for asig in clases %}
+                  <div class="horario-bloque">
+                    <span class="horario-hora">{{ asig.hora_inicio }}–{{ asig.hora_fin }}</span>
+                    <strong>{{ asig.materia_codigo or asig.evento_codigo or 'Sin código' }}</strong>
+                    <small>{{ asig.docente_responsable or 'Sin docente' }} · {{ (asig.modalidad or 'presencial')|capitalize }}</small>
+                  </div>
+                  {% endfor %}
+                {% else %}
+                  <span class="sin-clases">Sin clases</span>
+                {% endif %}
+              </div>
+              {% endfor %}
+            </div>
+          </template>
+        {% else %}
+          —
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% elif filtroPeriodo %}
+{{ estado_vacio(
+  "No hay aulas para la locación seleccionada",
+  "Probá con otra locación o limpiá los filtros.",
+  "Limpiar filtros",
+  url_for('main.estados_aulas'),
+  "busqueda"
+) }}
+{% else %}
+{{ estado_vacio(
+  "Seleccioná un período para ver los estados de las aulas",
+  "El estado de ocupación se calcula con las asignaciones del período elegido."
+) }}
+{% endif %}
+
+<div class="modal-overlay" id="modalHorario" role="dialog" aria-modal="true"
+     aria-labelledby="horarioTitulo">
+  <div class="modal-card modal-card-amplia">
+    <div class="barra-titulo">
+      <h2 id="horarioTitulo" class="sin-margen">Horario del aula</h2>
+      <button type="button" data-accion="cerrarHorario" aria-label="Cerrar" class="btn-cerrar texto-grande">&times;</button>
+    </div>
+    <div id="horarioContenido" class="modal-scroll"></div>
+  </div>
+</div>
+
+<script>
+function abrirHorario(idPlantilla, nombre) {
+  var plantilla = document.getElementById(idPlantilla);
+  if (!plantilla) return;
+  document.getElementById('horarioTitulo').textContent = nombre;
+  var contenido = document.getElementById('horarioContenido');
+  contenido.innerHTML = '';
+  contenido.appendChild(plantilla.content.cloneNode(true));
+  document.getElementById('modalHorario').classList.add('visible');
+}
+
+function cerrarHorario() {
+  document.getElementById('modalHorario').classList.remove('visible');
+}
+
+document.querySelectorAll('.btn-ver-horario').forEach(function (boton) {
+  boton.addEventListener('click', function () {
+    abrirHorario(this.dataset.plantilla, this.dataset.nombre);
+  });
+});
+
+document.getElementById('modalHorario').addEventListener('click', function (evento) {
+  if (evento.target === this) cerrarHorario();
+});
+
+document.addEventListener('keydown', function (evento) {
+  if (evento.key === 'Escape') cerrarHorario();
+});
+</script>
+{% endblock %}

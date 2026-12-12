@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina, estado_vacio %}
+{% block title %}Respaldos{% endblock %}
+{% block content %}
+{{ encabezado_pagina('Respaldos de la base') }}
+<p class="texto-ayuda-inferior">
+  Se crea un respaldo automático antes de eliminar locaciones o aulas.
+  Restaurar un respaldo reemplaza todos los datos actuales.
+</p>
+
+<div class="card separacion-inferior">
+  <h2 class="sin-margen-superior">Crear respaldo manual</h2>
+  <form method="POST" action="{{ url_for('main.crear_backup') }}"
+        data-confirm="¿Crear un respaldo de la base ahora?">
+    <label class="etiqueta-ayuda">
+      <input type="checkbox" name="confirmar" value="si" required class="ancho-auto">
+      Confirmo la creación del respaldo
+    </label>
+    <button class="btn btn-primary">Crear respaldo ahora</button>
+  </form>
+</div>
+
+{% if respaldos %}
+<div class="tabla-scroll">
+  <table>
+  <thead>
+    <tr><th>Archivo</th><th>Fecha</th><th>Tamaño</th><th>Acciones</th></tr>
+  </thead>
+  <tbody>
+    {% for respaldo in respaldos %}
+    <tr>
+      <td><small>{{ respaldo.nombre }}</small></td>
+      <td>{{ respaldo.fecha.strftime('%d/%m/%Y %H:%M') }}</td>
+      <td>{{ (respaldo.tamano / 1024) | round(1) }} KB</td>
+      <td>
+        <form method="POST" action="{{ url_for('main.restaurar_backup', nombre=respaldo.nombre) }}"
+              data-confirm="Se reemplazarán todos los datos actuales por este respaldo. ¿Continuar?">
+          <label class="etiqueta-ayuda-chica">
+            <input type="checkbox" name="confirmar" value="si" required class="ancho-auto">
+            Confirmo la restauración
+          </label>
+          <button class="btn btn-danger btn-sm">Restaurar</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+{{ estado_vacio(
+  "No hay respaldos disponibles",
+  "Se crean automáticamente antes de eliminar locaciones o aulas."
+) }}
+{% endif %}
+
+{% if auditoria %}
+<div class="card separacion-superior">
+  <h2>Auditoría de respaldos</h2>
+  <div class="tabla-scroll">
+    <table>
+    <thead>
+      <tr><th>Fecha</th><th>Acción</th><th>Archivo</th><th>Detalle</th></tr>
+    </thead>
+    <tbody>
+      {% for registro in auditoria %}
+      <tr>
+        <td>{{ registro.fecha.strftime('%d/%m/%Y %H:%M') if registro.fecha else '—' }}</td>
+        <td>{{ registro.accion }}</td>
+        <td><small>{{ registro.archivo }}</small></td>
+        <td><small>{{ registro.detalle or '—' }}</small></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

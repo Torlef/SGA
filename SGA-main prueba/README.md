@@ -1,0 +1,402 @@
+# SGA - Sistema de Gestión Áulica
+**UNRN · Sede Andina San Carlos de Bariloche · Ingeniería en Computación**  
+Alumnos: Navone, Torletti, Catalán · Profesora: Britos · Materia: Ingeniería de Software
+
+---
+
+## Descripción
+Sistema web de gestión de aulas académicas para UNRN (Universidad Nacional de Río Negro), Sede Andina, Bariloche. Permite administrar locaciones, aulas, equipamientos y asignaciones de clases con verificación automática de conflictos horarios, importación desde Excel y generación de reportes.
+
+---
+
+## Instalación y ejecución
+
+### Opción 1: Ejecutable (recomendado)
+La carpeta `SGA` se encuentra en `sistema_aulico/dist/SGA/`.
+
+1. Copiar la carpeta completa `SGA` a la ubicación deseada
+2. Ejecutar `SGA.exe` con doble-click (el navegador se abre automáticamente)
+3. Para ver logs en consola: `SGA.exe --debug`
+
+No requiere Python ni instalación de dependencias.
+
+**Contenido de la carpeta:**
+- `SGA.exe` - Ejecutable principal
+- `_internal/` - Dependencias empaquetadas (Python, Flask, SQLAlchemy, etc.)
+- La base de datos `gestion_aulica.db` se crea automáticamente junto al `.exe` al ejecutar por primera vez
+
+### Opción 2: Desde código fuente
+
+#### Requisitos
+- Python 3.11 o superior
+- pip
+
+#### Pasos
+```bash
+cd sistema_aulico
+
+# Crear entorno virtual (recomendado)
+python -m venv venv
+venv\Scripts\activate        # Windows
+source venv/bin/activate     # Linux/Mac
+
+# Instalar dependencias
+pip install -r requirements.txt
+
+# Ejecutar
+python app.py
+```
+
+Abrir en el navegador: http://127.0.0.1:5000
+
+---
+
+## Estructura del proyecto
+```
+sistema_aulico/
+├── app.py                      # Punto de entrada Flask
+├── requirements.txt            # Dependencias Python
+├── requirements-dev.txt        # Dependencias de desarrollo (pytest, Ruff, Black)
+├── pyproject.toml              # Configuracion de Black, Ruff y cobertura
+├── sga.spec                    # Configuracion PyInstaller
+├── alembic.ini                 # Configuracion de migraciones
+├── gestion_aulica.db           # Base de datos SQLite (se crea sola)
+├── core/                       # Infraestructura y utilidades compartidas
+│   ├── blueprint.py            # Blueprint principal "main"
+│   ├── constantes.py           # Constantes globales
+│   ├── utilidades.py           # Helpers de formularios y utilidades puras
+│   ├── paths.py                # Rutas de ejecucion y PyInstaller
+│   ├── seguridad.py            # Cookies y cabeceras
+│   ├── registro.py             # Logging rotativo
+│   └── colores.py              # Colores de materias y calendario
+├── data/
+│   ├── modelos.py              # Agregador de modelos SQLAlchemy
+│   ├── modelos_base.py         # db, configuracion SQLite y DIAS_SEMANA
+│   ├── modelos_espacios.py     # Locaciones, aulas y equipamientos
+│   ├── modelos_programacion.py # Asignaciones y excepciones
+│   ├── modelos_academicos.py   # Carreras, materias, periodos y docentes
+│   ├── modelos_admin.py        # Auditoria y reportes
+│   ├── semillas.py             # Horarios de apertura por defecto
+│   ├── respaldos.py            # Servicio de copia, purga y auditoria
+│   └── migrations/             # Migraciones Alembic
+├── modulos/
+│   ├── __init__.py             # Registro de modulos de rutas
+│   ├── espacios/               # Locaciones, aulas, equipamientos y estados
+│   ├── academico/              # Carreras, materias, docentes y periodos
+│   ├── programacion/           # Asignaciones, conflictos, calendario e importacion
+│   │   ├── logica.py           # Fachada de reglas
+│   │   ├── reglas/             # Reglas por dominio
+│   │   ├── importacion.py      # Rutas y almacenamiento
+│   │   ├── importacion_comisiones.py
+│   │   ├── importacion_conflictos.py
+│   │   ├── importacion_confirmacion.py
+│   │   ├── parser_excel.py     # Fachada del parser
+│   │   ├── parser_excel_columnas.py
+│   │   ├── parser_excel_valores.py
+│   │   ├── parser_excel_metadata.py
+│   │   └── parser_excel_filas.py
+│   ├── reportes/               # Reportes generales y por docente
+│   └── admin/                  # Respaldos, ayuda, panel, errores y salud
+├── templates/
+│   ├── base.html               # Template base con CSS y JS embebido
+│   ├── _macros.html            # Macros compartidas
+│   ├── error.html              # Paginas de error HTTP
+│   ├── spaces/                 # Locaciones, aulas y equipamientos
+│   ├── academic/               # Docentes, materias, carreras y periodos
+│   ├── scheduling/             # Asignaciones, calendario, importacion y diagnostico
+│   ├── reporting/              # Reportes
+│   └── admin/                  # Panel, respaldos y ayuda
+├── static/                     # Logo oficial UNRN y FullCalendar local
+├── tests/                      # Suite pytest
+├── herramientas/               # Calidad, complejidad y nombres
+├── dist/                       # Ejecutable compilado (onedir)
+│   └── SGA/
+│       ├── SGA.exe             # Ejecutable principal
+│       └── _internal/          # Dependencias empaquetadas
+└── reportes/                   # Reportes Excel generados
+```
+
+---
+
+## Funcionalidades principales
+
+- **CRUD completo:** Locaciones, aulas, equipamientos, docentes, asignaciones
+- **Asignaciones completas:** código, régimen, día, lugar, modalidad, aula, horario, período obligatorio, cupo, auxiliar, promoción, nota y docentes. Al elegir el período se completan las fechas del cuatrimestre y el código de materia tiene autocompletado. La base también exige un período para toda asignación.
+- **RF-16 equipamiento requerido:** El formulario carga equipamiento y cantidad; avisa si el aula no lo tiene.
+- **Docentes:** Carreras, materias, aulas preferidas, disponibilidad y horarios preferidos. La disponibilidad bloquea choques del docente y advierte fuera de sus franjas.
+- **Acceso directo:** el sistema no pide inicio de sesión ni maneja cuentas; todas las secciones están disponibles al abrir la aplicación.
+- **Diagnóstico de datos:** Página con inconsistencias de horarios, aulas, colores, períodos y docentes.
+- **Respaldos:** Copia automática antes de borrar locaciones o aulas y al iniciar la aplicación cada 24 horas.
+- **Paginación:** Búsqueda y páginas en asignaciones y docentes.
+- **Editor de materias:** Cambia código, nombre, carrera, docentes y modalidad declarada (presencial, virtual o híbrida), que es obligatoria; avisa materias sin docentes, sin código o con datos duplicados.
+- **CRUD de carreras:** Crear, renombrar y eliminar carreras desde `/carreras`. Una carrera con materias no se puede eliminar: primero hay que reasignar sus materias.
+- **Bloqueo opcional de importación:** El preview permite bloquear la confirmación si hay conflictos de aula o docente. Sin el bloqueo, la importación sigue siendo aditiva.
+- **Aviso de archivo bloqueado:** Si el Excel está abierto en Excel o bloqueado por otro programa, la importación avisa y pide cerrarlo antes de reintentar.
+- **Reporte de carga docente:** `/reportes/docentes` genera un Excel con una hoja por docente, materias, comisiones, aulas, días, horarios y total de horas semanales.
+- **Excepciones de la serie:** cada asignación recurrente permite cancelar o reubicar una fecha puntual sin crear otra asignación; el calendario y los conflictos respetan la excepción solo esa fecha.
+- **Operaciones masivas:** el listado de asignaciones permite mover a un aula, cambiar la modalidad o eliminar varias filas en lote, validando conflictos y sin aplicar cambios parciales.
+- **Filtros y orden:** asignaciones permite filtrar por carrera, docente, modalidad y período, y ordenar por día, materia, docente, aula o carrera conservando los filtros al paginar.
+- **Menú lateral desplegable:** Navegación agrupada en Espacios, Académico, Programación y Administración, con animación de apertura, soporte de teclado y modo off-canvas en pantallas chicas.
+- **Ayuda integrada:** Administración incluye una guía de uso general con inicio, espacios, académico, programación, calendario, diagnóstico, importación, reportes, respaldos y temas.
+- **Año de plan:** el listado de materias muestra una columna "Año plan" y permite filtrar por año.
+- **Modalidad por clase:** cada asignación se marca como presencial, virtual o híbrida. Solo la presencial bloquea el aula; virtual e híbrida pueden conservar un aula de referencia. Una materia híbrida puede combinar sesiones presenciales y virtuales en días distintos. Los reportes completos agregan una hoja "Virtuales".
+- **Carga de varias sesiones:** una pantalla permite cargar de una vez varias sesiones de la misma materia, con distinto día, horario, modalidad, aula, frecuencia y rango de fechas. Rechaza duplicados y superposiciones.
+- **Frecuencia de clases:** cada asignación puede repetirse cada 1, 2, 3 o 4 semanas.
+- **Fechas reales del período:** se editan en `/periodos` y el formulario de asignación las usa para completar el rango del cuatrimestre.
+- **Evento de un solo día:** los eventos pueden fijarse a una fecha específica y usar el aula elegida solo para ese día.
+- **Períodos automáticos:** el nombre se genera como `Anual 2025`, `1er cuatrimestre 2025` o `2do cuatrimestre 2025`; no se escribe a mano y se valida que no se repita el año/tipo.
+- **Docentes y auxiliares por materia:** cada materia separa docentes y auxiliares, con un máximo de 5 de cada uno y sin repetir la misma persona en ambos roles.
+- **Materias desde la carrera:** al crear o editar una carrera se pueden seleccionar sus materias; las que se desmarcan pasan a "Sin carrera".
+- **Aula extensible:** Hasta dos aulas adyacentes se desactivan mientras se usa el aula combinada. En el formulario se llama "Aula extensible" y las adyacentes solo aparecen al marcarla.
+- **Equipamientos:** El catálogo se puede ordenar por número o por nombre haciendo clic en los encabezados. Cada aula admite hasta 15 equipamientos distintos.
+- **Confirmaciones en pantalla:** Las acciones destructivas usan un cartel modal propio, no el `confirm()` del navegador.
+- **Selección múltiple con checkboxes:** Docentes, materias, carreras y aulas preferidas se eligen con casillas, no con listas grises de Ctrl+clic.
+- **Filtro "Solo sin aula":** muestra las clases virtuales o sin espacio físico asignado, con un interruptor visual y texto explicativo.
+- **Logo institucional:** el logo oficial de la UNRN se muestra arriba a la derecha y se adapta al tema oscuro; el pie del menú lleva el copyright.
+- **Auditoría de respaldos:** Registra fecha, acción, archivo y detalle; respaldo manual con doble confirmación.
+- **Eliminación segura:** Locaciones y aulas muestran todo lo que se va a borrar y piden doble confirmación.
+- **Seguridad:** Token CSRF en formularios, escape de los datos del calendario, `SGA_SECRET_KEY` por entorno, cookies `HttpOnly` y `SameSite=Lax`, cabeceras de seguridad y límite de subida de 10 MB.
+- **Páginas de error:** Respuestas propias para 400, 403, 404, 413 y 500.
+- **Operación:** Servidor Waitress fuera de `--debug`, log rotativo `sga.log` y SQLite en modo WAL con claves foráneas y `busy_timeout`.
+- **Calendario mensual:** Vista interactiva con FullCalendar local, sin CDN, colores personalizables por materia o por asignación y eventos presenciales, virtuales e híbridos. Los selectores de mes y año están integrados en el título. Las clases sin aula se muestran como "Virtual (sin aula)" o "Sin aula". Incluye filtro "Solo sin aula" además del filtro por locación.
+- **Importacion desde Excel:** Parser flexible para 3 formatos (drag & drop) con deduplicacion automatica de asignaciones
+- **Carrera seleccionable al importar:** Usar la detectada, elegir una existente o "Sin carrera / Sin asignar"
+- **Cache del dashboard:** El conteo de conflictos se reutiliza 60 segundos y se invalida al guardar cambios
+- **Deteccion de conflictos:** Panel con conflictos en horarios y alternativas de reubicacion
+- **Dashboard con estadísticas:** Incluye contador de conflictos encontrados
+- **Materias virtuales:** Sin aula fisica, con link manual de Zoom/Meet
+- **Reportes Excel:** Generacion con hojas por cuatrimestre+locacion
+- **Validaciones automaticas:** Superposicion horaria, horario de locacion, capacidad, equipamiento duplicado
+- **Sugerencias AJAX:** Sugiere aulas disponibles en tiempo real
+- **Exportacion CSV:** Todas las asignaciones en formato CSV
+- **Estados de aula:** Vista con dia de semana, horario y codigo de materia para cada asignacion activa
+
+---
+
+## Funcionamiento sin conexión
+
+El sistema no depende de CDNs ni de servicios externos:
+
+- FullCalendar y su locale español están en `static/vendor/fullcalendar/`.
+- El logo UNRN, el favicon y todos los assets se sirven localmente.
+- La interfaz usa fuentes del sistema.
+- La API del calendario, el Excel, los reportes y los respaldos son locales.
+- La CSP solo permite scripts propios y embebidos.
+- `sga.spec` incluye `static/`; el ZIP de `dist/SGA` debe conservar
+  `static/vendor/fullcalendar/`.
+
+Se verificó el calendario bloqueando solicitudes externas en el navegador.
+
+---
+
+## Calendario mensual
+
+El calendario muestra todas las asignaciones en una vista mensual interactiva. Permite exportar las asignaciones filtradas a `.ics` para importarlas en Google Calendar u Outlook, y ofrece una vista imprimible. La barra superior permite alternar entre tema claro (por defecto) y oscuro con un interruptor deslizante de sol y luna y una transición suave de fondo de 0,3 s.
+
+### Funcionalidades
+- Vista mensual y semanal con navegación entre meses
+- Selectores de mes y año integrados en el título del calendario
+- Cada evento muestra: Materia + Aula + Horario
+- Al pasar el mouse se muestra un resumen con modalidad, aula y horario
+- Click en evento para ver detalles completos (docente, modalidad, capacidad, asistentes, etc.)
+- Las clases virtuales o híbridas también aparecen, tengan o no aula física
+- Filtro "Solo sin aula" para ver únicamente las clases sin espacio físico
+- Botón "Editar asignación" que redirige al formulario de edición
+- Filtros por locación y periodo
+- **Colores personalizables:** cada materia tiene un color único; los eventos y las asignaciones sin materia pueden tener color propio.
+- **Selector de color en modal:** Click en evento → selector de color → guardar. La etiqueta indica "Color de la materia" o "Color de la asignación" según corresponda.
+
+### Validaciones automáticas
+El calendario detecta y muestra alertas visuales para:
+- **Errores de datos** (carteles rojos): Días de semana inválidos o fechas inconsistentes
+- **Conflictos de horarios** (carteles naranjas): Aulas con asignaciones que se superponen en fecha y hora
+
+### Uso
+1. Ir a http://127.0.0.1:5000/calendario
+2. Seleccionar locación y/o periodo en los filtros
+3. Navegar entre meses con los botones de navegación
+4. Click en un evento para ver detalles completos
+5. Click en "Editar asignación" para modificar la asignación
+
+---
+
+## Generar ejecutable para entrega
+
+### Usando el script automático (recomendado)
+
+Ejecutar `build.bat` desde `sistema_aulico/`:
+
+```bash
+cd sistema_aulico
+build.bat
+```
+
+**Qué hace el script:**
+1. Verifica que exista el entorno virtual (`venv/`)
+2. Instala PyInstaller si no está presente
+3. Limpia builds anteriores (`build/`, `dist/`)
+4. Compila el ejecutable usando `sga.spec` (modo onedir)
+5. Limpia archivos temporales (`build/`)
+
+**Resultado:**
+- Carpeta `dist/SGA/` con el ejecutable y todas las dependencias
+- Lista para comprimir y distribuir
+
+### Distribución
+
+Para entregar el sistema:
+1. Comprimir la carpeta `dist/SGA/` completa (ej: `SGA.zip`)
+2. El usuario descomprime en cualquier ubicación
+3. Ejecuta `SGA.exe` con doble-click
+
+**Modo onedir:** El ejecutable usa una carpeta con el `.exe` principal y una subcarpeta `_internal/` con todas las dependencias. Ventajas:
+- Arranque más rápido que onefile
+- Menos falsos positivos de antivirus
+- La base de datos se crea junto al `.exe`
+
+### Compilación manual (avanzado)
+
+```bash
+cd sistema_aulico
+venv\Scripts\activate
+pip install pyinstaller
+pyinstaller sga.spec --clean --noconfirm
+```
+
+El ejecutable se genera en `sistema_aulico/dist/SGA/`.
+
+---
+
+## Convenciones de código
+
+### Estilo
+- **Idioma:** Español en variables, funciones, modelos, rutas y docstrings
+- **Nomenclatura:**
+  - Archivos y funciones: `snake_case` (parser_excel.py, verificar_disponibilidad)
+  - Clases: `PascalCase` (Locacion, Asignacion)
+  - Variables locales: `camelCase` (idAula, horaInicio)
+  - Constantes: `snake_case` MAYÚSCULAS (PATRONES_COLUMNAS)
+  - Columnas BD: `snake_case` (id_aula, hora_inicio)
+
+### Documentación
+- **Docstrings:** Estilo Google en español, al inicio de funciones, clases y módulos
+- **Sin comentarios inline:** Toda la documentación va en docstrings, no usar comentarios dentro del código
+- **Variables descriptivas:** Nombres claros que expliquen su propósito sin necesidad de comentarios
+
+### Reglas estrictas
+- **Sin emojis:** No usar emojis en código, mensajes, templates ni documentación
+- **Sin variables de una letra:** Evitar `x`, `i`, `j`, `k`, `tmp` excepto en loops muy cortos y obvios
+- **Sin nombres excesivamente largos:** Buscar equilibrio entre claridad y concisión
+
+---
+
+## Tests
+
+El proyecto incluye una suite de tests con pytest que cubre:
+- **Parser de Excel:** Funciones puras de parseo y normalización
+- **Lógica de negocio:** Reglas de negocio (RN-01 a RN-09) y validaciones
+- **Modelos:** Los 16 modelos SQLAlchemy y sus métodos `to_dict()`
+- **Rutas:** Cobertura HTTP de todas las rutas, incluidas acciones, validaciones y errores
+- **Reportes:** Generador de reportes Excel y sus rutas de generación y descarga
+- **Respaldos:** Creación, restauración y auditoría
+
+### Ejecutar tests
+
+```bash
+cd sistema_aulico
+
+# Activar entorno virtual (si no esta activo)
+venv\Scripts\activate
+
+# Instalar dependencias de desarrollo (incluye pytest)
+pip install -r requirements-dev.txt
+
+# Ejecutar todos los tests
+pytest tests/ -v
+```
+
+### Estructura de tests
+```
+tests/
+├── conftest.py                    # Fixtures compartidas (app, client, seed_data)
+├── test_parser_excel.py           # Parser de Excel y formatos
+├── test_logica.py                 # Reglas de negocio
+├── test_models.py                 # Modelos y to_dict()
+├── test_routes.py                 # Integracion de rutas
+├── test_reportes.py               # Generacion Excel
+├── test_reportes_rutas.py         # Rutas de reportes
+├── test_respaldos_rutas.py        # Rutas de respaldos
+├── test_regresiones.py            # Regresiones
+├── test_docentes.py               # Modulo de docentes
+├── test_docentes_planilla.py      # Planilla Excel de docentes
+├── test_materias.py               # Editor de materias
+├── test_materias_reasignacion.py  # Reasignacion y fusion
+├── test_aulas_combinadas.py       # Conflictos y capacidad combinada
+├── test_importacion_modalidad.py  # Importacion y confirmacion
+├── test_duplicados.py             # Resolucion de duplicados
+├── test_advertencias_disponibilidad.py # Advertencias docentes
+├── test_robustez.py               # Borrados, importacion, respaldos y CSRF
+├── test_sesiones_multiples.py     # Sesiones, frecuencias y periodos
+├── test_eventos.py                # Eventos con fecha especifica
+├── test_interfaz.py               # Formularios, menu y filtros renderizados
+├── test_endpoints.py              # Estabilidad de endpoints
+├── test_asignaciones_rutas.py     # Acciones sobre asignaciones
+├── test_calendario_api.py         # API del calendario y colores
+├── test_crud_rutas.py             # Edicion, validacion y 404
+├── test_errores.py                # Paginas de error y archivos invalidos
+├── test_app.py                    # Armado, seguridad y operacion
+├── test_salud.py                  # Endpoint /health
+├── test_cob_arranque.py           # Arranque, paths y configuracion
+├── test_cob_asignaciones_importacion.py # Asignaciones e importacion
+├── test_cob_rutas_a.py            # Aulas, locaciones, respaldos y diagnostico
+├── test_cob_rutas_b.py            # Docentes, academia y calendario
+├── test_cob_servicios.py          # Cobertura de servicios
+├── test_carreras.py               # CRUD de carreras
+├── test_importacion_bloqueo.py    # Bloqueo y archivos bloqueados
+├── test_reportes_docentes.py      # Reporte de carga docente
+├── test_filtros_asignaciones.py   # Filtros y orden
+├── test_asignaciones_masivas.py   # Operaciones masivas
+├── test_excepciones.py            # Excepciones de ocurrencias
+├── test_mejoras_aulas_ui.py       # Aulas, equipos y confirmaciones
+├── test_materias_roles.py         # Docentes y auxiliares
+├── test_carreras_materias.py      # Materias desde carreras
+├── test_periodos_nombres.py       # Nombres y tipos de periodo
+└── test_mejoras_asignaciones.py   # Mejoras de asignaciones
+```
+
+Los tests usan SQLite en memoria para ejecutarse de forma aislada y rápida, sin afectar la base de datos de desarrollo. Los archivos temporales de importación, reportes y respaldos se crean en directorios de pytest (`tmp_path`), nunca en los directorios reales del proyecto.
+
+**Total: 862 tests**
+
+La cobertura se mide con `pytest-cov` sobre `app`, `core`, `data` y `modulos`.
+La corrida completa exige un mínimo de 100 %:
+
+```powershell
+.\venv\Scripts\python.exe -m pytest tests/ -q --cov-fail-under=100
+```
+
+La cobertura actual es 100 %. Correr un archivo suelto muestra la cobertura
+de ese archivo pero no aplica el umbral.
+
+Las dependencias se auditan con `pip-audit`:
+
+```powershell
+.\venv\Scripts\pip-audit.exe -r requirements.txt --progress-spinner off
+.\venv\Scripts\pip-audit.exe -r requirements-dev.txt --progress-spinner off
+```
+
+### Prueba E2E con navegador
+
+La prueba de navegador del evento de un solo día está en
+`sistema_aulico/tests/e2e/`. Levanta un servidor temporal con una base
+temporal, ejecuta Playwright contra Microsoft Edge y apaga el servidor:
+
+```powershell
+cd sistema_aulico
+python tests\e2e\probar_evento_playwright.py
+```
+
+Requiere un Python con Playwright. Las capturas y el log quedan en
+`tests/e2e/artifacts/`, excluidos por `.gitignore`.
+
+

@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina %}
+{% block title %}Inicio{% endblock %}
+{% block content %}
+{{ encabezado_pagina("Sistema de Gestión Áulica", "UNRN - Sede Andina San Carlos de Bariloche") }}
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="num">{{ total_locaciones }}</div>
+    <div class="lbl">Locaciones registradas</div>
+  </div>
+  <div class="stat-card">
+    <div class="num">{{ total_aulas }}</div>
+    <div class="lbl">Aulas registradas</div>
+  </div>
+  <div class="stat-card">
+    <div class="num">{{ total_asignaciones }}</div>
+    <div class="lbl">Asignaciones activas</div>
+  </div>
+  <div class="stat-card stat-card-aviso">
+    <div class="num texto-aviso">{{ total_virtualizadas }}</div>
+    <div class="lbl">Clases virtualizadas</div>
+  </div>
+  <div class="stat-card {% if total_conflictos > 0 %}stat-card-error{% else %}stat-card-exito{% endif %}">
+    <div class="num {% if total_conflictos > 0 %}texto-error{% else %}texto-exito{% endif %}">{{ total_conflictos }}</div>
+    <div class="lbl">Conflictos encontrados</div>
+  </div>
+</div>
+
+<div class="rejilla-dos-columnas">
+  <div class="card">
+    <h2>Acceso rápido</h2>
+    <div class="rejilla-acciones">
+      <a href="{{ url_for('main.importar') }}"
+         class="accion-rapida accion-rapida-principal">
+        <svg class="icono" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M12 16V4"/>
+          <path d="M7 9l5-5 5 5"/>
+          <path d="M5 20h14"/>
+        </svg>
+        Importar desde Excel
+      </a>
+      <a href="{{ url_for('main.nueva_asignacion') }}" class="accion-rapida">
+        <svg class="icono" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="16" rx="2"/>
+          <path d="M16 3v4M8 3v4M3 11h18"/>
+          <path d="M12 14v5M9.5 16.5h5"/>
+        </svg>
+        Nueva asignación
+      </a>
+      <a href="{{ url_for('main.conflictos') }}"
+         class="accion-rapida accion-rapida-aviso {% if total_conflictos > 0 %}btn-conflicto-activo{% endif %}">
+        <svg class="icono" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M12 9v4M12 17h.01"/>
+          <path d="M10.3 3.9L2.2 18a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>
+        </svg>
+        Ver conflictos en horarios
+      </a>
+      <a href="{{ url_for('main.calendario') }}" class="accion-rapida">
+        <svg class="icono" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="16" rx="2"/>
+          <path d="M16 3v4M8 3v4M3 11h18"/>
+        </svg>
+        Ver calendario
+      </a>
+      <a href="{{ url_for('main.estados_aulas') }}" class="accion-rapida">
+        <svg class="icono" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M4 5h16v5H4zM4 14h16v5H4z"/>
+          <path d="M8 5v5M8 14v5"/>
+        </svg>
+        Estados de aula
+      </a>
+      <a href="{{ url_for('main.reportes') }}" class="accion-rapida">
+        <svg class="icono" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <path d="M14 2v6h6"/>
+          <path d="M8 17v-3M12 17v-6M16 17v-4"/>
+        </svg>
+        Generar reportes
+      </a>
+      <a href="{{ url_for('main.exportar_csv') }}" class="accion-rapida">
+        <svg class="icono" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M12 4v12"/>
+          <path d="M7 11l5 5 5-5"/>
+          <path d="M5 20h14"/>
+        </svg>
+        Exportar datos CSV
+      </a>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Sobre el sistema</h2>
+    <p class="texto-ayuda texto-linea separacion-superior-chica">
+      Sistema de gestión de aulas con importación automática desde Excel,
+      detección de conflictos en horarios, materias virtuales y generación de reportes.
+    </p>
+    <p class="texto-chico-medio texto-ayuda separacion-superior">
+      UNRN Sede Andina INGCOM
+    </p>
+  </div>
+</div>
+{% endblock %}

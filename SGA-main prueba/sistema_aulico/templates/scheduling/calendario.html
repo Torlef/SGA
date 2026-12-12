@@ -1,0 +1,390 @@
+{% extends "base.html" %}
+{% from "_macros.html" import selector_locacion, selector_periodo, encabezado_pagina %}
+{% block title %}Calendario{% endblock %}
+{% block content %}
+{{ encabezado_pagina('Calendario de Asignaciones') }}
+
+<form method="GET" class="filtros">
+  {{ selector_locacion(locaciones, filtroLocacion) }}
+  {{ selector_periodo(periodos, filtroPeriodo) }}
+  <div class="form-group campo-minimo">
+    <label class="toggle" title="Muestra solo clases sin aula asignada">
+      <input type="checkbox" name="sin_aula" value="1" {{ 'checked' if filtroSinAula }} data-auto-submit>
+      <span class="switch"></span>
+      <span class="toggle-text">
+        <strong>Solo sin aula</strong>
+        <small>Virtuales o sin espacio asignado</small>
+      </span>
+    </label>
+  </div>
+  <a href="{{ url_for('main.calendario') }}" class="btn btn-secondary">Limpiar</a>
+</form>
+
+<div class="barra-acciones-calendario">
+  <a href="{{ url_ics }}" class="btn btn-primary">Exportar .ics</a>
+  <button type="button" class="btn btn-secondary" data-imprimir>Imprimir</button>
+</div>
+
+<div id="alertasCalendario" class="separacion-inferior-amplia"></div>
+
+<div class="card panel-calendario">
+  <div id="calendarioSkeleton" class="calendario-skeleton" aria-hidden="true">
+    <div class="skeleton-bloque skeleton-calendario-barra"></div>
+    <div class="skeleton-calendario-grilla">
+      {% for _ in range(35) %}
+      <div class="skeleton-bloque skeleton-calendario-celda"></div>
+      {% endfor %}
+    </div>
+  </div>
+  <div id="calendario" role="region"
+       aria-label="Calendario de asignaciones"
+       data-eventos-url="{{ url_for('main.api_asignaciones_json') }}"></div>
+  <div id="calendarioCargando" class="cargando-calendario oculto"
+       role="status" aria-live="polite">
+    <span class="spinner" aria-hidden="true"></span>
+    <span>Cargando calendario...</span>
+  </div>
+</div>
+
+<div id="modalDetalle" class="modal-overlay" role="dialog"
+     aria-modal="true" aria-labelledby="detalleTitulo">
+  <div class="modal-card modal-card-calendario">
+    <div class="barra-titulo">
+      <h2 id="detalleTitulo" class="sin-margen"></h2>
+      <button type="button" data-accion="cerrarModal" class="btn-cerrar" aria-label="Cerrar">&times;</button>
+    </div>
+    <div id="modalContenido" class="modal-contenido"></div>
+    <div class="acciones separacion-superior-amplia">
+      <a id="btnEditar" href="#" class="btn btn-primary">Editar asignación</a>
+      <button type="button" data-accion="cerrarModal" class="btn btn-secondary">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<div class="leyenda-calendario">
+  <strong>Referencias:</strong>
+  <span class="badge badge-presencial">Presencial</span>
+  <span class="badge badge-virtual">Virtual</span>
+  <span class="badge badge-hibrida">Híbrida</span>
+  <span class="badge badge-grado">Grado</span>
+  <span class="badge badge-posgrado">Posgrado</span>
+  <span class="badge badge-evento">Evento</span>
+  <span class="texto-suave">Los colores se asignan automáticamente por materia o por tipo de asignación. Hacé click en un evento y usá el selector de color para personalizarlo.</span>
+</div>
+
+<script src="{{ url_for('static', filename='vendor/fullcalendar/index.global.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/fullcalendar/locales/es.global.min.js') }}"></script>
+<script>
+(function() {
+  var calendarEl = document.getElementById('calendario');
+  var alertasDiv = document.getElementById('alertasCalendario');
+  var eventosUrl = calendarEl.dataset.eventosUrl;
+  var colorUrlActual = '';
+  var calendarioCargado = false;
+  var selectorMes = null;
+  var selectorAnio = null;
+  var temporizadorCarga = null;
+  var meses = [
+    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+  ];
+
+  function esc(valor) {
+    if (valor === null || valor === undefined) return '';
+    return String(valor)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function montarSelectoresTitulo() {
+    if (selectorMes && selectorAnio) return;
+    var titulo = calendarEl.querySelector('.fc-toolbar-title');
+    if (!titulo) return;
+    titulo.classList.add('titulo-calendario-oculto');
+    var contenedor = document.createElement('div');
+    contenedor.className = 'titulo-calendario';
+    contenedor.innerHTML = '<span class="selector-titulo"><select id="calendarioMes" aria-label="Mes"></select></span><span class="selector-titulo"><select id="calendarioAnio" aria-label="Año"></select></span>';
+    titulo.parentNode.insertBefore(contenedor, titulo.nextSibling);
+    selectorMes = document.getElementById('calendarioMes');
+    selectorAnio = document.getElementById('calendarioAnio');
+    selectorMes.addEventListener('change', irAFechaSeleccionada);
+    selectorAnio.addEventListener('change', irAFechaSeleccionada);
+  }
+
+  function cargarSelectores() {
+    montarSelectoresTitulo();
+    if (!selectorMes || !selectorAnio) return;
+    if (selectorMes.options.length === 0) {
+      meses.forEach(function (mes, indice) {
+        var opcion = document.createElement('option');
+        opcion.value = String(indice);
+        opcion.textContent = mes;
+        selectorMes.appendChild(opcion);
+      });
+    }
+    var fecha = calendar.getDate();
+    var anio = fecha.getFullYear();
+    if (selectorAnio.options.length === 0) {
+      var base = new Date().getFullYear();
+      for (var i = base - 10; i <= base + 10; i++) {
+        var opcionAnio = document.createElement('option');
+        opcionAnio.value = String(i);
+        opcionAnio.textContent = String(i);
+        selectorAnio.appendChild(opcionAnio);
+      }
+    }
+    var existe = Array.prototype.some.call(
+      selectorAnio.options,
+      function (opcion) { return Number(opcion.value) === anio; }
+    );
+    if (!existe) {
+      var opcionNueva = document.createElement('option');
+      opcionNueva.value = String(anio);
+      opcionNueva.textContent = String(anio);
+      selectorAnio.appendChild(opcionNueva);
+    }
+    selectorMes.value = String(fecha.getMonth());
+    selectorAnio.value = String(anio);
+  }
+
+  function irAFechaSeleccionada() {
+    if (!selectorMes || !selectorAnio) return;
+    var mes = Number(selectorMes.value);
+    var anio = Number(selectorAnio.value);
+    if (isNaN(mes) || isNaN(anio)) return;
+    calendar.gotoDate(new Date(anio, mes, 1));
+  }
+
+  function animarVista() {
+    var harness = calendarEl.querySelector('.fc-view-harness');
+    if (!harness) return;
+    harness.classList.remove('vista-desliz');
+    void harness.offsetWidth;
+    harness.classList.add('vista-desliz');
+  }
+
+  var calendar = new FullCalendar.Calendar(calendarEl, {
+    initialView: 'dayGridMonth',
+    locale: 'es',
+    height: 'auto',
+    firstDay: 1,
+    fixedWeekCount: false,
+    navLinks: true,
+    navLinkDayClick: 'timeGridDay',
+    nowIndicator: true,
+    slotMinTime: '07:00:00',
+    slotMaxTime: '23:00:00',
+    allDaySlot: false,
+    scrollTime: '08:00:00',
+    noEventsText: 'No hay clases para los filtros seleccionados.',
+    loading: function (cargando) {
+      var indicador = document.getElementById('calendarioCargando');
+      if (!indicador) return;
+      if (cargando) {
+        if (calendarioCargado) {
+          clearTimeout(temporizadorCarga);
+          temporizadorCarga = setTimeout(function () {
+            indicador.classList.remove('oculto');
+          }, 300);
+        } else {
+          indicador.classList.remove('oculto');
+        }
+      } else {
+        clearTimeout(temporizadorCarga);
+        indicador.classList.add('oculto');
+        calendarioCargado = true;
+        var skeleton = document.getElementById('calendarioSkeleton');
+        if (skeleton) skeleton.classList.add('oculto');
+      }
+    },
+    datesSet: function() {
+      cargarSelectores();
+    },
+    viewDidMount: function() {
+      animarVista();
+    },
+    headerToolbar: {
+      left: 'prev,next today',
+      center: 'title',
+      right: 'timeGridDay,timeGridWeek,dayGridMonth,listWeek'
+    },
+    buttonText: {
+      today: 'Hoy',
+      day: 'Día',
+      week: 'Semana',
+      month: 'Mes',
+      listWeek: 'Lista'
+    },
+    events: function(info, successCallback, failureCallback) {
+      var params = new URLSearchParams();
+      {% if filtroLocacion %}
+      params.set('locacion', '{{ filtroLocacion }}');
+      {% endif %}
+      {% if filtroPeriodo %}
+      params.set('periodo', '{{ filtroPeriodo }}');
+      {% endif %}
+      {% if filtroSinAula %}
+      params.set('sin_aula', '1');
+      {% endif %}
+      
+      fetch(eventosUrl + '?' + params.toString())
+        .then(function(response) { return response.json(); })
+        .then(function(data) {
+          alertasDiv.innerHTML = '';
+          
+          if (data.errores && data.errores.length > 0) {
+            var htmlErrores = '<div class="flash error separacion-inferior-chica"><strong>Errores de datos:</strong><ul class="lista-ayuda">';
+            data.errores.forEach(function(error) {
+              htmlErrores += '<li>' + esc(error.mensaje) + '</li>';
+            });
+            htmlErrores += '</ul></div>';
+            alertasDiv.innerHTML += htmlErrores;
+          }
+          
+          if (data.conflictos && data.conflictos.length > 0) {
+            var htmlConflictos = '<div class="flash warning separacion-inferior-chica"><strong>Conflictos de horarios detectados:</strong><ul class="lista-ayuda">';
+            data.conflictos.forEach(function(conflicto) {
+              htmlConflictos += '<li>' + esc(conflicto.mensaje) + '</li>';
+            });
+            htmlConflictos += '</ul></div>';
+            alertasDiv.innerHTML += htmlConflictos;
+          }
+          
+          successCallback(data.eventos);
+          calendarioCargado = true;
+          var skeleton = document.getElementById('calendarioSkeleton');
+          if (skeleton) skeleton.classList.add('oculto');
+        })
+        .catch(function(error) { failureCallback(error); });
+    },
+    eventClassNames: function(arg) {
+      var modalidad = (arg.event.extendedProps.modalidad || 'presencial').toLowerCase();
+      return ['evento-modalidad-' + modalidad];
+    },
+    eventContent: function(arg) {
+      if (arg.view.type === 'listWeek') return;
+      var hora = arg.timeText
+        ? '<span class="fc-event-time">' + esc(arg.timeText) + '</span>'
+        : '';
+      var titulo = '<span class="fc-event-title">' + esc(arg.event.title) + '</span>';
+      return {
+        html: '<div class="evento-calendario">' + hora + titulo + '</div>'
+      };
+    },
+    eventClick: function(info) {
+      var props = info.event.extendedProps;
+      document.getElementById('detalleTitulo').textContent = props.materia;
+
+      var tipo = ['grado', 'posgrado', 'evento'].indexOf(props.tipo_uso) >= 0
+        ? props.tipo_uso
+        : 'grado';
+      var color = /^#[0-9a-fA-F]{6}$/.test(props.color || '') ? props.color : '#1976d2';
+      var idMateria = parseInt(props.idMateria, 10) || 0;
+      colorUrlActual = props.colorUrl || '';
+      var etiquetaColor = idMateria
+        ? 'Color de la materia'
+        : 'Color de la asignación';
+
+      var html = '<dl class="detalle-evento">';
+      html += '<div class="detalle-fila"><dt>Código:</dt><dd><strong>' + esc(props.codigo || '—') + '</strong></dd></div>';
+      html += '<div class="detalle-fila"><dt>Tipo:</dt><dd><span class="badge badge-' + tipo + '">' + esc(tipo.charAt(0).toUpperCase() + tipo.slice(1)) + '</span>';
+      if (props.tipoComision) html += ' <span class="texto-suave">(' + esc(props.tipoComision) + ')</span>';
+      html += '</dd></div>';
+      html += '<div class="detalle-fila"><dt>Aula:</dt><dd><strong>' + esc(props.aula) + '</strong> — ' + esc(props.locacion || '—') + '</dd></div>';
+      html += '<div class="detalle-fila"><dt>Modalidad:</dt><dd>' + esc(props.modalidad || 'presencial') + '</dd></div>';
+      if (props.dias_virtuales) {
+        var dias = {1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb', 7: 'Dom'};
+        var virtuales = String(props.dias_virtuales).split(',').map(function (dia) {
+          return dias[parseInt(dia, 10)] || dia;
+        }).join(', ');
+        html += '<div class="detalle-fila"><dt>Días virtuales:</dt><dd>' + esc(virtuales) + '</dd></div>';
+      }
+      var frecuencias = {1: 'Semanal', 2: 'Bisemanal', 3: 'Trisemanal', 4: 'Cada 4 semanas'};
+      html += '<div class="detalle-fila"><dt>Frecuencia:</dt><dd>' + esc(frecuencias[props.frecuencia_semanas] || 'Semanal') + '</dd></div>';
+      html += '<div class="detalle-fila"><dt>Horario:</dt><dd>' + esc(info.event.start.toLocaleTimeString('es-AR', {hour:'2-digit', minute:'2-digit'})) + ' – ' + esc(info.event.end.toLocaleTimeString('es-AR', {hour:'2-digit', minute:'2-digit'})) + '</dd></div>';
+      html += '<div class="detalle-fila"><dt>Docente:</dt><dd>' + esc(props.docente || '—') + '</dd></div>';
+      if (props.auxiliar) html += '<div class="detalle-fila"><dt>Auxiliar:</dt><dd>' + esc(props.auxiliar) + '</dd></div>';
+      if (props.capacidad) html += '<div class="detalle-fila"><dt>Capacidad aula:</dt><dd>' + esc(props.capacidad) + ' personas</dd></div>';
+      html += '<div class="detalle-fila"><dt>Asistentes:</dt><dd>' + esc(props.asistentes) + '</dd></div>';
+      if (props.cupo) html += '<div class="detalle-fila"><dt>Cupo:</dt><dd>' + esc(props.cupo) + '</dd></div>';
+      if (props.promociona) html += '<div class="detalle-fila"><dt>Promociona:</dt><dd>' + esc(props.promociona) + '</dd></div>';
+      if (props.prioridad_secretaria) html += '<div class="detalle-fila"><dt>Prioridad:</dt><dd><span class="badge aviso-warning">Sec. Académica</span></dd></div>';
+      html += '</dl>';
+      html += '<div class="detalle-color"><label for="colorEvento">' + etiquetaColor + '</label><input type="color" id="colorEvento" value="' + color + '" class="campo-color"><button type="button" data-accion="cambiarColor" class="btn btn-sm btn-secondary">Guardar color</button></div>';
+
+      document.getElementById('modalContenido').innerHTML = html;
+      document.getElementById('btnEditar').href = props.editUrl || '#';
+      document.getElementById('modalDetalle').classList.add('visible');
+    },
+    eventDidMount: function(info) {
+      var props = info.event.extendedProps;
+      info.el.title = [
+        props.materia,
+        'Modalidad: ' + (props.modalidad || 'presencial'),
+        'Frecuencia: ' + ({1:'Semanal',2:'Bisemanal',3:'Trisemanal',4:'Cada 4 semanas'}[props.frecuencia_semanas] || 'Semanal'),
+        'Aula: ' + (props.aula || 'Sin aula'),
+        'Horario: ' + info.event.start.toLocaleTimeString('es-AR', {hour:'2-digit', minute:'2-digit'}) + ' – ' + info.event.end.toLocaleTimeString('es-AR', {hour:'2-digit', minute:'2-digit'})
+      ].join('\n');
+    },
+    dayMaxEvents: 4,
+    moreLinkClick: 'popover',
+    moreLinkText: function (cantidad) { return '+' + cantidad + ' más'; },
+    eventDisplay: 'block',
+    slotEventOverlap: false,
+    eventMaxStack: 4,
+    displayEventTime: true,
+    displayEventEnd: true,
+    eventTimeFormat: {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }
+  });
+  
+  calendar.render();
+  montarSelectoresTitulo();
+  cargarSelectores();
+  
+  window.cerrarModal = function() {
+    document.getElementById('modalDetalle').classList.remove('visible');
+  };
+  
+  document.getElementById('modalDetalle').addEventListener('click', function(e) {
+    if (e.target === this) cerrarModal();
+  });
+  
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') cerrarModal();
+  });
+
+  window.cambiarColor = function() {
+    var colorInput = document.getElementById('colorEvento');
+    if (!colorInput || !colorUrlActual) return;
+    var nuevoColor = colorInput.value;
+    var token = document.querySelector('meta[name="csrf-token"]');
+
+    fetch(colorUrlActual, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': token ? token.content : ''
+      },
+      body: JSON.stringify({color: nuevoColor})
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (data.ok) {
+        calendar.refetchEvents();
+        mostrarAviso('Color actualizado correctamente.', 'success');
+      } else {
+        mostrarAviso('Error: ' + (data.mensaje || 'desconocido'), 'error');
+      }
+    })
+    .catch(function(err) { mostrarAviso('Error de red: ' + err, 'error'); });
+  };
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina %}
+{% block title %}Importar Excel{% endblock %}
+{% block content %}
+{{ encabezado_pagina('Importar materias desde Excel') }}
+
+<div class="card">
+  <form method="POST" enctype="multipart/form-data" id="formImportar">
+    <div class="form-group">
+      <label for="inputArchivo">Archivo Excel (.xlsx) *</label>
+      
+      <div id="dropZone" class="zona-archivo">
+        <div id="dropIcon" class="icono-archivo">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>
+        </div>
+        <div id="dropText" class="texto-archivo-titulo">
+          <strong>Arrastrá el archivo Excel acá</strong><br>
+          <span class="texto-archivo-ayuda">o hacé click para seleccionar</span>
+        </div>
+        <input type="file" name="archivo" id="inputArchivo" accept=".xlsx" required class="oculto">
+      </div>
+      
+      <div id="archivoSeleccionado" class="archivo-seleccionado oculto">
+        <span class="texto-exito texto-fuerte">[OK] </span>
+        <span id="nombreArchivo"></span>
+        <button type="button" id="btnQuitar" class="boton-quitar" aria-label="Quitar archivo">X</button>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="importar-carrera">Carrera (opcional, se detecta automáticamente del Excel)</label>
+      <select name="idCarrera" id="importar-carrera">
+        <option value="">Detectar del Excel</option>
+        {% for carrera in carreras %}
+        <option value="{{ carrera.idCarrera }}">{{ carrera.nombre }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group fila">
+      <input type="checkbox" name="noBorrar" id="noBorrar" checked class="ancho-auto">
+      <label for="noBorrar" class="sin-margen">No borrar datos existentes (importación aditiva)</label>
+    </div>
+
+    <div class="acciones separacion-superior">
+      <button type="submit" class="btn btn-primary" id="btnSubir" disabled>Subir y previsualizar</button>
+      <a href="{{ url_for('main.index') }}" class="btn btn-secondary">Cancelar</a>
+    </div>
+  </form>
+</div>
+
+<div class="card separacion-superior">
+  <h2>Instrucciones</h2>
+  <ul class="lista-ayuda texto-linea-amplia">
+    <li>El archivo debe ser formato .xlsx (Excel moderno)</li>
+    <li>El sistema detecta automáticamente la carrera y el período del encabezado</li>
+    <li>Se crearán automáticamente las locaciones, aulas y materias que no existan</li>
+    <li>Las materias virtuales se detectan si el lugar o aula contiene "Virtual"</li>
+    <li>Los datos existentes no se borran (importación aditiva)</li>
+    <li>Si el archivo está abierto en Excel, cerralo antes de subirlo: el
+      sistema avisa si el archivo está bloqueado o no se puede leer</li>
+  </ul>
+</div>
+
+<script>
+(function() {
+  var dropZone = document.getElementById('dropZone');
+  var inputArchivo = document.getElementById('inputArchivo');
+  var archivoSeleccionado = document.getElementById('archivoSeleccionado');
+  var nombreArchivo = document.getElementById('nombreArchivo');
+  var btnQuitar = document.getElementById('btnQuitar');
+  var btnSubir = document.getElementById('btnSubir');
+  var dropIcon = document.getElementById('dropIcon');
+  var dropText = document.getElementById('dropText');
+
+  dropZone.addEventListener('click', function() {
+    inputArchivo.click();
+  });
+
+  dropZone.addEventListener('dragover', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    dropZone.classList.add('arrastrando');
+    dropIcon.innerHTML = '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>';
+      });
+
+  dropZone.addEventListener('dragleave', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    dropZone.classList.remove('arrastrando');
+    dropIcon.innerHTML = '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>';
+      });
+
+  dropZone.addEventListener('drop', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    dropZone.classList.remove('arrastrando');
+    dropIcon.innerHTML = '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>';
+
+    var files = e.dataTransfer.files;
+    if (files.length > 0) {
+      var file = files[0];
+      if (file.name.endsWith('.xlsx')) {
+        inputArchivo.files = files;
+        mostrarArchivo(file.name);
+      } else {
+        mostrarAviso('El archivo debe ser formato .xlsx', 'warning');
+      }
+    }
+  });
+
+  inputArchivo.addEventListener('change', function() {
+    if (inputArchivo.files.length > 0) {
+      mostrarArchivo(inputArchivo.files[0].name);
+    }
+  });
+
+  function mostrarArchivo(nombre) {
+    nombreArchivo.textContent = nombre;
+    archivoSeleccionado.classList.remove('oculto');
+    dropZone.classList.add('oculto');
+    btnSubir.disabled = false;
+  }
+
+  btnQuitar.addEventListener('click', function() {
+    inputArchivo.value = '';
+    archivoSeleccionado.classList.add('oculto');
+    dropZone.classList.remove('oculto');
+    btnSubir.disabled = true;
+  });
+
+  var formImportar = document.getElementById('formImportar');
+  formImportar.addEventListener('submit', function() {
+    btnSubir.disabled = true;
+    btnSubir.textContent = 'Procesando...';
+  });
+})();
+</script>
+{% endblock %}

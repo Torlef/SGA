@@ -1,0 +1,360 @@
+"""Pruebas de interfaz renderizada (sin navegador)."""
+
+
+class TestFormularios:
+    """Verifica que los formularios expongan los controles esperados."""
+
+    def test_listado_materias_tiene_filtro_y_columna_anio_plan(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+
+        html = client.get("/materias").get_data(as_text=True)
+
+        assert 'name="anioPlan"' in html
+
+        assert "Año de plan" in html
+
+        assert "Año plan" in html
+
+    def test_formulario_materia_tiene_modalidad_obligatoria(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+
+        html = client.get("/materias/nueva").get_data(as_text=True)
+
+        assert 'name="modalidad"' in html
+
+        assert "Presencial" in html
+
+        assert "Virtual" in html
+
+        assert "Híbrida" in html
+
+        assert "required" in html
+
+    def test_meta_csrf_tiene_un_token_real(self, client, seed_data):
+
+        import re
+
+        html = client.get("/asignaciones/nueva").get_data(as_text=True)
+
+        coincidencia = re.search(
+            r'<meta name="csrf-token" content="([^"]+)"', html
+        )
+
+        assert coincidencia
+
+        token = coincidencia.group(1)
+
+        assert token
+
+        assert "function" not in token
+
+    def test_formulario_asignacion_tiene_evento_de_un_dia(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+
+        html = client.get("/asignaciones/nueva").get_data(as_text=True)
+
+        assert "Evento de un solo día" in html
+
+        assert 'name="evento_dia_especifico"' in html
+
+        assert 'name="fecha_evento"' in html
+
+        assert "toggleEventoUnico" in html
+
+        assert 'data-sugerencias-url="/api/sugerir_aulas"' in html
+
+    def test_formulario_asignacion_tiene_periodo_y_frecuencia(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+
+        html = client.get("/asignaciones/nueva").get_data(as_text=True)
+
+        assert 'name="idPeriodo"' in html
+
+        assert 'name="frecuencia_semanas"' in html
+
+        assert "materias-disponibles" in html
+
+        assert "autocompletarFechas" in html
+
+    def test_formulario_multiple_tiene_sesiones_dinamicas(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+
+        html = client.get("/asignaciones/nueva-multiple").get_data(as_text=True)
+
+        assert "Cargar varias sesiones" in html
+
+        assert 'name="dia_semana[]"' in html
+
+        assert 'name="modalidad[]"' in html
+
+        assert 'name="frecuencia_semanas[]"' in html
+
+        assert 'name="fecha_inicio[]"' in html
+
+        assert 'name="fecha_fin[]"' in html
+
+        assert "Agregar sesión" in html
+
+        assert "plantilla-sesion" in html
+
+    def test_pagina_periodos_tiene_fechas(self, client, seed_data):
+
+        html = client.get("/periodos").get_data(as_text=True)
+
+        assert "Nuevo período" in html
+
+        assert 'name="fecha_inicio"' in html
+
+        assert 'name="fecha_fin"' in html
+
+
+class TestFiltrosInterfaz:
+    """Verifica los filtros visibles de asignaciones y calendario."""
+
+    def test_lista_asignaciones_tiene_filtro_sin_aula(self, client, seed_data):
+
+        html = client.get("/asignaciones").get_data(as_text=True)
+
+        assert "Cargar varias sesiones" in html
+
+        assert "Solo sin aula" in html
+
+        assert 'name="sin_aula"' in html
+
+    def test_calendario_tiene_filtro_sin_aula_y_tooltip(
+        self, client, seed_data
+    ):
+
+        html = client.get("/calendario?sin_aula=1").get_data(as_text=True)
+
+        assert "Solo sin aula" in html
+
+        assert "params.set('sin_aula', '1')" in html
+
+        assert 'data-eventos-url="/api/asignaciones/json"' in html
+
+        assert "eventDidMount" in html
+
+        assert "info.el.title" in html
+
+        assert "Modalidad:" in html
+
+    def test_filtro_sin_aula_en_listado(
+        self, client, seed_data, carrera_materia_periodo, aula_con_equipamiento
+    ):
+
+        from datetime import date
+
+        from data.modelos import Asignacion, db
+
+        aula = aula_con_equipamiento["aula"]
+
+        carrera = carrera_materia_periodo["carrera"]
+
+        periodo = carrera_materia_periodo["periodo"]
+
+        base = {
+            "tipo_uso": "grado",
+            "dia_semana": 2,
+            "hora_inicio": "10:00",
+            "hora_fin": "12:00",
+            "fecha_inicio": date(2025, 8, 5),
+            "fecha_fin": date(2025, 8, 26),
+            "cantidad_asistentes": 10,
+            "idCarrera": carrera.idCarrera,
+            "idPeriodo": periodo.idPeriodo,
+        }
+
+        db.session.add(
+            Asignacion(
+                **base,
+                materia_codigo="CONAULA",
+                id_aula=aula.id_aula,
+                virtualizada=False,
+                modalidad="presencial",
+            )
+        )
+
+        db.session.add(
+            Asignacion(
+                **base,
+                materia_codigo="SINAULA",
+                id_aula=None,
+                virtualizada=True,
+                modalidad="virtual",
+            )
+        )
+
+        db.session.commit()
+
+        html = client.get("/asignaciones?sin_aula=1").get_data(as_text=True)
+
+        assert "SINAULA" in html
+
+        assert "CONAULA" not in html
+
+    def test_filtro_sin_aula_en_calendario(
+        self, client, seed_data, carrera_materia_periodo, aula_con_equipamiento
+    ):
+
+        from datetime import date
+
+        from data.modelos import Asignacion, db
+
+        aula = aula_con_equipamiento["aula"]
+
+        carrera = carrera_materia_periodo["carrera"]
+
+        periodo = carrera_materia_periodo["periodo"]
+
+        base = {
+            "tipo_uso": "grado",
+            "dia_semana": 2,
+            "hora_inicio": "10:00",
+            "hora_fin": "12:00",
+            "fecha_inicio": date(2025, 8, 5),
+            "fecha_fin": date(2025, 8, 26),
+            "cantidad_asistentes": 10,
+            "idCarrera": carrera.idCarrera,
+            "idPeriodo": periodo.idPeriodo,
+        }
+
+        db.session.add(
+            Asignacion(
+                **base,
+                materia_codigo="CONAULA",
+                id_aula=aula.id_aula,
+                virtualizada=False,
+                modalidad="presencial",
+            )
+        )
+
+        db.session.add(
+            Asignacion(
+                **base,
+                materia_codigo="SINAULA",
+                id_aula=None,
+                virtualizada=True,
+                modalidad="virtual",
+            )
+        )
+
+        db.session.commit()
+
+        data = client.get("/api/asignaciones/json?sin_aula=1").get_json()
+
+        codigos = {
+            evento["extendedProps"]["codigo"] for evento in data["eventos"]
+        }
+
+        assert codigos == {"SINAULA"}
+
+
+def test_menu_agrupa_secciones_y_muestra_carreras(client, seed_data):
+    html = client.get("/carreras").get_data(as_text=True)
+
+    assert 'id="sidebarToggle"' in html
+    assert 'class="sidebar-group' in html
+    assert "Espacios" in html
+    assert "Académico" in html
+    assert "Programación" in html
+    assert "Exportar CSV" in html
+    assert 'href="/carreras"' in html
+    assert 'class="encabezado-pagina"' in html
+
+
+def test_menu_abre_el_grupo_activo_y_muestra_logo(client, seed_data):
+    html = client.get("/locaciones").get_data(as_text=True)
+
+    assert "sidebar-group activo abierto" in html
+    assert 'aria-expanded="true"' in html
+    assert "UNRN" in html
+    assert "&copy; 2026 UNRN" in html
+    assert 'class="tabla-scroll"' in html
+
+
+def test_interfaz_ofrece_temas_claro_y_oscuro(client, seed_data):
+    html = client.get("/locaciones").get_data(as_text=True)
+
+    assert 'id="selectorTema"' in html
+    assert 'role="switch"' in html
+    assert 'aria-checked="false"' in html
+    assert "Activar tema oscuro" in html
+    assert "theme-icon-sol" in html
+    assert "theme-icon-luna" in html
+    assert "Automático" not in html
+    assert "Alto contraste" not in html
+    assert "sga-tema" in html
+
+
+def test_interfaz_accesibilidad(client, seed_data):
+    html = client.get("/locaciones").get_data(as_text=True)
+
+    assert '[data-theme="dark"]' in html
+    assert 'aria-live="polite"' in html
+    assert "prefers-reduced-motion" in html
+
+
+def test_logo_unrn_visible_en_tema_oscuro(client, seed_data):
+    html = client.get("/").get_data(as_text=True)
+
+    assert "filter: brightness(0) invert(1)" in html
+    assert "height: 50px" in html
+
+
+def test_calendario_ofrece_exportacion_ics(
+    client, seed_data, carrera_materia_periodo
+):
+    html = client.get("/calendario").get_data(as_text=True)
+
+    assert "Exportar .ics" in html
+    assert "/calendario/exportar.ics" in html
+    assert "Imprimir" in html
+    assert "--fc-page-bg-color" in html
+    assert "--fc-button-bg-color" in html
+
+
+def test_calendario_con_filtro_genera_url_ics(client, seed_data):
+    locacion = seed_data["locaciones"][0]
+    html = client.get(f"/calendario?locacion={locacion.id_locacion}").get_data(
+        as_text=True
+    )
+
+    assert f"locacion={locacion.id_locacion}" in html
+
+
+def test_pagina_ayuda_integrada(client, seed_data):
+    html = client.get("/ayuda").get_data(as_text=True)
+
+    assert "Ayuda del sistema" in html
+    assert "Inicio y panel general" in html
+    assert "Materia, asignación y eventos" in html
+    assert "Diagnóstico de datos" in html
+    assert "Importación desde Excel y planilla de docentes" in html
+    assert "Reportes y respaldos" in html
+    assert "Tema claro y oscuro" in html
+    assert "tests/fixtures/xlsx/README.md" in html
+    assert 'href="/ayuda" class="active"' in html
+
+
+def test_menu_ubica_ayuda_debajo_de_respaldos(client, seed_data):
+    html = client.get("/").get_data(as_text=True)
+
+    assert html.index(">Respaldos<") < html.index(">Ayuda<")
+
+
+def test_calendario_integra_mes_y_anio_en_el_titulo(client, seed_data):
+    html = client.get("/calendario").get_data(as_text=True)
+
+    assert "navegacion-calendario" not in html
+    assert "titulo-calendario" in html
+    assert "calendarioMes" in html
+    assert "calendarioAnio" in html
+    assert ".fc-col-header-cell:first-child" in html
+    assert "background-size: 100% 100%" in html
+    assert ".fc-daygrid-day:hover .fc-daygrid-day-frame" in html

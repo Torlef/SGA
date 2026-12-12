@@ -1,0 +1,99 @@
+{% macro selector_locacion(locaciones, seleccionada, etiqueta="Locación") %}
+<div class="form-group">
+  <label for="filtro-locacion">{{ etiqueta }}</label>
+  <select name="locacion" id="filtro-locacion" data-auto-submit>
+    <option value="">Todas</option>
+    {% for loc in locaciones %}
+    <option value="{{ loc.id_locacion }}" {{ 'selected' if seleccionada == loc.id_locacion }}>{{ loc.nombre }}</option>
+    {% endfor %}
+  </select>
+</div>
+{% endmacro %}
+
+{% macro selector_periodo(periodos, seleccionado, etiqueta="Periodo", placeholder="Todos") %}
+<div class="form-group">
+  <label for="filtro-periodo">{{ etiqueta }}</label>
+  <select name="periodo" id="filtro-periodo" data-auto-submit>
+    <option value="">{{ placeholder }}</option>
+    {% for periodo in periodos %}
+    <option value="{{ periodo.idPeriodo }}" {{ 'selected' if seleccionado == periodo.idPeriodo }}>{{ periodo.nombre }}</option>
+    {% endfor %}
+  </select>
+</div>
+{% endmacro %}
+
+{% macro controles_paginacion(pagina) %}
+{% if pagina.pages > 1 %}
+<div class="filtros filtros-centrados">
+  {% if pagina.has_prev %}
+  <a href="{{ url_pagina(pagina.prev_num) }}" class="btn btn-secondary btn-sm">Anterior</a>
+  {% endif %}
+  <span class="texto-chico-medio">Página {{ pagina.page }} de {{ pagina.pages }}</span>
+  {% if pagina.has_next %}
+  <a href="{{ url_pagina(pagina.next_num) }}" class="btn btn-secondary btn-sm">Siguiente</a>
+  {% endif %}
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro encabezado_pagina(titulo, descripcion="") %}
+<div class="encabezado-pagina">
+  <div class="encabezado-pagina-texto">
+    <h1>{{ titulo }}</h1>
+    {% if descripcion %}<p class="texto-ayuda">{{ descripcion }}</p>{% endif %}
+  </div>
+  {% if caller is defined %}
+  <div class="encabezado-pagina-acciones">{{ caller() }}</div>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro estado_vacio(titulo, descripcion="", accion_texto="", accion_url="", tipo="datos") %}
+<div class="card estado-vacio{% if tipo == 'exito' %} estado-vacio-exito{% elif tipo == 'busqueda' %} estado-vacio-busqueda{% endif %}">
+  <span class="estado-vacio-icono" aria-hidden="true">
+    {% if tipo == "exito" %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M8 12l3 3 5-6"/>
+    </svg>
+    {% elif tipo == "busqueda" %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="11" cy="11" r="7"/>
+      <path d="M20 20l-4-4"/>
+    </svg>
+    {% else %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <ellipse cx="12" cy="5.5" rx="7" ry="2.5"/>
+      <path d="M5 5.5v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-6"/>
+      <path d="M5 11.5v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-6"/>
+    </svg>
+    {% endif %}
+  </span>
+  <p class="estado-vacio-titulo">{{ titulo }}</p>
+  {% if descripcion %}<p class="estado-vacio-texto">{{ descripcion }}</p>{% endif %}
+  {% if accion_texto and accion_url %}
+  <a href="{{ accion_url }}" class="btn btn-primary">{{ accion_texto }}</a>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro resumen_errores(errores) %}
+{% if errores %}
+<div class="resumen-errores" role="alert">
+  <strong>Revisá los datos marcados.</strong>
+  <ul>
+    {% for mensaje in errores %}
+    <li>{{ mensaje }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro error_campo(errores, nombre) %}
+{% if errores and errores.get(nombre) %}
+<p class="campo-error" id="error-{{ nombre|replace('[]', '')|replace('_', '-') }}">
+  {{ errores[nombre] }}
+</p>
+{% endif %}
+{% endmacro %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina %}
+{% block title %}{{ 'Editar' if carrera else 'Nueva' }} Carrera{% endblock %}
+{% block content %}
+{{ encabezado_pagina(('Editar' if carrera else 'Nueva') ~ ' Carrera') }}
+
+<div class="card card-formulario">
+  <form method="POST">
+    <div class="form-group">
+      <label for="carrera-nombre">Nombre *</label>
+      <input type="text" name="nombre" id="carrera-nombre" required maxlength="150"
+             value="{{ datos.nombre or '' }}"
+             placeholder="Ejemplo: Ingeniería en Computación">
+    </div>
+    <div class="form-group">
+      <label for="carrera-codigo">Código</label>
+      <input type="text" name="codigo" id="carrera-codigo" maxlength="50"
+             value="{{ datos.codigo or '' }}"
+             placeholder="Ejemplo: IC">
+      <small class="texto-suave">Opcional. Se usa para identificar la carrera en la importación.</small>
+    </div>
+
+    <div class="form-group">
+      <label>Materias de la carrera</label>
+      <div class="check-list">
+        {% for materia in materias %}
+        <label>
+          <input type="checkbox" name="materias" value="{{ materia.idMateria }}"
+                 {{ 'checked' if carrera and materia.idCarrera == carrera.idCarrera }}>
+          {{ materia.codigoSiu or 'S/C' }} - {{ materia.nombre }}{% if materia.carrera %} ({{ materia.carrera.nombre }}){% endif %}
+        </label>
+        {% endfor %}
+      </div>
+      <small class="texto-suave">
+        Las materias seleccionadas se mueven a esta carrera. Las que ya
+        pertenecían y se desmarquen pasan a "Sin carrera".
+      </small>
+    </div>
+
+    <div class="acciones">
+      <button type="submit" class="btn btn-primary">
+        {{ 'Guardar cambios' if carrera else 'Crear carrera' }}
+      </button>
+      <a href="{{ url_for('main.carreras') }}" class="btn btn-secondary">Cancelar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

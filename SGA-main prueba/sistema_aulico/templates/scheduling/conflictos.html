@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% from "_macros.html" import selector_periodo, encabezado_pagina, estado_vacio %}
+{% block title %}Conflictos en Horarios{% endblock %}
+{% block content %}
+{{ encabezado_pagina('Conflictos en Horarios') }}
+
+<form method="GET" class="filtros">
+  {{ selector_periodo(periodos, filtroPeriodo) }}
+  <a href="{{ url_for('main.conflictos') }}" class="btn btn-secondary">Limpiar</a>
+</form>
+
+{% if advertencias_disponibilidad %}
+<div class="card borde-warning separacion-inferior-amplia">
+  <h2 class="texto-aviso">Clases fuera de la disponibilidad docente: {{ advertencias_disponibilidad|length }}</h2>
+  <p class="texto-ayuda separacion-superior-chica">
+    No bloquean el sistema. Sirven para revisar asignaciones ya cargadas: podés
+    mover el horario o actualizar la disponibilidad del docente.
+  </p>
+  <div class="tabla-scroll separacion-superior">
+    <table>
+    <thead>
+      <tr><th>Docente</th><th>Materia</th><th>Día</th><th>Horario</th><th>Detalle</th><th>Acción</th></tr>
+    </thead>
+    <tbody>
+      {% for advertencia in advertencias_disponibilidad %}
+      <tr>
+        <td>{{ advertencia.docente.nombre if advertencia.docente else '—' }}</td>
+        <td>{{ advertencia.asignacion.materia_codigo or advertencia.asignacion.evento_codigo or '—' }}</td>
+        <td>{{ dias[advertencia.asignacion.dia_semana] }}</td>
+        <td>{{ advertencia.asignacion.hora_inicio }} - {{ advertencia.asignacion.hora_fin }}</td>
+        <td><small>{{ advertencia.mensaje }}</small></td>
+        <td>
+          <a class="btn btn-secondary btn-sm"
+             href="{{ url_for('main.editar_asignacion', id=advertencia.asignacion.id_asignacion) }}">Editar</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endif %}
+
+{% if conflictos %}
+<div class="card borde-error separacion-inferior-amplia">
+  <h2 class="texto-error">Se encontraron {{ conflictos|length }} conflicto(s)</h2>
+</div>
+
+{% for conflicto in conflictos %}
+<div class="card separacion-inferior">
+  {% if conflicto.tipo == 'docente' %}
+  <h2 class="texto-error">Docente: {{ conflicto.docente.nombre if conflicto.docente else 'Sin nombre' }} - {{ dias[conflicto.dia] }}</h2>
+  <p class="texto-ayuda separacion-superior-negativa">Conflicto de horario del docente. Mové el horario de una de las dos clases.</p>
+  {% else %}
+  <h2 class="texto-error">{{ conflicto.aula.nombre }} - {{ dias[conflicto.dia] }}</h2>
+  {% endif %}
+
+  <div class="rejilla-conflicto">
+    <div class="aviso-error">
+      <strong>{{ conflicto.asignacionA.materia_codigo or 'Sin código' }}</strong><br>
+      <small>{{ conflicto.asignacionA.hora_inicio }} - {{ conflicto.asignacionA.hora_fin }}</small><br>
+      <small class="texto-suave">{{ conflicto.asignacionA.fecha_inicio }} a {{ conflicto.asignacionA.fecha_fin }}</small><br>
+      <small class="texto-suave">{{ conflicto.asignacionA.docente.nombre if conflicto.asignacionA.docente else (conflicto.asignacionA.docente_responsable or 'Sin docente') }}</small>
+      {% if conflicto.tipo != 'docente' %}
+      <form method="POST" action="{{ url_for('main.reasignar', id=conflicto.asignacionA.id_asignacion) }}" class="separacion-superior-chica">
+        <select name="id_aula_nueva" class="ayuda-compacta">
+          <option value="">Elegir aula alternativa...</option>
+          {% for alt in alternativas[conflicto.asignacionA.id_asignacion] %}
+          <option value="{{ alt.id_aula }}">{{ alt.nombre }} - {{ alt.locacion_nombre }} (cap. {{ alt.capacidad }})</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-primary separacion-izquierda">Reasignar</button>
+      </form>
+      {% endif %}
+      <form method="POST" action="{{ url_for('main.mover_horario', id=conflicto.asignacionA.id_asignacion) }}" class="separacion-superior-minima">
+        <select name="horario" class="ayuda-compacta">
+          <option value="">Elegir horario alternativo...</option>
+          {% for h in horarios[conflicto.asignacionA.id_asignacion] %}
+          <option value="{{ h.hora_inicio }}|{{ h.hora_fin }}">{{ h.hora_inicio }} - {{ h.hora_fin }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-secondary separacion-izquierda">Mover horario</button>
+      </form>
+    </div>
+
+    <div class="texto-centrado padding-superior-amplia">
+      <strong class="texto-error texto-grande">VS</strong>
+    </div>
+
+    <div class="aviso-error">
+      <strong>{{ conflicto.asignacionB.materia_codigo or 'Sin código' }}</strong><br>
+      <small>{{ conflicto.asignacionB.hora_inicio }} - {{ conflicto.asignacionB.hora_fin }}</small><br>
+      <small class="texto-suave">{{ conflicto.asignacionB.fecha_inicio }} a {{ conflicto.asignacionB.fecha_fin }}</small><br>
+      <small class="texto-suave">{{ conflicto.asignacionB.docente.nombre if conflicto.asignacionB.docente else (conflicto.asignacionB.docente_responsable or 'Sin docente') }}</small>
+      {% if conflicto.tipo != 'docente' %}
+      <form method="POST" action="{{ url_for('main.reasignar', id=conflicto.asignacionB.id_asignacion) }}" class="separacion-superior-chica">
+        <select name="id_aula_nueva" class="ayuda-compacta">
+          <option value="">Elegir aula alternativa...</option>
+          {% for alt in alternativas[conflicto.asignacionB.id_asignacion] %}
+          <option value="{{ alt.id_aula }}">{{ alt.nombre }} - {{ alt.locacion_nombre }} (cap. {{ alt.capacidad }})</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-primary separacion-izquierda">Reasignar</button>
+      </form>
+      {% endif %}
+      <form method="POST" action="{{ url_for('main.mover_horario', id=conflicto.asignacionB.id_asignacion) }}" class="separacion-superior-minima">
+        <select name="horario" class="ayuda-compacta">
+          <option value="">Elegir horario alternativo...</option>
+          {% for h in horarios[conflicto.asignacionB.id_asignacion] %}
+          <option value="{{ h.hora_inicio }}|{{ h.hora_fin }}">{{ h.hora_inicio }} - {{ h.hora_fin }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-secondary separacion-izquierda">Mover horario</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endfor %}
+
+{% else %}
+{{ estado_vacio(
+  "No hay choques de horario" ~ (" en el período seleccionado" if filtroPeriodo else ""),
+  "Las asignaciones del período no se superponen en aula, docente ni horario.",
+  tipo="exito"
+) }}
+{% endif %}
+{% endblock %}

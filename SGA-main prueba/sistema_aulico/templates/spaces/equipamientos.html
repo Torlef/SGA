@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_macros.html" import encabezado_pagina, estado_vacio %}
+{% block title %}Equipamientos{% endblock %}
+{% block content %}
+{% set dir_id = 'desc' if filtro_orden == 'id' and filtro_dir == 'asc' else 'asc' %}
+{% set dir_nombre = 'desc' if filtro_orden == 'nombre' and filtro_dir == 'asc' else 'asc' %}
+{{ encabezado_pagina("Catálogo de Equipamientos") }}
+
+<div class="rejilla-equipamientos">
+  <div class="card">
+    <h2>Agregar equipamiento</h2>
+    <form method="POST" action="{{ url_for('main.nuevo_equipamiento') }}" class="separacion-superior">
+      <div class="form-group">
+        <label>Nombre *</label>
+        <input type="text" name="nombre" required placeholder="Ej: Proyector, PC, Pizarrón">
+      </div>
+      <button type="submit" class="btn btn-primary">Agregar</button>
+    </form>
+  </div>
+
+  <div>
+    {% if equipamientos %}
+    <div class="tabla-scroll">
+      <table>
+      <thead>
+        <tr>
+          <th>
+            <a href="{{ url_for('main.equipamientos', orden='id', dir=dir_id) }}">
+              #{% if filtro_orden == 'id' %} {{ '↑' if filtro_dir == 'asc' else '↓' }}{% endif %}
+            </a>
+          </th>
+          <th>
+            <a href="{{ url_for('main.equipamientos', orden='nombre', dir=dir_nombre) }}">
+              Nombre{% if filtro_orden == 'nombre' %} {{ '↑' if filtro_dir == 'asc' else '↓' }}{% endif %}
+            </a>
+          </th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for eq in equipamientos %}
+        <tr>
+          <td>{{ eq.id_equipamiento }}</td>
+          <td>{{ eq.nombre }}</td>
+          <td>
+            <form method="POST" action="{{ url_for('main.eliminar_equipamiento', id=eq.id_equipamiento) }}" data-confirm="¿Eliminar {{ eq.nombre }}?" class="en-linea">
+              <button class="btn btn-danger btn-sm">Eliminar</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+    {{ estado_vacio(
+      "No hay equipamientos registrados",
+      "Agregá proyectores, computadoras u otros recursos para asignarlos a las aulas."
+    ) }}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
