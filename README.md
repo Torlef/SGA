@@ -177,7 +177,7 @@ sistema_aulico/
 - **Carrera seleccionable al importar:** Usar la detectada, elegir una existente o "Sin carrera / Sin asignar"
 - **Cache del dashboard:** El conteo de conflictos se reutiliza 60 segundos y se invalida al guardar cambios
 - **Deteccion de conflictos:** Panel con conflictos en horarios y alternativas de reubicacion
-- **Dashboard con estadísticas:** Incluye contador de conflictos encontrados
+- **Dashboard con estadísticas:** tarjetas de locaciones, aulas, asignaciones, clases virtualizadas y conflictos que abren la sección correspondiente, con acceso a la guía de uso
 - **Materias virtuales:** Sin aula fisica, con link manual de Zoom/Meet
 - **Reportes Excel:** Generacion con hojas por cuatrimestre+locacion
 - **Validaciones automaticas:** Superposicion horaria, horario de locacion, capacidad, equipamiento duplicado

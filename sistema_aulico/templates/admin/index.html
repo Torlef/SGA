@@ -5,26 +5,28 @@
 {{ encabezado_pagina("Sistema de Gestión Áulica", "UNRN - Sede Andina San Carlos de Bariloche") }}
 
 <div class="stats-grid">
-  <div class="stat-card">
+  <a class="stat-card" href="{{ url_for('main.locaciones') }}">
     <div class="num">{{ total_locaciones }}</div>
     <div class="lbl">Locaciones registradas</div>
-  </div>
-  <div class="stat-card">
+  </a>
+  <a class="stat-card" href="{{ url_for('main.aulas') }}">
     <div class="num">{{ total_aulas }}</div>
     <div class="lbl">Aulas registradas</div>
-  </div>
-  <div class="stat-card">
+  </a>
+  <a class="stat-card" href="{{ url_for('main.asignaciones') }}">
     <div class="num">{{ total_asignaciones }}</div>
     <div class="lbl">Asignaciones activas</div>
-  </div>
-  <div class="stat-card stat-card-aviso">
+  </a>
+  <a class="stat-card stat-card-aviso"
+     href="{{ url_for('main.asignaciones', modalidad='virtual') }}">
     <div class="num texto-aviso">{{ total_virtualizadas }}</div>
     <div class="lbl">Clases virtualizadas</div>
-  </div>
-  <div class="stat-card {% if total_conflictos > 0 %}stat-card-error{% else %}stat-card-exito{% endif %}">
+  </a>
+  <a class="stat-card {% if total_conflictos > 0 %}stat-card-error{% else %}stat-card-exito{% endif %}"
+     href="{{ url_for('main.conflictos') }}">
     <div class="num {% if total_conflictos > 0 %}texto-error{% else %}texto-exito{% endif %}">{{ total_conflictos }}</div>
     <div class="lbl">Conflictos encontrados</div>
-  </div>
+  </a>
 </div>
 
 <div class="rejilla-dos-columnas">
@@ -98,12 +100,18 @@
   <div class="card">
     <h2>Sobre el sistema</h2>
     <p class="texto-ayuda texto-linea separacion-superior-chica">
-      Sistema de gestión de aulas con importación automática desde Excel,
-      detección de conflictos en horarios, materias virtuales y generación de reportes.
+      Sistema de gestión áulica que integra la programación académica desde
+      Excel: importa materias, comisiones, docentes, aulas y horarios; valida
+      conflictos de aula y de docente; administra clases presenciales, virtuales
+      e híbridas; y genera reportes institucionales, exportaciones y calendario.
     </p>
     <p class="texto-chico-medio texto-ayuda separacion-superior">
-      UNRN Sede Andina INGCOM
+      UNRN Sede Andina · Ingeniería en Computación
     </p>
+    <a href="{{ url_for('main.ayuda') }}"
+       class="btn btn-secondary btn-sm separacion-superior-chica">
+      Abrir guía de uso
+    </a>
   </div>
 </div>
 {% endblock %}

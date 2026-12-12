@@ -186,7 +186,7 @@
       <th>Docente</th>
       <th>Día y Horario</th>
       <th>Asistentes</th>
-      <th>Estado</th>
+      <th class="col-estado">Estado</th>
       <th>Acciones</th>
     </tr>
   </thead>
@@ -232,7 +232,7 @@
         {% endif %}
       </td>
       <td>{{ a.cantidad_asistentes }}</td>
-      <td>
+      <td class="col-estado">
         {% if a.modalidad == 'hibrida' %}
           <span class="badge badge-hibrida">Híbrida</span>
           {% if a.dias_virtuales %}
