@@ -393,3 +393,29 @@ def test_sesiones_rechaza_dia_no_numerico(
     assert response.status_code == 200
     assert "Sesión 1" in response.get_data(as_text=True)
     assert Asignacion.query.count() == 0
+
+
+def test_materia_inexistente_no_rompe_el_lote(
+    client, seed_data, carrera_materia_periodo
+):
+    periodo = carrera_materia_periodo["periodo"]
+    datos = _payload_sesiones(
+        None,
+        periodo,
+        [
+            {
+                "dia": 1,
+                "inicio": "10:00",
+                "fin": "12:00",
+                "modalidad": "virtual",
+                "desde": "2025-08-04",
+                "hasta": "2025-11-24",
+            }
+        ],
+        materia="NOEXISTE",
+    )
+
+    response = client.post("/asignaciones/nueva-multiple", data=datos)
+
+    assert response.status_code == 200
+    assert Asignacion.query.count() == 0

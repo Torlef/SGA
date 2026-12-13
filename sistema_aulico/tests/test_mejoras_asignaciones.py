@@ -1,6 +1,10 @@
 """Tests de mejoras del formulario de asignaciones."""
 
 from data.modelos import Asignacion, Docente, Periodo, db
+from modulos.programacion.asignaciones import (
+    _dias_virtuales_formulario,
+    _errores_par_sesiones,
+)
 
 
 def _crear_docentes():
@@ -518,3 +522,26 @@ def test_editar_asignacion_agrega_dia_adicional(client, asignacion_ejemplo):
     assert Asignacion.query.count() == 2
     extra = Asignacion.query.filter_by(dia_semana=2).one()
     assert extra.hora_inicio == "14:00"
+
+
+def test_dias_virtuales_fuera_de_rango_se_ignoran(app):
+    datos = {"dias_virtuales": ["0", "8", "3"]}
+
+    with app.test_request_context("/", method="POST", data=datos):
+        resultado = _dias_virtuales_formulario("hibrida")
+
+    assert resultado == "3"
+
+
+def test_sesiones_superpuestas_en_aulas_distintas_no_chocan():
+    primera = {
+        "dia_semana": 1,
+        "hora_inicio": "10:00",
+        "hora_fin": "12:00",
+        "modalidad": "presencial",
+        "id_aula": 1,
+        "id_docente": None,
+    }
+    segunda = {**primera, "id_aula": 2}
+
+    assert _errores_par_sesiones(primera, segunda) == []

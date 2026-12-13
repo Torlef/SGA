@@ -64,6 +64,19 @@ def test_eliminar_locacion_muestra_alcance_y_exige_confirmacion(
     _assert_locacion_eliminada(locacion, aula, asignacion_ejemplo)
 
 
+def test_eliminar_locacion_sin_aulas(client, seed_data):
+    locacion = seed_data["locaciones"][1]
+
+    assert Aula.query.filter_by(id_locacion=locacion.id_locacion).count() == 0
+    response = client.post(
+        f"/locaciones/{locacion.id_locacion}/eliminar",
+        data={"confirmar": "si"},
+    )
+
+    assert response.status_code == 302
+    assert db.session.get(Locacion, locacion.id_locacion) is None
+
+
 def test_preview_locacion_incluye_docentes_con_aulas_preferidas(
     client, seed_data, aula_con_equipamiento
 ):

@@ -19,7 +19,9 @@ def main() -> None:
     import app as app_module
     from modulos.programacion import importacion
 
-    directorio = tempfile.mkdtemp(prefix="sga_e2e_")
+    directorio = os.environ.get("SGA_E2E_DIR")
+    if not directorio:
+        directorio = tempfile.mkdtemp(prefix="sga_e2e_")
     app_module.get_data_path = lambda: directorio
     importacion.get_data_path = lambda: directorio
 

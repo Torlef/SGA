@@ -195,7 +195,9 @@ def test_ordenes_validos_responden(client, app, carrera_materia_periodo):
 
     for orden in ("dia", "docente", "aula", "carrera", "desconocido"):
         response = client.get(f"/asignaciones?orden={orden}&sin_aula=1")
+        html = response.get_data(as_text=True)
         assert response.status_code == 200
+        assert "AAA" in html
 
 
 def test_paginacion_conserva_filtros(client, app, carrera_materia_periodo):
@@ -216,8 +218,10 @@ def test_filtro_por_periodo_inexistente_no_rompe(
     _preparar(app, carrera_materia_periodo)
 
     response = client.get("/asignaciones?periodo=9999")
+    html = response.get_data(as_text=True)
 
     assert response.status_code == 200
+    assert "AAA" not in html
 
 
 def test_periodo_adicional_no_afecta_otros(
@@ -228,6 +232,10 @@ def test_periodo_adicional_no_afecta_otros(
     db.session.add(otro)
     db.session.commit()
 
-    response = client.get("/asignaciones?periodo=9999")
+    html = client.get(f"/asignaciones?periodo={otro.idPeriodo}").get_data(
+        as_text=True
+    )
 
-    assert response.status_code == 200
+    assert "AAA" not in html
+    assert "BBB" not in html
+    assert "CCC" not in html

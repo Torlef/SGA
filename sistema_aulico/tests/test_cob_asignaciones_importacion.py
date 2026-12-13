@@ -108,8 +108,10 @@ def test_filtros_de_asignaciones(client, asignacion_ejemplo):
             "q": "Test",
         },
     )
+    html = response.get_data(as_text=True)
 
     assert response.status_code == 200
+    assert "Test" in html
 
 
 def test_errores_datos_asignacion_cantidad_excesiva():

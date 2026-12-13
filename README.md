@@ -311,13 +311,19 @@ El ejecutable se genera en `sistema_aulico/dist/SGA/`.
 
 ## Tests
 
-El proyecto incluye una suite de tests con pytest que cubre:
-- **Parser de Excel:** Funciones puras de parseo y normalización
-- **Lógica de negocio:** Reglas de negocio (RN-01 a RN-09) y validaciones
-- **Modelos:** Los 17 modelos SQLAlchemy y sus métodos `to_dict()`
-- **Rutas:** Cobertura HTTP de todas las rutas, incluidas acciones, validaciones y errores
-- **Reportes:** Generador de reportes Excel y sus rutas de generación y descarga
-- **Respaldos:** Creación, restauración y auditoría
+La suite incluye pruebas unitarias, de rutas, de servicios, de plantillas y
+de extremo a extremo. Cubre:
+
+- **Parser de Excel:** funciones puras de parseo y normalización.
+- **Lógica de negocio:** reglas RN-01 a RN-09, disponibilidad y validaciones.
+- **Modelos:** los 17 modelos SQLAlchemy y sus métodos `to_dict()`.
+- **Rutas:** cobertura HTTP de todas las rutas, incluidas acciones,
+  validaciones y errores.
+- **Plantillas:** compilación, render real, cruce con `render_template` y
+  ausencia de recursos externos.
+- **Reportes y respaldos:** generación, descarga, creación y restauración.
+- **E2E:** importación completa, conflicto RN-01 y navegación con navegador
+  real.
 
 ### Ejecutar tests
 
@@ -327,48 +333,59 @@ cd sistema_aulico
 # Activar entorno virtual (si no esta activo)
 venv\Scripts\activate
 
-# Instalar dependencias de desarrollo (incluye pytest)
+# Instalar dependencias de desarrollo (incluye pytest, Playwright y mutmut)
 pip install -r requirements-dev.txt
 
-# Ejecutar todos los tests
-pytest tests/ -v
+# Suite principal (excluye los E2E por marcador)
+pytest tests/ -q
+
+# E2E con el Edge del sistema, headless
+pytest -m e2e -o addopts="" -q
+
+# Mutación curada de reglas y parser
+python herramientas/mutacion.py
+
+# Verificación contra la línea base de cobertura
+python herramientas/verificar_objetivo.py --md COBERTURA_OBJETIVO.local.md
 ```
 
 ### Estructura de tests
-```
+
+```text
 tests/
-├── conftest.py                    # Fixtures compartidas (app, client, seed_data)
+├── conftest.py                    # Fixtures compartidas y registro de plantillas
+├── test_plantillas.py             # Smoke tests de Jinja y recursos externos
 ├── test_parser_excel.py           # Parser de Excel y formatos
 ├── test_logica.py                 # Reglas de negocio
 ├── test_models.py                 # Modelos y to_dict()
-├── test_routes.py                 # Integracion de rutas
-├── test_reportes.py               # Generacion Excel
+├── test_routes.py                 # Integración de rutas
+├── test_reportes.py               # Generación Excel
 ├── test_reportes_rutas.py         # Rutas de reportes
 ├── test_respaldos_rutas.py        # Rutas de respaldos
 ├── test_regresiones.py            # Regresiones
-├── test_docentes.py               # Modulo de docentes
+├── test_docentes.py               # Módulo de docentes
 ├── test_docentes_planilla.py      # Planilla Excel de docentes
 ├── test_materias.py               # Editor de materias
-├── test_materias_reasignacion.py  # Reasignacion y fusion
+├── test_materias_reasignacion.py  # Reasignación y fusión
 ├── test_aulas_combinadas.py       # Conflictos y capacidad combinada
-├── test_importacion_modalidad.py  # Importacion y confirmacion
-├── test_duplicados.py             # Resolucion de duplicados
+├── test_importacion_modalidad.py  # Importación y confirmación
+├── test_duplicados.py             # Resolución de duplicados
 ├── test_advertencias_disponibilidad.py # Advertencias docentes
-├── test_robustez.py               # Borrados, importacion, respaldos y CSRF
-├── test_sesiones_multiples.py     # Sesiones, frecuencias y periodos
+├── test_robustez.py               # Borrados, importación, respaldos y CSRF
+├── test_sesiones_multiples.py     # Sesiones, frecuencias y períodos
 ├── test_validacion_entradas.py    # Horas, fechas y entradas mal formadas
-├── test_eventos.py                # Eventos con fecha especifica
-├── test_interfaz.py               # Formularios, menu y filtros renderizados
+├── test_eventos.py                # Eventos con fecha específica
+├── test_interfaz.py               # Formularios, menú y filtros renderizados
 ├── test_endpoints.py              # Estabilidad de endpoints
 ├── test_asignaciones_rutas.py     # Acciones sobre asignaciones
 ├── test_calendario_api.py         # API del calendario y colores
-├── test_crud_rutas.py             # Edicion, validacion y 404
-├── test_errores.py                # Paginas de error y archivos invalidos
-├── test_app.py                    # Armado, seguridad y operacion
+├── test_crud_rutas.py             # Edición, validación y 404
+├── test_errores.py                # Páginas de error y archivos inválidos
+├── test_app.py                    # Armado, seguridad y operación
 ├── test_salud.py                  # Endpoint /health
-├── test_cob_arranque.py           # Arranque, paths y configuracion
-├── test_cob_asignaciones_importacion.py # Asignaciones e importacion
-├── test_cob_rutas_a.py            # Aulas, locaciones, respaldos y diagnostico
+├── test_cob_arranque.py           # Arranque, paths y configuración
+├── test_cob_asignaciones_importacion.py # Asignaciones e importación
+├── test_cob_rutas_a.py            # Aulas, locaciones, respaldos y diagnóstico
 ├── test_cob_rutas_b.py            # Docentes, academia y calendario
 ├── test_cob_servicios.py          # Cobertura de servicios
 ├── test_carreras.py               # CRUD de carreras
@@ -380,43 +397,84 @@ tests/
 ├── test_mejoras_aulas_ui.py       # Aulas, equipos y confirmaciones
 ├── test_materias_roles.py         # Docentes y auxiliares
 ├── test_carreras_materias.py      # Materias desde carreras
-├── test_periodos_nombres.py       # Nombres y tipos de periodo
-└── test_mejoras_asignaciones.py   # Mejoras de asignaciones
+├── test_periodos_nombres.py       # Nombres y tipos de período
+├── test_mejoras_asignaciones.py   # Mejoras de asignaciones
+└── e2e/                           # Playwright y servidor temporal
+    ├── soporte.py                 # Helpers de servidor y navegador
+    ├── conftest.py                # Fixtures de sesión y página
+    ├── servidor_temporal.py       # Servidor con base temporal
+    ├── test_importacion_e2e.py    # Importar, confirmar, calendario y reporte
+    ├── test_conflicto_e2e.py      # RN-01 visible en pantalla
+    └── test_navegacion_e2e.py     # Rutas, consola limpia y sin desborde
 ```
 
-Los tests usan SQLite en memoria para ejecutarse de forma aislada y rápida, sin afectar la base de datos de desarrollo. Los archivos temporales de importación, reportes y respaldos se crean en directorios de pytest (`tmp_path`), nunca en los directorios reales del proyecto.
+Los tests usan SQLite en memoria para ejecutarse de forma aislada y rápida.
+Los archivos temporales de importación, reportes y respaldos se crean en
+directorios de pytest (`tmp_path`), nunca en los directorios reales del
+proyecto.
 
-**Total: 1016 tests**
+**Total: 1062 tests.**
 
-La cobertura se mide con `pytest-cov` sobre `app`, `core`, `data` y `modulos`.
-La corrida completa exige un mínimo de 100 %:
+### Cobertura y ramas
+
+La cobertura se mide con `pytest-cov` sobre `app`, `core`, `data` y `modulos`,
+con sentencias y ramas. La corrida completa exige 100 %:
 
 ```powershell
-.\venv\Scripts\python.exe -m pytest tests/ -q --cov-fail-under=100
+.\venv\Scripts\python.exe -m pytest tests/ -q --cov-branch --cov-fail-under=100
 ```
 
-La cobertura actual es 100 %. Correr un archivo suelto muestra la cobertura
-de ese archivo pero no aplica el umbral.
+La línea base y la autoverificación quedan en
+`COBERTURA_OBJETIVO.local.md`, que no se versiona. El script
+`herramientas/verificar_objetivo.py` corre la suite con ramas, ejecuta Ruff,
+Black, complejidad, nombres y dependencias, reescribe el bloque `AUTO` y sale
+con código 1 si detecta una regresión. Nunca actualiza la línea base.
 
-Las dependencias se auditan con `pip-audit`:
+### Plantillas
 
-```powershell
-.\venv\Scripts\pip-audit.exe -r requirements.txt --progress-spinner off
-.\venv\Scripts\pip-audit.exe -r requirements-dev.txt --progress-spinner off
-```
+`tests/test_plantillas.py` compila las 35 plantillas, registra con la señal
+`template_rendered` las que renderiza la suite, cruza los literales de
+`render_template("...")` contra el sistema de archivos con `ast`, verifica que
+no queden `{{ }}` sin resolver y que no haya recursos externos en `src`,
+`href` ni CSS. `StrictUndefined` se activa solo dentro del test y se restaura.
 
-### Prueba E2E con navegador
+### E2E con navegador
 
-La prueba de navegador del evento de un solo día está en
-`sistema_aulico/tests/e2e/`. Levanta un servidor temporal con una base
-temporal, ejecuta Playwright contra Microsoft Edge y apaga el servidor:
+Los tres flujos usan el Edge del sistema (`channel="msedge"`, headless), no
+descargan navegadores y comparten el arranque del servidor en
+`tests/e2e/soporte.py`:
 
-```powershell
-cd sistema_aulico
-python tests\e2e\probar_evento_playwright.py
-```
+1. importación completa: Excel, preview, confirmación, listado, calendario y
+   descarga del reporte XLSX;
+2. conflicto RN-01: la segunda asignación superpuesta se bloquea y el mensaje
+   aparece en pantalla;
+3. navegación: ocho rutas, cero errores de consola y sin desborde horizontal
+   a 1024 px.
 
-Requiere un Python con Playwright. Las capturas y el log quedan en
-`tests/e2e/artifacts/`, excluidos por `.gitignore`.
+Los E2E se excluyen por defecto con `-m 'not e2e'` para que la suite principal
+siga siendo rápida. Las capturas y los logs quedan en `tests/e2e/artifacts/`,
+excluidos por `.gitignore`.
+
+### Mutación
+
+`herramientas/mutacion.py` aplica 36 mutantes curados sobre `reglas/` y
+`parser_excel_valores.py`, corre las pruebas dirigidas en una copia temporal y
+reporta muertos y vivos. El objetivo es 90 %; la corrida de cierre alcanza
+100 %. La corrida completa de `mutmut` sobre todo `reglas/` no se usa como
+criterio porque los dos archivos de prueba dirigidos no cubren todas las
+funciones y el tiempo de ejecución deja de ser razonable.
+
+### Política de pruebas
+
+- Las pruebas nuevas se agregan al archivo del dominio que corresponde; no se
+  crean archivos por métrica. Los `test_cob_*` existentes quedan como suites
+  de regresión de cobertura y no reciben casos nuevos.
+- Los tests de rutas usan `client`; los de servicios usan `app` cuando
+  necesitan contexto de base.
+- No se agregan `skip` ni `xfail` permanentes. Los `skipif` solo se usan para
+  diferencias reales de plataforma.
+- Un test que mockea una función interna debe nombrar la capa que prueba
+  (ruta o servicio) y no la función mockeada como si fuera el sujeto.
+
 
 

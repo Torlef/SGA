@@ -14,53 +14,14 @@ Variables opcionales:
 
 import os
 import re
-import socket
-import subprocess
-import time
-import urllib.request
 from datetime import date
 from pathlib import Path
 from typing import Any
 
-RAIZ = Path(__file__).resolve().parents[2]
+import soporte
+
 ARTEFACTOS = Path(__file__).resolve().parent / "artifacts"
 SERVIDOR = Path(__file__).resolve().parent / "servidor_temporal.py"
-
-
-def _python_sga() -> str:
-    """Obtiene el Python del entorno virtual del SGA."""
-    configurado = os.environ.get("SGA_PYTHON")
-    if configurado:
-        return configurado
-    for relativo in ("venv/Scripts/python.exe", "venv/bin/python"):
-        ruta = RAIZ / relativo
-        if ruta.exists():
-            return str(ruta)
-    raise SystemExit(
-        "No encontré el Python del venv. Definí SGA_PYTHON con su ruta."
-    )
-
-
-def _puerto_libre() -> int:
-    """Obtiene un puerto libre en loopback."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as socket_libre:
-        socket_libre.bind(("127.0.0.1", 0))
-        return int(socket_libre.getsockname()[1])
-
-
-def _esperar_servidor(base: str, proceso: subprocess.Popen) -> None:
-    """Espera hasta que el servidor responda o falle."""
-    for _ in range(60):
-        if proceso.poll() is not None:
-            raise SystemExit("El servidor temporal terminó antes de responder.")
-        try:
-            urllib.request.urlopen(
-                base + "/asignaciones/nueva", timeout=1
-            ).close()
-            return
-        except Exception:
-            time.sleep(0.5)
-    raise SystemExit("El servidor temporal no respondió.")
 
 
 def _completar_formulario(pagina: Any, base: str, fecha: str) -> None:
@@ -148,30 +109,16 @@ def _probar_evento(base: str, fecha: str) -> None:
 
 def main() -> None:
     """Levanta el servidor, ejecuta la prueba y apaga el servidor."""
-    puerto = _puerto_libre()
+    puerto = soporte.puerto_libre()
     base = f"http://127.0.0.1:{puerto}"
     ARTEFACTOS.mkdir(parents=True, exist_ok=True)
-    log_path = ARTEFACTOS / "servidor.log"
-    entorno = {**os.environ, "SGA_E2E_PORT": str(puerto)}
-    with open(log_path, "w", encoding="utf-8") as log:
-        proceso = subprocess.Popen(
-            [_python_sga(), str(SERVIDOR)],
-            cwd=str(RAIZ),
-            stdout=log,
-            stderr=subprocess.STDOUT,
-            env=entorno,
-            text=True,
-        )
-        try:
-            _esperar_servidor(base, proceso)
-            _probar_evento(base, date.today().isoformat())
-            print("OK: evento de un solo día verificado con Playwright.")
-        finally:
-            proceso.terminate()
-            try:
-                proceso.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                proceso.kill()
+    proceso = soporte.lanzar_servidor(puerto, servidor=SERVIDOR)
+    try:
+        soporte.esperar_servidor(puerto, proceso)
+        _probar_evento(base, date.today().isoformat())
+        print("OK: evento de un solo día verificado con Playwright.")
+    finally:
+        soporte.detener_servidor(proceso)
 
 
 if __name__ == "__main__":

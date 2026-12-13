@@ -1,6 +1,10 @@
 """Tests del editor de materias."""
 
 from data.modelos import Asignacion, Carrera, Docente, Materia, db
+from modulos.academico.academia import (
+    _asignar_materias_carrera,
+    _error_materia,
+)
 
 
 def crear_docente_modelo(nombre="Docente Materia"):
@@ -464,3 +468,46 @@ class TestEditorMaterias:
         actualizada = db.session.get(Materia, materia.idMateria)
         assert actualizada.color.startswith("#")
         assert len(actualizada.color) == 7
+
+
+def test_validar_materia_sin_codigo_en_edicion_no_duplica(
+    app, carrera_materia_periodo
+):
+    materia = carrera_materia_periodo["materia"]
+
+    resultado = _error_materia(
+        None,
+        "Nombre no repetido",
+        id_materia=materia.idMateria,
+        modalidad="presencial",
+    )
+
+    assert resultado is None
+
+
+def test_asignar_materias_carrera_ignora_materias_ajenas(
+    app, carrera_materia_periodo
+):
+    carrera = carrera_materia_periodo["carrera"]
+    materia = carrera_materia_periodo["materia"]
+    otra = Carrera(nombre="Otra carrera", codigo="OT")
+    db.session.add(otra)
+    db.session.flush()
+    ajena = Materia(
+        codigoSiu="OTR01",
+        nombre="Materia ajena",
+        idCarrera=otra.idCarrera,
+        modalidad="presencial",
+    )
+    db.session.add(ajena)
+    db.session.commit()
+
+    with app.test_request_context(
+        "/",
+        method="POST",
+        data={"materias": [str(materia.idMateria)]},
+    ):
+        _asignar_materias_carrera(carrera)
+
+    assert materia.idCarrera == carrera.idCarrera
+    assert ajena.idCarrera == otra.idCarrera

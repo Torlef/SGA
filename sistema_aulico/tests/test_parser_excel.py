@@ -28,6 +28,10 @@ from modulos.programacion.parser_excel import (
     parsear_excel,
     parsear_horario,
 )
+from modulos.programacion.parser_excel_valores import (
+    _normalizar_regimen,
+    _texto_celda,
+)
 
 
 class TestNormalizarTexto:
@@ -138,50 +142,24 @@ class TestMapearColumnas:
 class TestParsearHorario:
     """Tests para parsear_horario()."""
 
-    def test_formato_simple(self):
-        inicio, fin = parsear_horario("14 a 18")
-        assert inicio == "14:00"
-        assert fin == "18:00"
+    @pytest.mark.parametrize(
+        ("texto", "esperado"),
+        [
+            ("14 a 18", ("14:00", "18:00")),
+            ("15:30 a 17:45", ("15:30", "17:45")),
+            ("09:00 A 13:00", ("09:00", "13:00")),
+            ("8 a 12:30", ("08:00", "12:30")),
+        ],
+    )
+    def test_formatos_validos(self, texto, esperado):
+        assert parsear_horario(texto) == esperado
 
-    def test_formato_con_minutos(self):
-        inicio, fin = parsear_horario("15:30 a 17:45")
-        assert inicio == "15:30"
-        assert fin == "17:45"
-
-    def test_formato_con_a_mayuscula(self):
-        inicio, fin = parsear_horario("09:00 A 13:00")
-        assert inicio == "09:00"
-        assert fin == "13:00"
-
-    def test_formato_mixto(self):
-        inicio, fin = parsear_horario("8 a 12:30")
-        assert inicio == "08:00"
-        assert fin == "12:30"
-
-    def test_none_retorna_none(self):
-        inicio, fin = parsear_horario(None)
-        assert inicio is None
-        assert fin is None
-
-    def test_string_vacio_retorna_none(self):
-        inicio, fin = parsear_horario("")
-        assert inicio is None
-        assert fin is None
-
-    def test_no_string_retorna_none(self):
-        inicio, fin = parsear_horario(12345)
-        assert inicio is None
-        assert fin is None
-
-    def test_formato_invalido_retorna_none(self):
-        inicio, fin = parsear_horario("horario invalido")
-        assert inicio is None
-        assert fin is None
-
-    def test_un_solo_numero_retorna_none(self):
-        inicio, fin = parsear_horario("14")
-        assert inicio is None
-        assert fin is None
+    @pytest.mark.parametrize(
+        "texto",
+        [None, "", 12345, "horario invalido", "14"],
+    )
+    def test_formatos_invalidos_retornan_none(self, texto):
+        assert parsear_horario(texto) == (None, None)
 
 
 class TestParsearDia:
@@ -262,6 +240,9 @@ class TestNormalizarLocacion:
 
     def test_con_espacios_extra(self):
         assert normalizar_locacion("  anasagasti  ") == "Anasagasti"
+
+    def test_alias_con_texto_extra(self):
+        assert normalizar_locacion("edificio anasagasti") == "Anasagasti"
 
 
 class TestExtraerAnioPlan:
@@ -472,6 +453,9 @@ class TestModalidad:
             detectar_modalidad(None, None, "Realidad Virtual") == "presencial"
         )
 
+    def test_nombre_no_texto_es_presencial(self):
+        assert detectar_modalidad(None, None, 123) == "presencial"
+
     def test_limpiar_sufijo_con_guion(self):
         assert (
             limpiar_nombre_materia("Cultura Visual - HIBRIDA")
@@ -669,6 +653,16 @@ class TestParsearExcelModalidad:
 
         datos = parsear_excel(str(ruta))
         assert datos["materias"][0]["anioPlan"] == 1
+
+
+class TestNormalizacionInterna:
+    """Tests para normalizaciones internas del parser."""
+
+    def test_regimen_cuatrimestral(self):
+        assert _normalizar_regimen("Cuatrimestral") == "cuatrimestral"
+
+    def test_texto_celda_vacio_retorna_none(self):
+        assert _texto_celda("") is None
 
 
 def test_parsear_excel_rechaza_archivo_corrupto(tmp_path):

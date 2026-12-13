@@ -8,7 +8,10 @@ import os
 import tempfile
 
 from data.modelos import Docente, Reporte, db
-from modulos.reportes.reportes import generar_reporte_completo
+from modulos.reportes.reportes import (
+    _crear_reporte_virtual,
+    generar_reporte_completo,
+)
 
 
 class TestGenerarReporteCompleto:
@@ -178,3 +181,11 @@ class TestGenerarReporteCompleto:
 
         assert "HIB101" in valores
         assert "Híbrida" in valores
+
+
+def test_crear_reporte_virtual_sin_locaciones_no_crea_nada(app):
+    reportes = []
+
+    _crear_reporte_virtual(1, [], reportes)
+
+    assert reportes == []

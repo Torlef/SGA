@@ -425,3 +425,11 @@ class TestColorAsignacion:
 
         assert asignacion_ejemplo.idMateria is not None
         assert asignacion_ejemplo.color is None
+
+
+def test_calendario_acepta_modalidad_valida(client, seed_data):
+    response = client.get("/calendario?modalidad=presencial")
+    html = response.get_data(as_text=True)
+
+    assert response.status_code == 200
+    assert "Calendario" in html

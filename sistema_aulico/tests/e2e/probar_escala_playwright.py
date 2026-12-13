@@ -1,60 +1,14 @@
 """Revisa la interfaz con 300 materias y 300 docentes en navegador real."""
 
 import os
-import socket
-import subprocess
 import sys
-import time
-import urllib.request
 from pathlib import Path
 from typing import Any
 
-RAIZ = Path(__file__).resolve().parents[2]
+import soporte
+
 ARTEFACTOS = Path(__file__).resolve().parent / "artifacts" / "escala"
 SERVIDOR = Path(__file__).resolve().parent / "servidor_escala.py"
-
-
-def _python_sga() -> str:
-    """Obtiene el Python del entorno virtual del SGA."""
-    configurado = os.environ.get("SGA_PYTHON")
-    if configurado:
-        return configurado
-    for relativo in ("venv/Scripts/python.exe", "venv/bin/python"):
-        ruta = RAIZ / relativo
-        if ruta.exists():
-            return str(ruta)
-    raise SystemExit("No se encontró el Python del venv.")
-
-
-def _puerto_libre() -> int:
-    """Obtiene un puerto libre en loopback."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as socket_libre:
-        socket_libre.bind(("127.0.0.1", 0))
-        return int(socket_libre.getsockname()[1])
-
-
-def _esperar_servidor(base: str, proceso: subprocess.Popen) -> None:
-    """Espera hasta que el servidor temporal responda."""
-    for _ in range(90):
-        if proceso.poll() is not None:
-            raise SystemExit("El servidor temporal terminó antes de responder.")
-        try:
-            urllib.request.urlopen(
-                base + "/asignaciones/nueva", timeout=1
-            ).close()
-            return
-        except Exception:
-            time.sleep(0.5)
-    raise SystemExit("El servidor temporal no respondió.")
-
-
-def _sin_desborde(pagina: Any, ruta: str) -> None:
-    """Comprueba que la página no desborde horizontalmente."""
-    desborde = pagina.evaluate(
-        "document.documentElement.scrollWidth - window.innerWidth"
-    )
-    if desborde > 1:
-        raise AssertionError(f"{ruta}: desborde horizontal de {desborde}px")
 
 
 def _probar_asignacion(pagina: Any, base: str) -> None:
@@ -83,7 +37,7 @@ def _probar_asignacion(pagina: Any, base: str) -> None:
     assert pagina.input_value("#materia_buscar") == "INF250"
     caja = pagina.locator("#materia-resultados").bounding_box()
     assert caja is None or caja["y"] + caja["height"] <= 900
-    _sin_desborde(pagina, "/asignaciones/nueva")
+    soporte.sin_desborde(pagina, "/asignaciones/nueva")
     pagina.screenshot(
         path=str(ARTEFACTOS / "asignacion_materia.png"), full_page=True
     )
@@ -97,7 +51,7 @@ def _probar_multiple(pagina: Any, base: str) -> None:
     opcion = pagina.locator(".buscador-opcion", has_text="INF251").first
     opcion.click()
     assert pagina.input_value("#multiple-materia") == "INF251"
-    _sin_desborde(pagina, "/asignaciones/nueva-multiple")
+    soporte.sin_desborde(pagina, "/asignaciones/nueva-multiple")
     pagina.screenshot(
         path=str(ARTEFACTOS / "asignacion_multiple.png"), full_page=True
     )
@@ -111,7 +65,7 @@ def _probar_materias(pagina: Any, base: str) -> None:
     assert "Materia de prueba 250" in contenido
     assert pagina.locator(".chip-filtro").count() == 1
     assert "INF250" in pagina.locator(".chip-filtro").first.text_content()
-    _sin_desborde(pagina, "/materias")
+    soporte.sin_desborde(pagina, "/materias")
     pagina.screenshot(path=str(ARTEFACTOS / "materias.png"), full_page=True)
     pagina.goto(base + "/materias", wait_until="load")
     assert "Página 1 de 12" in pagina.content()
@@ -126,7 +80,7 @@ def _probar_masivas(pagina: Any, base: str) -> None:
     pagina.locator('[data-accion="seleccionarTodoFiltrado"]').click()
     texto = pagina.text_content("#contadorSeleccion")
     assert "Todas las" in texto
-    _sin_desborde(pagina, "/asignaciones")
+    soporte.sin_desborde(pagina, "/asignaciones")
     pagina.screenshot(
         path=str(ARTEFACTOS / "asignaciones_masivas.png"),
         full_page=True,
@@ -138,7 +92,7 @@ def _probar_docentes(pagina: Any, base: str) -> None:
     pagina.goto(base + "/docentes?q=docente", wait_until="load")
     assert "docente" in pagina.content().lower()
     assert pagina.locator(".tabla-scroll-wrap.mas-filas").count() >= 1
-    _sin_desborde(pagina, "/docentes")
+    soporte.sin_desborde(pagina, "/docentes")
     pagina.screenshot(path=str(ARTEFACTOS / "docentes.png"), full_page=True)
 
 
@@ -166,7 +120,7 @@ def _probar_carreras(pagina: Any, base: str) -> None:
         ).count()
         == 1
     )
-    _sin_desborde(pagina, "/carreras/nueva")
+    soporte.sin_desborde(pagina, "/carreras/nueva")
     pagina.screenshot(path=str(ARTEFACTOS / "carreras.png"), full_page=True)
 
 
@@ -175,7 +129,7 @@ def _probar_dictados(pagina: Any, base: str) -> None:
     pagina.goto(base + "/dictados", wait_until="load")
     assert "Dictados" in pagina.content()
     assert pagina.locator("tbody tr").count() >= 1
-    _sin_desborde(pagina, "/dictados")
+    soporte.sin_desborde(pagina, "/dictados")
     pagina.screenshot(path=str(ARTEFACTOS / "dictados.png"), full_page=True)
 
 
@@ -191,7 +145,7 @@ def _probar_reportes(pagina: Any, base: str) -> None:
         "#reporte-docente-carrera",
     ):
         assert pagina.locator(selector).count() == 1
-    _sin_desborde(pagina, "/reportes")
+    soporte.sin_desborde(pagina, "/reportes")
     pagina.screenshot(path=str(ARTEFACTOS / "reportes.png"), full_page=True)
 
 
@@ -201,7 +155,7 @@ def _probar_calendario(pagina: Any, base: str) -> None:
     pagina.wait_for_selector(".fc-event", timeout=15000)
     assert pagina.locator(".fc-event").count() >= 1
     assert pagina.locator(".fc-daygrid-more-link").count() >= 1
-    _sin_desborde(pagina, "/calendario")
+    soporte.sin_desborde(pagina, "/calendario")
     pagina.screenshot(path=str(ARTEFACTOS / "calendario.png"), full_page=True)
 
 
@@ -248,30 +202,16 @@ def _probar(base: str) -> None:
 
 def main() -> None:
     """Levanta el servidor, ejecuta la revisión y lo apaga."""
-    puerto = _puerto_libre()
+    puerto = soporte.puerto_libre()
     base = f"http://127.0.0.1:{puerto}"
     ARTEFACTOS.mkdir(parents=True, exist_ok=True)
-    log_path = ARTEFACTOS / "servidor.log"
-    entorno = {**os.environ, "SGA_E2E_PORT": str(puerto)}
-    with open(log_path, "w", encoding="utf-8") as log:
-        proceso = subprocess.Popen(
-            [_python_sga(), str(SERVIDOR)],
-            cwd=str(RAIZ),
-            stdout=log,
-            stderr=subprocess.STDOUT,
-            env=entorno,
-            text=True,
-        )
-        try:
-            _esperar_servidor(base, proceso)
-            _probar(base)
-            print("OK: interfaz revisada con 300 materias y 300 docentes.")
-        finally:
-            proceso.terminate()
-            try:
-                proceso.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                proceso.kill()
+    proceso = soporte.lanzar_servidor(puerto, servidor=SERVIDOR)
+    try:
+        soporte.esperar_servidor(puerto, proceso, limite=45.0)
+        _probar(base)
+        print("OK: interfaz revisada con 300 materias y 300 docentes.")
+    finally:
+        soporte.detener_servidor(proceso)
 
 
 if __name__ == "__main__":

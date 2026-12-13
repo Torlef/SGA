@@ -15,19 +15,20 @@ Cubre las rutas principales del sistema:
 
 from datetime import date
 
-from data.modelos import Asignacion, Locacion, db
+from data.modelos import Asignacion, Equipamiento, Locacion, db
+from modulos.programacion.conflictos import _preparar_alternativas
 
 
 class TestDashboard:
     """Tests para la ruta del dashboard."""
 
-    def test_index_retorna_200(self, client, seed_data):
-        response = client.get("/")
-        assert response.status_code == 200
-
     def test_index_contiene_estadisticas(self, client, seed_data):
         response = client.get("/")
-        assert b"Locaciones" in response.data or b"locaciones" in response.data
+        html = response.get_data(as_text=True)
+
+        assert response.status_code == 200
+        assert "Locaciones" in html
+        assert "Asignaciones" in html
 
 
 class TestLocaciones:
@@ -35,11 +36,17 @@ class TestLocaciones:
 
     def test_listar_locaciones(self, client, seed_data):
         response = client.get("/locaciones")
+        html = response.get_data(as_text=True)
+
         assert response.status_code == 200
+        assert "Anasagasti" in html
 
     def test_formulario_nueva_locacion(self, client, seed_data):
         response = client.get("/locaciones/nueva")
+        html = response.get_data(as_text=True)
+
         assert response.status_code == 200
+        assert 'name="nombre"' in html
 
     def test_crear_locacion_post(self, client, seed_data):
         response = client.post(
@@ -63,7 +70,10 @@ class TestLocaciones:
     def test_editar_locacion_get(self, client, seed_data):
         loc = seed_data["locaciones"][0]
         response = client.get(f"/locaciones/{loc.id_locacion}/editar")
+        html = response.get_data(as_text=True)
+
         assert response.status_code == 200
+        assert loc.nombre in html
 
 
 class TestAulas:
@@ -71,15 +81,24 @@ class TestAulas:
 
     def test_listar_aulas(self, client, seed_data):
         response = client.get("/aulas")
+        html = response.get_data(as_text=True)
+
         assert response.status_code == 200
+        assert "Aulas" in html
 
     def test_formulario_nueva_aula(self, client, seed_data):
         response = client.get("/aulas/nueva")
+        html = response.get_data(as_text=True)
+
         assert response.status_code == 200
+        assert 'name="nombre"' in html
 
     def test_estados_aula(self, client, seed_data, carrera_materia_periodo):
         response = client.get("/aulas/estados")
+        html = response.get_data(as_text=True)
+
         assert response.status_code == 200
+        assert "Estados" in html
 
 
 class TestEquipamientos:
@@ -87,7 +106,10 @@ class TestEquipamientos:
 
     def test_listar_equipamientos(self, client, seed_data):
         response = client.get("/equipamientos")
+        html = response.get_data(as_text=True)
+
         assert response.status_code == 200
+        assert "Proyector" in html
 
     def test_crear_equipamiento_post(self, client, seed_data):
         response = client.post(
@@ -95,7 +117,12 @@ class TestEquipamientos:
             data={"nombre": "Nuevo Equipamiento"},
             follow_redirects=True,
         )
+
         assert response.status_code == 200
+        assert (
+            Equipamiento.query.filter_by(nombre="Nuevo Equipamiento").first()
+            is not None
+        )
 
 
 class TestAsignaciones:
@@ -103,11 +130,17 @@ class TestAsignaciones:
 
     def test_listar_asignaciones(self, client, seed_data):
         response = client.get("/asignaciones")
+        html = response.get_data(as_text=True)
+
         assert response.status_code == 200
+        assert "Asignaciones" in html
 
     def test_formulario_nueva_asignacion(self, client, seed_data):
         response = client.get("/asignaciones/nueva")
+        html = response.get_data(as_text=True)
+
         assert response.status_code == 200
+        assert 'id="form-asignacion"' in html
 
 
 class TestAPIs:
@@ -195,7 +228,10 @@ class TestCalendario:
 
     def test_calendario(self, client, seed_data):
         response = client.get("/calendario")
+        html = response.get_data(as_text=True)
+
         assert response.status_code == 200
+        assert "Calendario" in html
 
 
 class TestConflictos:
@@ -203,7 +239,10 @@ class TestConflictos:
 
     def test_conflictos(self, client, seed_data, carrera_materia_periodo):
         response = client.get("/conflictos")
+        html = response.get_data(as_text=True)
+
         assert response.status_code == 200
+        assert "Conflictos" in html
 
 
 class TestReportes:
@@ -211,7 +250,10 @@ class TestReportes:
 
     def test_listar_reportes(self, client, seed_data):
         response = client.get("/reportes")
+        html = response.get_data(as_text=True)
+
         assert response.status_code == 200
+        assert "Reportes" in html
 
 
 class TestImportar:
@@ -219,7 +261,10 @@ class TestImportar:
 
     def test_formulario_importar(self, client, seed_data):
         response = client.get("/importar")
+        html = response.get_data(as_text=True)
+
         assert response.status_code == 200
+        assert 'id="formImportar"' in html
 
 
 class TestExportar:
@@ -231,3 +276,15 @@ class TestExportar:
         assert (
             "text/csv" in response.content_type or response.status_code == 200
         )
+
+
+def test_preparar_alternativas_reutiliza_calculos(app, asignacion_ejemplo):
+    conflicto = {
+        "asignacionA": asignacion_ejemplo,
+        "asignacionB": asignacion_ejemplo,
+    }
+
+    alternativas, horarios = _preparar_alternativas([conflicto, conflicto])
+
+    assert set(alternativas) == {asignacion_ejemplo.id_asignacion}
+    assert set(horarios) == {asignacion_ejemplo.id_asignacion}

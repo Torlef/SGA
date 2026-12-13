@@ -77,6 +77,15 @@ def test_hora_sin_cero_se_guarda_normalizada(client, periodo):
     assert (asignacion.hora_inicio, asignacion.hora_fin) == ("09:00", "10:30")
 
 
+def _assert_rechazado(client, periodo, cambios):
+    respuesta = client.post(
+        "/asignaciones/nueva", data=_datos(periodo, **cambios)
+    )
+
+    assert respuesta.status_code == 200
+    assert Asignacion.query.count() == 0
+
+
 @pytest.mark.parametrize(
     "cambios",
     [
@@ -88,12 +97,7 @@ def test_hora_sin_cero_se_guarda_normalizada(client, periodo):
     ],
 )
 def test_horas_invalidas_no_se_guardan(client, periodo, cambios):
-    respuesta = client.post(
-        "/asignaciones/nueva", data=_datos(periodo, **cambios)
-    )
-
-    assert respuesta.status_code == 200
-    assert Asignacion.query.count() == 0
+    _assert_rechazado(client, periodo, cambios)
 
 
 @pytest.mark.parametrize("modalidad", ["virtual", "presencial"])
@@ -123,12 +127,7 @@ def test_hora_basura_no_da_error_500(client, periodo, modalidad):
     ],
 )
 def test_datos_mal_formados_no_dan_error_500(client, periodo, cambios):
-    respuesta = client.post(
-        "/asignaciones/nueva", data=_datos(periodo, **cambios)
-    )
-
-    assert respuesta.status_code == 200
-    assert Asignacion.query.count() == 0
+    _assert_rechazado(client, periodo, cambios)
 
 
 def test_dato_mal_formado_muestra_mensaje(client, periodo):

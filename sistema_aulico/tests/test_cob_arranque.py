@@ -1,12 +1,15 @@
 """Tests de cobertura del arranque, rutas base y configuracion."""
 
 import os
+import sqlite3
 import sys
 from pathlib import Path
 
 import pytest
+from flask import Flask
 
 from core import paths
+from data.modelos import Materia, db
 
 RAIZ = Path(__file__).resolve().parents[1]
 
@@ -137,3 +140,76 @@ def test_respaldar_al_iniciar_registra_error(tmp_path, monkeypatch):
         app_module._respaldar_al_iniciar()
 
     assert "No se pudo crear el respaldo automatico." in _log(tmp_path)
+
+
+def test_create_app_reutiliza_directorio_de_reportes(tmp_path, monkeypatch):
+    _crear(tmp_path, monkeypatch)
+    _crear(tmp_path, monkeypatch)
+
+    assert (tmp_path / "reportes").is_dir()
+
+
+def test_detalle_duplicados_arma_solo_grupos_presentes():
+    import app as app_module
+
+    assert app_module._detalle_duplicados([], ["L1"]) == ["legajos: L1"]
+    assert app_module._detalle_duplicados(["C1"], []) == [
+        "codigos de materia: C1"
+    ]
+    assert app_module._detalle_duplicados([], []) == []
+
+
+def test_prevalidar_migracion_con_esquema_viejo(tmp_path):
+    import app as app_module
+
+    ruta = tmp_path / "viejo.db"
+    with sqlite3.connect(ruta) as conexion:
+        conexion.execute(
+            "CREATE TABLE materia (id INTEGER PRIMARY KEY, nombre TEXT)"
+        )
+        conexion.execute(
+            "CREATE TABLE docente (id INTEGER PRIMARY KEY, nombre TEXT)"
+        )
+    aplicacion = Flask(__name__)
+    aplicacion.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{ruta}"
+    db.init_app(aplicacion)
+
+    with aplicacion.app_context():
+        resultado = app_module._prevalidar_migracion(str(ruta))
+        db.session.remove()
+
+    assert resultado is None
+
+
+def test_normalizar_colores_conserva_un_color_valido(
+    app, carrera_materia_periodo
+):
+    import app as app_module
+
+    carrera = carrera_materia_periodo["carrera"]
+    materia = Materia(
+        codigoSiu="COL001",
+        nombre="Materia con color",
+        idCarrera=carrera.idCarrera,
+        modalidad="presencial",
+        color="#8b1a1a",
+    )
+    db.session.add(materia)
+    db.session.commit()
+
+    app_module._normalizar_colores_materias()
+
+    assert materia.color == "#8b1a1a"
+
+
+def test_respaldar_al_iniciar_sin_respaldo_no_registra(tmp_path, monkeypatch):
+    import app as app_module
+
+    aplicacion = _crear(tmp_path, monkeypatch)
+    monkeypatch.setattr("data.respaldos.respaldar_al_iniciar", lambda: None)
+    log_antes = _log(tmp_path)
+
+    with aplicacion.app_context():
+        app_module._respaldar_al_iniciar()
+
+    assert _log(tmp_path) == log_antes

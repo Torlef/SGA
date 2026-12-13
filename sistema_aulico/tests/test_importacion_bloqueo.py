@@ -3,6 +3,10 @@
 import io
 
 from data.modelos import Carrera
+from modulos.programacion.importacion_conflictos import (
+    _aula_de_comision,
+    _conflictos_par_comisiones,
+)
 
 
 def _contexto_minimo():
@@ -141,3 +145,30 @@ def test_preview_muestra_bloqueo_de_conflictos(client, monkeypatch, tmp_path):
     assert "Bloquear la importación si hay conflictos" in response.get_data(
         as_text=True
     )
+
+
+def test_aula_de_comision_sin_locacion_devuelve_none():
+    comision = {"locacion": None, "aula": "B103"}
+
+    assert _aula_de_comision(comision) is None
+
+
+def test_conflictos_par_comisiones_sin_aula_ni_docente_comun():
+    comision_a = {
+        "dia": "Lunes",
+        "inicio": "10:00",
+        "fin": "12:00",
+        "modalidad": "presencial",
+        "locacion": "Anasagasti",
+        "aula": "B103",
+        "docente": "Ana Pérez",
+        "codigo": "MAT01",
+    }
+    comision_b = {
+        **comision_a,
+        "aula": "B202",
+        "docente": "Bruno Gómez",
+        "codigo": "MAT02",
+    }
+
+    assert _conflictos_par_comisiones(comision_a, comision_b) == []

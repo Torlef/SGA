@@ -361,8 +361,10 @@ class TestFormulariosEdicion:
         response = client.get(
             f"/asignaciones/{asignacion_ejemplo.id_asignacion}/editar"
         )
+        html = response.get_data(as_text=True)
 
         assert response.status_code == 200
+        assert 'id="form-asignacion"' in html
 
 
 class TestRutasInexistentes:

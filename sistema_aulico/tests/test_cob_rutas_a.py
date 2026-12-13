@@ -161,8 +161,10 @@ def test_aulas_filtra_por_capacidad_minima(
     client, seed_data, aula_con_equipamiento
 ):
     response = client.get("/aulas?capacidad_min=10")
+    html = response.get_data(as_text=True)
 
     assert response.status_code == 200
+    assert "B103" in html
 
 
 def test_nueva_aula_con_cantidad_no_numerica(client, seed_data):

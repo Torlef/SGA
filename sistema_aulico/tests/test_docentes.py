@@ -17,6 +17,7 @@ from data.modelos import (
     DocenteHorarioPreferido,
     db,
 )
+from modulos.academico.docentes import _error_franjas, _leer_franjas
 from modulos.programacion.logica import (
     detectar_conflictos_periodo,
     sugerir_horarios,
@@ -573,3 +574,22 @@ class TestConflictosDeDocente:
             materia_codigo=materia.codigoSiu
         ).one()
         assert asignacion.id_docente == docente.id_docente
+
+
+def test_leer_franjas_ignora_filas_incompletas(app):
+    datos = {
+        "disponibilidad_dia[]": ["1", "2"],
+        "disponibilidad_inicio[]": ["08:00", ""],
+        "disponibilidad_fin[]": ["12:00", "14:00"],
+    }
+
+    with app.test_request_context("/", method="POST", data=datos):
+        franjas = _leer_franjas("disponibilidad")
+
+    assert franjas == [(1, "08:00", "12:00")]
+
+
+def test_error_franjas_permite_rangos_contiguos():
+    franjas = [(1, "08:00", "10:00"), (1, "10:00", "12:00")]
+
+    assert _error_franjas(franjas, "disponibilidad") is None
