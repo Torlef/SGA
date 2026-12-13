@@ -220,6 +220,10 @@
         Bloquear la importación si hay conflictos
       </label>
     </div>
+    <p class="texto-ayuda separacion-superior-chica">
+      Antes de confirmar se creará un respaldo de la base. Si el respaldo no se
+      puede crear, la importación no se realiza.
+    </p>
     <button type="submit" class="btn btn-primary"{% if sin_periodo %} disabled{% endif %}>Confirmar importación</button>
     <a href="{{ url_for('main.importar') }}" class="btn btn-secondary">Cancelar</a>
   </div>

@@ -413,7 +413,7 @@ Los archivos temporales de importación, reportes y respaldos se crean en
 directorios de pytest (`tmp_path`), nunca en los directorios reales del
 proyecto.
 
-**Total: 1062 tests.**
+**Total: 1067 tests.**
 
 ### Cobertura y ramas
 
