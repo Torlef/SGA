@@ -271,6 +271,35 @@ def _ultimo_respaldo_reciente(
     return edad < horas * SEGUNDOS_POR_HORA
 
 
+def respaldar_antes_de_importar(
+    detalle: str | None = None,
+) -> tuple[bool, str | None]:
+    """Crea un respaldo antes de confirmar una importacion.
+
+    En una base en memoria no hay archivo que copiar, por lo que se informa
+    exito sin crear respaldo. En una base en archivo, el respaldo se registra
+    en la auditoria y se conserva con el resto de los respaldos.
+
+    Args:
+        detalle: Texto para la auditoria, por ejemplo el nombre del Excel.
+
+    Returns:
+        tuple: (ok, ruta). La ruta es ``None`` en una base en memoria o si el
+        respaldo no se pudo crear.
+    """
+    if _ruta_db_archivo() is None:
+        LOGGER.info(
+            "[BACKUP] Base en memoria; no se crea respaldo de importacion."
+        )
+        return (True, None)
+    ruta = _crear_respaldo(
+        "antes_de_importar",
+        accion="crear",
+        detalle=detalle or "Importacion de planilla",
+    )
+    return (ruta is not None, ruta)
+
+
 def respaldar_al_iniciar(
     horas: int = HORAS_RESPALDO_AUTOMATICO,
 ) -> str | None:

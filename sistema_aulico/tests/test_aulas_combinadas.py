@@ -8,6 +8,12 @@ from modulos.programacion.logica import (
     verificar_capacidad,
     verificar_disponibilidad,
 )
+from modulos.programacion.reglas.aulas import (
+    _capacidad_efectiva,
+    _ids_incompatibles,
+    _incompatibles_por_aula,
+    _ocupacion_por_aula,
+)
 
 
 def _crear_par_de_aulas(seed_data):
@@ -104,3 +110,52 @@ def test_uso_simultaneo_de_combinada_bloquea(seed_data):
         fecha_fin=date(2025, 11, 28),
     )
     assert resultado["ok"] is False
+
+
+def test_ids_incompatibles_incluye_adyacente_y_omite_none(seed_data):
+    principal, adyacente = _crear_par_de_aulas(seed_data)
+
+    incompatibles = _ids_incompatibles(principal)
+
+    assert incompatibles == {principal.id_aula, adyacente.id_aula}
+
+
+def test_capacidad_efectiva_ignora_adyacente_inexistente(seed_data):
+    principal, adyacente = _crear_par_de_aulas(seed_data)
+    principal.id_aula_adyacente2 = 999999
+    db.session.commit()
+
+    capacidad = _capacidad_efectiva(principal)
+
+    assert capacidad == principal.capacidad + adyacente.capacidad
+
+
+def test_incompatibles_por_aula_no_marca_ida_sin_abrible(seed_data):
+    locacion = seed_data["locaciones"][0]
+    principal = Aula(
+        nombre="Sin extension",
+        id_locacion=locacion.id_locacion,
+        capacidad=10,
+    )
+    adyacente = Aula(
+        nombre="Vecina",
+        id_locacion=locacion.id_locacion,
+        capacidad=10,
+    )
+    db.session.add_all([principal, adyacente])
+    db.session.flush()
+    principal.id_aula_adyacente = adyacente.id_aula
+    db.session.commit()
+
+    mapa = _incompatibles_por_aula([principal, adyacente])
+
+    assert mapa[principal.id_aula] == {principal.id_aula}
+    assert principal.id_aula in mapa[adyacente.id_aula]
+
+
+def test_ocupacion_por_aula_ignora_fechas_sin_superposicion(
+    app, asignacion_ejemplo
+):
+    ocupadas = _ocupacion_por_aula(1, date(2026, 1, 1), date(2026, 2, 1))
+
+    assert ocupadas == {}

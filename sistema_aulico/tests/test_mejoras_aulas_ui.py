@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from data.modelos import Aula, Carrera, Docente, Equipamiento, db
+from modulos.espacios.aulas import _guardar_equipamientos_aula
 
 
 def test_nueva_aula_muestra_aula_extensible(client, seed_data):
@@ -115,8 +116,10 @@ def test_equipamientos_ordenados_por_nombre(client, app):
 
 def test_equipamientos_orden_invalido_no_rompe(client, app):
     response = client.get("/equipamientos?orden=inventado")
+    html = response.get_data(as_text=True)
 
     assert response.status_code == 200
+    assert "Equipamientos" in html
 
 
 def test_modal_de_confirmacion_reemplaza_al_del_navegador(client, app):
@@ -170,8 +173,10 @@ def test_carreras_usa_modal_de_confirmacion(client, app):
 
 def test_reportes_responde_200(client, seed_data):
     response = client.get("/reportes")
+    html = response.get_data(as_text=True)
 
     assert response.status_code == 200
+    assert "Reportes" in html
 
 
 def test_logo_unrn_oficial(client, seed_data):
@@ -187,3 +192,19 @@ def test_filtro_solo_sin_aula_mejorado(client, seed_data):
 
     assert 'class="toggle"' in html
     assert "Virtuales o sin espacio asignado" in html
+
+
+def test_guardar_equipamientos_ignora_filas_vacias(app):
+    datos = {"equip_id[]": [""], "equip_cantidad[]": ["2"]}
+
+    with app.test_request_context("/", method="POST", data=datos):
+        resultado = _guardar_equipamientos_aula(1)
+
+    assert resultado is True
+
+
+def test_equipamiento_sin_nombre_no_se_crea(client, app):
+    response = client.post("/equipamientos/nuevo", data={"nombre": "   "})
+
+    assert response.status_code == 302
+    assert Equipamiento.query.count() == 0

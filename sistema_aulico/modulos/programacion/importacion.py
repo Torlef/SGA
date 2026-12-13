@@ -25,6 +25,7 @@ from data.modelos import (
     Carrera,
     db,
 )
+from data.respaldos import respaldar_antes_de_importar
 from modulos.programacion.importacion_comisiones import (
     _aplicar_comision,
     _aplicar_overrides_importacion,
@@ -143,6 +144,7 @@ def _cargar_datos_importacion() -> dict[str, Any] | None:
 
 def _borrar_datos_importacion() -> None:
     """Elimina el archivo de importacion y su referencia en sesion."""
+    session.pop("nombreArchivoImportacion", None)
     nombre = session.pop("datosImportacionArchivo", None)
     if not nombre:
         return
@@ -303,6 +305,7 @@ def importar() -> ResponseReturnValue:
         flash(_mensaje_error_archivo(error), "error")
         return redirect(url_for("main.importar"))
     _guardar_datos_importacion(datos)
+    session["nombreArchivoImportacion"] = archivo.filename
     session["idCarreraSeleccionada"] = request.form.get("idCarrera") or None
     return render_template(
         "scheduling/importar_preview.html", **_contexto_preview(datos, carreras)
@@ -341,13 +344,6 @@ def confirmar_importacion() -> ResponseReturnValue:
             **_contexto_preview(datos, carreras),
         )
     advertencias = _aplicar_overrides_importacion(datos)
-    carrera = _carrera_importacion(datos)
-    if not carrera:
-        flash(
-            "No se pudo determinar la carrera. Seleccionala o revisa el Excel.",
-            "error",
-        )
-        return redirect(url_for("main.importar"))
     if not datos.get("periodo"):
         flash(
             "El Excel no tiene período. Agregalo en la planilla o creá el "
@@ -358,6 +354,27 @@ def confirmar_importacion() -> ResponseReturnValue:
             "scheduling/importar_preview.html",
             **_contexto_preview(datos, carreras),
         )
+    detalle = "Importación de " + session.get(
+        "nombreArchivoImportacion", "planilla"
+    )
+    okRespaldo, rutaRespaldo = respaldar_antes_de_importar(detalle)
+    if not okRespaldo:
+        flash(
+            "No se pudo crear el respaldo previo. La importación se canceló. "
+            "Revisá el espacio en disco o si la base está bloqueada.",
+            "error",
+        )
+        return render_template(
+            "scheduling/importar_preview.html",
+            **_contexto_preview(datos, carreras),
+        )
+    carrera = _carrera_importacion(datos)
+    if not carrera:
+        flash(
+            "No se pudo determinar la carrera. Seleccionala o revisa el Excel.",
+            "error",
+        )
+        return redirect(url_for("main.importar"))
     periodo = _obtener_periodo_importacion(datos)
     totales = _importar_materias(datos, carrera, periodo)
     db.session.commit()
@@ -365,11 +382,17 @@ def confirmar_importacion() -> ResponseReturnValue:
     session.pop("idCarreraSeleccionada", None)
     _borrar_datos_importacion()
     flash(_mensaje_importacion(totales), "success")
+    if rutaRespaldo:
+        flash(
+            f"Respaldo previo creado: {os.path.basename(rutaRespaldo)}.",
+            "success",
+        )
     _flashes_importacion(advertencias)
     return redirect(url_for("main.asignaciones"))
 
 
 __all__ = [
+    "respaldar_antes_de_importar",
     "_docente_por_nombre",
     "_modalidad_comision",
     "_comisiones_importacion",

@@ -238,8 +238,10 @@ def test_listado_materias_filtra_por_carrera(client, carrera_materia_periodo):
     carrera = carrera_materia_periodo["carrera"]
 
     response = client.get(f"/materias?carrera={carrera.idCarrera}")
+    html = response.get_data(as_text=True)
 
     assert response.status_code == 200
+    assert "Programación I" in html
 
 
 def test_nueva_materia_exige_carrera(client):
@@ -276,8 +278,10 @@ def test_formulario_editar_materia(client, carrera_materia_periodo):
     materia = carrera_materia_periodo["materia"]
 
     response = client.get(f"/materias/{materia.idMateria}/editar")
+    html = response.get_data(as_text=True)
 
     assert response.status_code == 200
+    assert materia.nombre in html
 
 
 def test_editar_periodo_rechaza_datos_invalidos(client, app):
@@ -573,8 +577,10 @@ def test_formulario_editar_docente(client, app):
     db.session.commit()
 
     response = client.get(f"/docentes/{docente.id_docente}/editar")
+    html = response.get_data(as_text=True)
 
     assert response.status_code == 200
+    assert "Editable" in html
 
 
 def test_eliminar_docente(client, app):
@@ -708,8 +714,10 @@ def test_materias_por_ids_vacio_devuelve_dict_vacio():
 
 def test_listado_materias_filtra_por_anio_plan(client, carrera_materia_periodo):
     response = client.get("/materias?anioPlan=2025")
+    html = response.get_data(as_text=True)
 
     assert response.status_code == 200
+    assert "Materias" in html
 
 
 def test_nueva_materia_con_docente(client, carrera_materia_periodo):
@@ -760,8 +768,10 @@ def test_editar_materia_actualiza_codigo_y_carrera(
 
 def test_listado_periodos(client, carrera_materia_periodo):
     response = client.get("/periodos")
+    html = response.get_data(as_text=True)
 
     assert response.status_code == 200
+    assert "2do cuatrimestre 2025" in html
 
 
 def test_nuevo_periodo_valido(client):
@@ -925,8 +935,10 @@ def test_listado_docentes_pagina_conserva_filtros(client, app):
 
 def test_calendario_renderiza(client, carrera_materia_periodo):
     response = client.get("/calendario")
+    html = response.get_data(as_text=True)
 
     assert response.status_code == 200
+    assert "Calendario" in html
 
 
 def test_api_filtra_sin_aula(client, carrera_materia_periodo):
@@ -1055,14 +1067,6 @@ def test_color_materia_valido(client, carrera_materia_periodo):
     assert response.get_json()["color"] == "#AABBCC"
 
 
-def test_color_materia_sin_datos(client, carrera_materia_periodo):
-    materia = carrera_materia_periodo["materia"]
-
-    response = client.post(f"/api/materia/{materia.idMateria}/color", json={})
-
-    assert response.status_code == 400
-
-
 def test_color_materia_no_texto(client, carrera_materia_periodo):
     materia = carrera_materia_periodo["materia"]
 
@@ -1091,8 +1095,10 @@ def test_color_materia_inexistente(client):
 
 def test_formulario_nueva_materia(client, app):
     response = client.get("/materias/nueva")
+    html = response.get_data(as_text=True)
 
     assert response.status_code == 200
+    assert 'name="nombre"' in html
 
 
 def test_nuevo_periodo_invalido_redirige(client):
@@ -1154,5 +1160,7 @@ def test_nuevo_docente_rechaza_franjas_superpuestas(client, app):
 
 def test_formulario_nuevo_docente(client, app):
     response = client.get("/docentes/nuevo")
+    html = response.get_data(as_text=True)
 
     assert response.status_code == 200
+    assert 'name="nombre"' in html

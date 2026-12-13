@@ -304,10 +304,16 @@ def test_respaldar_antes_de_migrar_omite_base_actual(tmp_path, monkeypatch):
     import app as app_module
 
     aplicacion = _crear_aplicacion(tmp_path, monkeypatch)
+    carpeta = tmp_path / "backups"
+    antes = sorted(carpeta.glob("*.db")) if carpeta.exists() else []
+
     with aplicacion.app_context():
         app_module._respaldar_pre_migracion(
             os.path.join(str(tmp_path), "gestion_aulica.db")
         )
+
+    despues = sorted(carpeta.glob("*.db")) if carpeta.exists() else []
+    assert despues == antes
 
 
 def test_respaldar_antes_de_migrar_no_interrumpe_si_falla(
@@ -318,6 +324,9 @@ def test_respaldar_antes_de_migrar_no_interrumpe_si_falla(
     import app as app_module
 
     aplicacion = _crear_aplicacion(tmp_path, monkeypatch)
+    carpeta = tmp_path / "backups"
+    antes = sorted(carpeta.glob("*.db")) if carpeta.exists() else []
+
     with aplicacion.app_context():
         monkeypatch.setattr(
             app_module.sqlite3,
@@ -329,3 +338,6 @@ def test_respaldar_antes_de_migrar_no_interrumpe_si_falla(
         app_module._respaldar_pre_migracion(
             os.path.join(str(tmp_path), "gestion_aulica.db")
         )
+
+    despues = sorted(carpeta.glob("*.db")) if carpeta.exists() else []
+    assert despues == antes

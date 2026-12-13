@@ -559,3 +559,17 @@ class TestRelaciones:
     def test_carrera_tiene_materias(self, app, carrera_materia_periodo):
         carrera = carrera_materia_periodo["carrera"]
         assert len(carrera.materias) >= 1
+
+
+def test_configurar_sqlite_no_duplica_el_listener(app):
+    from sqlalchemy import event
+
+    from data.modelos_base import (
+        _configurar_conexion_sqlite,
+        configurar_sqlite,
+    )
+
+    configurar_sqlite(db.engine)
+    configurar_sqlite(db.engine)
+
+    assert event.contains(db.engine, "connect", _configurar_conexion_sqlite)

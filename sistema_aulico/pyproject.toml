@@ -9,7 +9,10 @@ line-length = 80
 target-version = ["py311"]
 
 [tool.pytest.ini_options]
-addopts = "--cov --cov-report=term-missing"
+addopts = "--cov --cov-report=term-missing -m 'not e2e'"
+markers = [
+    "e2e: prueba de extremo a extremo con navegador (lenta)",
+]
 
 [tool.coverage.run]
 source = [
@@ -50,3 +53,21 @@ known-first-party = ["core", "data", "modulos", "herramientas"]
 "tests/**" = ["D", "PLR2004"]
 "data/migrations/**" = ["D", "PLR2004"]
 "modulos/__init__.py" = ["F401"]
+
+[tool.mutmut]
+source_paths = [
+    "modulos/programacion/reglas",
+    "modulos/programacion/parser_excel_valores.py",
+]
+also_copy = [
+    "app.py",
+    "core",
+    "data",
+    "modulos",
+    "templates",
+]
+pytest_add_cli_args = ["-q", "--no-cov"]
+pytest_add_cli_args_test_selection = [
+    "tests/test_logica.py",
+    "tests/test_parser_excel.py",
+]

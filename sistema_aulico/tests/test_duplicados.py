@@ -12,6 +12,7 @@ from data.modelos import (
     Periodo,
     db,
 )
+from modulos.programacion.diagnostico import _eliminar_aulas_vacias
 
 
 def _recrear_horario_sin_unique():
@@ -292,3 +293,23 @@ def test_pagina_aulas_duplicadas_muestra_aulas(client, app):
 def test_resolver_duplicados_sin_parametros_redirige(client, app):
     assert client.get("/diagnostico/horarios-duplicados").status_code == 302
     assert client.get("/diagnostico/aulas-duplicadas").status_code == 302
+
+
+def test_eliminar_aulas_vacias_conserva_las_que_tienen_datos(
+    app, seed_data, asignacion_ejemplo
+):
+    locacion = seed_data["locaciones"][0]
+    con_datos = db.session.get(Aula, asignacion_ejemplo.id_aula)
+    vacia = Aula(
+        nombre="Aula vacia",
+        id_locacion=locacion.id_locacion,
+        capacidad=20,
+    )
+    db.session.add(vacia)
+    db.session.commit()
+
+    eliminadas = _eliminar_aulas_vacias([con_datos, vacia], vacia.id_aula)
+
+    assert eliminadas == 0
+    assert db.session.get(Aula, con_datos.id_aula) is not None
+    assert db.session.get(Aula, vacia.id_aula) is not None

@@ -1,7 +1,11 @@
 """Pruebas de validaciones aplicadas a la importacion academica."""
 
 from data.modelos import Materia
+from modulos.programacion.importacion import (
+    _limpiar_importaciones_antiguas,
+)
 from modulos.programacion.importacion_confirmacion import (
+    _crear_materia_importacion,
     _importar_materias,
     _mensaje_importacion,
 )
@@ -55,3 +59,56 @@ def test_mensaje_importacion_informa_codigos_invalidos():
     )
 
     assert "código inválido" in mensaje
+
+
+def test_limpiar_importaciones_conserva_archivo_reciente(
+    app, tmp_path, monkeypatch
+):
+    from modulos.programacion import importacion as modulo
+
+    archivo = tmp_path / "import_reciente.json"
+    archivo.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(
+        modulo, "_directorio_importaciones", lambda: str(tmp_path)
+    )
+
+    _limpiar_importaciones_antiguas(horas=24)
+
+    assert archivo.exists()
+
+
+def test_crear_materia_sin_codigo_usa_modalidad(app, carrera_materia_periodo):
+    carrera = carrera_materia_periodo["carrera"]
+    datos = {
+        "codigoSiu": None,
+        "nombre": "Materia sin codigo",
+        "regimen": "cuatrimestral",
+        "anioPlan": None,
+        "comisiones": [{"modalidad": "virtual"}],
+    }
+
+    materia, creada = _crear_materia_importacion(datos, carrera)
+
+    assert creada is True
+    assert materia.modalidad == "virtual"
+
+
+def test_importar_materias_sin_codigo(app, carrera_materia_periodo):
+    carrera = carrera_materia_periodo["carrera"]
+    periodo = carrera_materia_periodo["periodo"]
+    datos = {
+        "materias": [
+            {
+                "codigoSiu": None,
+                "nombre": "Materia sin codigo importada",
+                "regimen": "cuatrimestral",
+                "anioPlan": None,
+                "comisiones": [],
+            }
+        ]
+    }
+
+    totales = _importar_materias(datos, carrera, periodo)
+
+    assert totales["materias"] == 1
+    assert Materia.query.filter_by(nombre="Materia sin codigo importada").one()

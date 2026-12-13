@@ -236,10 +236,19 @@ Las aulas se cargan vía importación de Excel.
 pip install -r requirements-dev.txt
 
 # Ejecutar los tests
-pytest tests/ -v
+pytest tests/ -q
+
+# E2E con navegador (excluidos por defecto)
+pytest -m e2e -o addopts="" -q
+
+# Mutación curada
+python herramientas/mutacion.py
 ```
 
-La configuración de formato y lint está en `pyproject.toml`.
+La suite principal excluye los E2E con `-m 'not e2e'`. La cobertura se mide
+sobre sentencias y ramas; la verificación contra la línea base está en
+`herramientas/verificar_objetivo.py`. La configuración de formato y lint está
+en `pyproject.toml`.
 
 ---
 

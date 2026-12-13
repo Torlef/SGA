@@ -8,7 +8,11 @@ from data.modelos import (
     Docente,
     db,
 )
-from modulos.academico.dictados import _error_dictado, _vincular_dictado
+from modulos.academico.dictados import (
+    _aplicar_propagacion,
+    _error_dictado,
+    _vincular_dictado,
+)
 
 
 def _docente(nombre="Juan Pérez", legajo="12345"):
@@ -335,3 +339,38 @@ def test_vincular_dictado_completa_valores_faltantes(
     assert asignacion.idDictado == dictado.idDictado
     assert dictado.id_docente == docente.id_docente
     assert dictado.cupo == 40
+
+
+def test_propagacion_sin_flags_no_modifica_la_clase(
+    app, carrera_materia_periodo
+):
+    materia = carrera_materia_periodo["materia"]
+    periodo = carrera_materia_periodo["periodo"]
+    docente = _docente()
+    dictado = _dictado(materia, periodo, docente)
+    asignacion = Asignacion(
+        tipo_uso="grado",
+        materia_codigo=materia.codigoSiu,
+        docente_responsable="Docente original",
+        dia_semana=1,
+        hora_inicio="10:00",
+        hora_fin="12:00",
+        fecha_inicio=date(2026, 3, 2),
+        fecha_fin=date(2026, 6, 30),
+        cantidad_asistentes=20,
+        cupo=10,
+        modalidad="presencial",
+        idMateria=materia.idMateria,
+        idCarrera=materia.idCarrera,
+        idPeriodo=periodo.idPeriodo,
+        idDictado=dictado.idDictado,
+    )
+    db.session.add(asignacion)
+    db.session.commit()
+
+    _aplicar_propagacion(dictado, docente=False, cupo=False, modalidad=False)
+    db.session.refresh(asignacion)
+
+    assert asignacion.docente_responsable == "Docente original"
+    assert asignacion.cupo == 10
+    assert asignacion.modalidad == "presencial"

@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from datetime import date
 
-from flask import Flask
+from flask import Flask, template_rendered
 
 from data.modelos import (
     Asignacion,
@@ -32,6 +32,38 @@ from data.modelos import (
 )
 
 BASE_DIR = os.path.join(os.path.dirname(__file__), "..")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def plantillas_renderizadas():
+    """Registra las plantillas renderizadas durante la sesion.
+
+    Yields:
+        set: Nombres de plantillas renderizadas por la suite.
+    """
+    nombres: set[str] = set()
+
+    def _registrar(sender, template, context, **extra):
+        nombres.add(template.name)
+
+    template_rendered.connect(_registrar)
+    yield nombres
+    template_rendered.disconnect(_registrar)
+
+
+def pytest_collection_modifyitems(config, items):
+    """Ejecuta las pruebas de plantillas al final de la sesion.
+
+    Args:
+        config: Configuracion de pytest.
+        items: Pruebas recolectadas.
+    """
+    modulo = "tests.test_plantillas"
+    propias = [item for item in items if item.module.__name__ == modulo]
+    if not propias:
+        return
+    resto = [item for item in items if item.module.__name__ != modulo]
+    items[:] = resto + propias
 
 
 @pytest.fixture

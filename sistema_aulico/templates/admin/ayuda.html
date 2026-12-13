@@ -252,7 +252,6 @@
 <div class="card separacion-inferior" id="importacion">
   <h2>Importación desde Excel y planilla de docentes</h2>
   <ol class="lista-ayuda">
-    <li>Crear un respaldo de la base.</li>
     <li>
       Subir la planilla de docentes en
       <a href="{{ url_for('main.planilla_docentes') }}">Docentes / Planilla</a>.
@@ -262,7 +261,22 @@
       <a href="{{ url_for('main.importar') }}">Importar Excel</a>.
     </li>
     <li>Revisar siempre el preview antes de confirmar.</li>
-    <li>Resolver los conflictos informados y restaurar el respaldo al terminar.</li>
+    <li>
+      Al confirmar, el sistema crea un respaldo automático
+      <code>backup_..._antes_de_importar.db</code>. Si el respaldo falla, la
+      importación no se realiza.
+    </li>
+    <li>
+      Para ver el archivo importado, abrir
+      <a href="{{ url_for('main.backups') }}">Respaldos</a> y revisar la
+      auditoría: la columna <strong>Archivo</strong> muestra el respaldo y la
+      columna <strong>Detalle</strong> muestra
+      <code>Importación de nombre.xlsx</code>.
+    </li>
+    <li>
+      Si algo salió mal, restaurar ese respaldo. Restaurar reemplaza toda la
+      base y revierte también los cambios posteriores.
+    </li>
   </ol>
   <p>
     La importación es aditiva y omite asignaciones duplicadas. Si el archivo no
@@ -288,8 +302,13 @@
     </li>
     <li>
       <strong>Respaldos:</strong> se crean manualmente o de forma automática
-      antes de operaciones destructivas. Restaurar un respaldo reemplaza todos
-      los datos actuales y exige confirmación.
+      antes de operaciones destructivas y antes de confirmar una importación.
+      Restaurar un respaldo reemplaza todos los datos actuales y exige
+      confirmación. En la auditoría, la columna <strong>Archivo</strong> indica
+      el respaldo y la columna <strong>Detalle</strong> indica el motivo; para
+      una importación, muestra <code>Importación de nombre.xlsx</code>. Se
+      conservan los últimos 20 respaldos; los más viejos se eliminan
+      automáticamente.
     </li>
   </ul>
 </div>

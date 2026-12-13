@@ -28,6 +28,7 @@ from modulos.programacion.logica import (
     horarios_se_superponen,
     ocupa_aula,
     sugerir_aulas,
+    sugerir_horarios,
     validar_asignacion,
     verificar_capacidad,
     verificar_disponibilidad,
@@ -92,6 +93,11 @@ class TestHorariosSeSuperponen:
             horarios_se_superponen("08:00", "18:00", "10:00", "12:00") is True
         )
 
+    def test_adyacentes_por_el_otro_lado_no_superponen(self):
+        assert (
+            horarios_se_superponen("10:00", "12:00", "08:00", "10:00") is False
+        )
+
 
 class TestVerificarDisponibilidad:
     """Tests para verificar_disponibilidad() - RN-01."""
@@ -131,6 +137,18 @@ class TestVerificarDisponibilidad:
             asignacion_ejemplo.id_aula, 2, "10:00", "12:00"
         )
         assert resultado["ok"] is True
+
+    def test_frecuencia_cero_se_trata_como_semanal(
+        self, app, asignacion_ejemplo
+    ):
+        resultado = verificar_disponibilidad(
+            asignacion_ejemplo.id_aula,
+            1,
+            "11:00",
+            "13:00",
+            frecuencia_semanas=0,
+        )
+        assert resultado["ok"] is False
 
 
 class TestVerificarDisponibilidadDocente:
@@ -219,6 +237,23 @@ class TestVerificarDisponibilidadDocente:
             "12:00",
             fecha_inicio=date(2026, 1, 5),
             fecha_fin=date(2026, 2, 5),
+        )
+
+        assert resultado["ok"] is True
+
+    def test_mismo_dia_sin_superposicion_horaria(
+        self, app, seed_data, carrera_materia_periodo
+    ):
+        docente = self._crear_docente()
+        self._crear_asignacion(docente, carrera_materia_periodo["periodo"])
+
+        resultado = verificar_disponibilidad_docente(
+            docente.id_docente,
+            1,
+            "13:00",
+            "14:00",
+            fecha_inicio=date(2025, 8, 4),
+            fecha_fin=date(2025, 11, 28),
         )
 
         assert resultado["ok"] is True
@@ -440,6 +475,29 @@ class TestValidarAsignacion:
         assert resultado["valido"] is True
         assert len(resultado["advertencias"]) > 0
 
+    def test_asignacion_con_equipamiento_completo(
+        self, app, aula_con_equipamiento
+    ):
+        aula = aula_con_equipamiento["aula"]
+        proyector = aula_con_equipamiento["equipamiento"]
+        requeridos = [
+            {"id_equipamiento": proyector.id_equipamiento, "cantidad": 1}
+        ]
+
+        resultado = validar_asignacion(
+            aula.id_aula,
+            1,
+            "10:00",
+            "12:00",
+            30,
+            equipamientos_requeridos=requeridos,
+        )
+
+        assert resultado["valido"] is True
+        assert not any(
+            "Equipamiento" in aviso for aviso in resultado["advertencias"]
+        )
+
 
 class TestVirtualizarAsignacion:
     """Tests para virtualizar_asignacion()."""
@@ -610,6 +668,34 @@ class TestDetectarConflictosPeriodo:
         conflictos = detectar_conflictos_periodo(periodo.idPeriodo)
         assert len(conflictos) == 0
 
+    def test_clase_duplicada_no_es_conflicto(
+        self, app, aula_con_equipamiento, carrera_materia_periodo
+    ):
+        aula = aula_con_equipamiento["aula"]
+        carrera = carrera_materia_periodo["carrera"]
+        materia = carrera_materia_periodo["materia"]
+        periodo = carrera_materia_periodo["periodo"]
+        datos = {
+            "id_aula": aula.id_aula,
+            "tipo_uso": "grado",
+            "materia_codigo": materia.codigoSiu,
+            "dia_semana": 1,
+            "hora_inicio": "10:00",
+            "hora_fin": "12:00",
+            "fecha_inicio": date(2025, 8, 4),
+            "fecha_fin": date(2025, 11, 28),
+            "cantidad_asistentes": 20,
+            "idCarrera": carrera.idCarrera,
+            "idMateria": materia.idMateria,
+            "idPeriodo": periodo.idPeriodo,
+        }
+        db.session.add_all([Asignacion(**datos), Asignacion(**datos)])
+        db.session.commit()
+
+        conflictos = detectar_conflictos_periodo(periodo.idPeriodo)
+
+        assert conflictos == []
+
 
 class TestSugerirAulas:
     """Tests para sugerir_aulas() - RF-17."""
@@ -632,6 +718,23 @@ class TestSugerirAulas:
     def test_lista_vacia_sin_aulas(self, app, seed_data):
         sugeridas = sugerir_aulas(1, "10:00", "12:00", 30)
         assert len(sugeridas) == 0
+
+
+class TestSugerirHorarios:
+    """Tests para sugerir_horarios() sin disponibilidad docente."""
+
+    def test_docente_sin_disponibilidades_no_bloquea(
+        self, app, asignacion_ejemplo
+    ):
+        docente = Docente(nombre="Docente sin franjas")
+        db.session.add(docente)
+        db.session.commit()
+        asignacion_ejemplo.id_docente = docente.id_docente
+        db.session.commit()
+
+        sugeridos = sugerir_horarios(asignacion_ejemplo.id_asignacion)
+
+        assert len(sugeridos) > 0
 
 
 class TestOcupaAula:
