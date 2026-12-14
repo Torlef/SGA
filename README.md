@@ -9,6 +9,23 @@ Sistema web de gestión de aulas académicas para UNRN (Universidad Nacional de 
 
 ---
 
+## Alcanes y límites
+SGA está pensado para uso **local y de un solo usuario**, en la computadora
+de quien administra las aulas. Antes de usarlo conviene tener en cuenta:
+
+- **Sin inicio de sesión ni roles.** Quien abre la aplicación puede ver y
+  modificar todo. No hay cuentas, permisos ni modo de solo lectura.
+- **Solo escucha en `127.0.0.1`.** No es accesible desde otras computadoras.
+  No lo expongan en una red ni en internet: no tiene control de acceso.
+- **Base SQLite local.** Los datos viven en `gestion_aulica.db`, junto al
+  ejecutable o al código. Está pensada para una persona editando a la vez,
+  no para varios usuarios simultáneos.
+- **Sin conexión a servicios externos.** Todo funciona offline.
+Para compartir la información con otras personas, usen la exportación a
+CSV, Excel o `.ics` desde la propia aplicación.
+
+---
+
 ## Instalación y ejecución
 
 ### Opción 1: Ejecutable (recomendado)
@@ -413,7 +430,7 @@ Los archivos temporales de importación, reportes y respaldos se crean en
 directorios de pytest (`tmp_path`), nunca en los directorios reales del
 proyecto.
 
-**Total: 1067 tests.**
+**Total: 1106 tests.**
 
 ### Cobertura y ramas
 
