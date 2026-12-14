@@ -452,6 +452,7 @@ def _aula_cumple(
     fin: int,
     cantidad_asistentes: int,
     equipamientos_requeridos: list[dict[str, Any]] | None,
+    tipo_uso: str | None = None,
 ) -> bool:
     """Verifica si un aula cumple las condiciones de sugerencia.
 
@@ -466,24 +467,152 @@ def _aula_cumple(
         fin: Minutos de fin desde medianoche.
         cantidad_asistentes: Cantidad de asistentes esperados.
         equipamientos_requeridos: Equipamiento necesario, si corresponde.
+        tipo_uso: Tipo de uso de la asignacion, para descartar aulas de
+            posgrado en clases de otro tipo.
 
     Returns:
         bool: ``True`` si el aula puede sugerirse.
     """
+    return (
+        _motivo_descarte(
+            aula,
+            incompatibles,
+            ocupadas,
+            horarios,
+            hora_inicio,
+            hora_fin,
+            inicio,
+            fin,
+            cantidad_asistentes,
+            equipamientos_requeridos,
+            tipo_uso=tipo_uso,
+        )
+        is None
+    )
+
+
+MOTIVO_CONTADOR_AULA = {
+    "ocupada": "ocupadas en la franja horaria",
+    "horario": "fuera del horario de la locación",
+    "capacidad": "con capacidad insuficiente",
+    "equipamiento": "sin el equipamiento requerido",
+    "posgrado": "de posgrado para una clase de otro tipo",
+}
+
+
+def _motivo_descarte(
+    aula: Aula,
+    incompatibles: dict[int, set[int]],
+    ocupadas: dict[int, list[Asignacion]],
+    horarios: dict[int, HorarioLocacion],
+    hora_inicio: str,
+    hora_fin: str,
+    inicio: int,
+    fin: int,
+    cantidad_asistentes: int,
+    equipamientos_requeridos: list[dict[str, Any]] | None,
+    tipo_uso: str | None = None,
+) -> str | None:
+    """Indica por que un aula no puede sugerirse.
+
+    La verificacion sigue el mismo orden que la sugerencia: ocupacion,
+    horario de locacion, tipo de posgrado, capacidad y equipamiento.
+
+    Args:
+        aula: Aula a evaluar.
+        incompatibles: IDs incompatibles indexados por aula.
+        ocupadas: Asignaciones ocupadas indexadas por aula.
+        horarios: Horarios de apertura indexados por locacion.
+        hora_inicio: Hora de inicio (HH:MM).
+        hora_fin: Hora de fin (HH:MM).
+        inicio: Minutos de inicio desde medianoche.
+        fin: Minutos de fin desde medianoche.
+        cantidad_asistentes: Cantidad de asistentes esperados.
+        equipamientos_requeridos: Equipamiento necesario, si corresponde.
+        tipo_uso: Tipo de uso de la asignacion.
+
+    Returns:
+        str | None: Motivo del descarte, o ``None`` si el aula cumple.
+    """
     if not _aula_sin_conflicto(
         aula, incompatibles, ocupadas, hora_inicio, hora_fin
     ):
-        return False
+        return "ocupada"
     if not _aula_en_horario(aula, horarios, inicio, fin):
-        return False
+        return "horario"
+    if tipo_uso and tipo_uso != "posgrado" and aula.esPosgrado:
+        return "posgrado"
     if _capacidad_efectiva(aula) < cantidad_asistentes:
-        return False
+        return "capacidad"
     if not equipamientos_requeridos:
-        return True
+        return None
     equipamiento = verificar_equipamiento(
         aula.id_aula, equipamientos_requeridos
     )
-    return not equipamiento["advertencia"]
+    if equipamiento["advertencia"]:
+        return "equipamiento"
+    return None
+
+
+def sugerir_aulas_motivos(
+    dia_semana: int,
+    hora_inicio: str,
+    hora_fin: str,
+    cantidad_asistentes: int,
+    equipamientos_requeridos: list[dict[str, Any]] | None = None,
+    fecha_inicio: date | None = None,
+    fecha_fin: date | None = None,
+    tipo_uso: str | None = None,
+    id_aula_excluida: int | None = None,
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Sugiere aulas libres e informa los motivos de cada descarte.
+
+    Args:
+        dia_semana: Dia de la semana (1 a 7).
+        hora_inicio: Hora de inicio (HH:MM).
+        hora_fin: Hora de fin (HH:MM).
+        cantidad_asistentes: Cantidad de asistentes esperados.
+        equipamientos_requeridos: Equipamiento necesario, si corresponde.
+        fecha_inicio: Inicio del rango de fechas.
+        fecha_fin: Fin del rango de fechas.
+        tipo_uso: Tipo de uso de la asignacion.
+        id_aula_excluida: Aula actual de la asignacion, que no se sugiere.
+
+    Returns:
+        tuple: Aulas sugeridas en formato ``Aula.to_dict()`` y contador de
+            aulas descartadas por motivo.
+    """
+    todas = _aulas_ordenadas()
+    ocupadas = _ocupacion_por_aula(dia_semana, fecha_inicio, fecha_fin)
+    horarios = _horarios_por_locacion(dia_semana)
+    incompatibles = _incompatibles_por_aula(todas)
+    inicio = hora_a_minutos(hora_inicio)
+    fin = hora_a_minutos(hora_fin)
+
+    sugeridas = []
+    descartadas: dict[str, int] = {}
+    for aula in todas:
+        if aula.id_aula == id_aula_excluida:
+            continue
+        motivo = _motivo_descarte(
+            aula,
+            incompatibles,
+            ocupadas,
+            horarios,
+            hora_inicio,
+            hora_fin,
+            inicio,
+            fin,
+            cantidad_asistentes,
+            equipamientos_requeridos,
+            tipo_uso=tipo_uso,
+        )
+        if motivo is None:
+            sugeridas.append(aula.to_dict())
+            continue
+        descartadas[motivo] = descartadas.get(motivo, 0) + 1
+
+    return sugeridas, descartadas
 
 
 def sugerir_aulas(
@@ -494,6 +623,8 @@ def sugerir_aulas(
     equipamientos_requeridos: list[dict[str, Any]] | None = None,
     fecha_inicio: date | None = None,
     fecha_fin: date | None = None,
+    tipo_uso: str | None = None,
+    id_aula_excluida: int | None = None,
 ) -> list[dict[str, Any]]:
     """Sugiere aulas disponibles ordenadas por mayor capacidad (RF-17).
 
@@ -507,33 +638,23 @@ def sugerir_aulas(
         equipamientos_requeridos: Equipamiento necesario, si corresponde.
         fecha_inicio: Inicio del rango de fechas.
         fecha_fin: Fin del rango de fechas.
+        tipo_uso: Tipo de uso de la asignacion.
+        id_aula_excluida: Aula que no se sugiere como alternativa.
 
     Returns:
         list: Aulas sugeridas en formato ``Aula.to_dict()``.
     """
-    todas = _aulas_ordenadas()
-    ocupadas = _ocupacion_por_aula(dia_semana, fecha_inicio, fecha_fin)
-    horarios = _horarios_por_locacion(dia_semana)
-    incompatibles = _incompatibles_por_aula(todas)
-    inicio = hora_a_minutos(hora_inicio)
-    fin = hora_a_minutos(hora_fin)
-
-    sugeridas = []
-    for aula in todas:
-        if _aula_cumple(
-            aula,
-            incompatibles,
-            ocupadas,
-            horarios,
-            hora_inicio,
-            hora_fin,
-            inicio,
-            fin,
-            cantidad_asistentes,
-            equipamientos_requeridos,
-        ):
-            sugeridas.append(aula.to_dict())
-
+    sugeridas, _ = sugerir_aulas_motivos(
+        dia_semana,
+        hora_inicio,
+        hora_fin,
+        cantidad_asistentes,
+        equipamientos_requeridos=equipamientos_requeridos,
+        fecha_inicio=fecha_inicio,
+        fecha_fin=fecha_fin,
+        tipo_uso=tipo_uso,
+        id_aula_excluida=id_aula_excluida,
+    )
     return sugeridas
 
 

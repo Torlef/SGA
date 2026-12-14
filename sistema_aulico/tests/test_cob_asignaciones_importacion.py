@@ -542,6 +542,22 @@ def test_exportar_csv_incluye_materia_y_locacion(client, asignacion_ejemplo):
     assert "Anasagasti" in texto
 
 
+def test_exportar_csv_usa_punto_y_coma_y_encabezado_acentuado(
+    client, asignacion_ejemplo
+):
+    response = client.get("/exportar/csv")
+    texto = response.get_data(as_text=True)
+
+    lineas = texto.splitlines()
+    encabezado = lineas[0].lstrip("\ufeff")
+    assert "Día" in encabezado
+    assert encabezado.count(";") == 13
+    assert encabezado.count(",") == 0
+    primera = lineas[1]
+    assert primera.count(";") == 13
+    assert "," not in primera
+
+
 def test_importar_sin_archivo_o_extension_invalida(client):
     response = client.post("/importar", data={})
     assert response.status_code == 302

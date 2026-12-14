@@ -106,7 +106,7 @@ def exportar_csv() -> ResponseReturnValue:
     idsMaterias = {a.idMateria for a in asignaciones if a.idMateria}
     materias = _materias_por_ids(idsMaterias)
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = csv.writer(output, delimiter=";")
     writer.writerow(
         [
             "ID",
@@ -115,7 +115,7 @@ def exportar_csv() -> ResponseReturnValue:
             "Tipo",
             "Materia/Evento",
             "Docente",
-            "Dia",
+            "Día",
             "Hora Inicio",
             "Hora Fin",
             "Fecha Inicio",

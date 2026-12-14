@@ -2,7 +2,7 @@
 
 from sqlalchemy.exc import IntegrityError
 
-from data.modelos import Carrera, db
+from data.modelos import Carrera, Materia, db
 
 
 def _error_integridad():
@@ -233,3 +233,219 @@ def test_eliminar_carrera_integrity_error(client, app, monkeypatch):
     )
 
     assert "No se pudo eliminar" in response.get_data(as_text=True)
+
+
+def test_nueva_carrera_guarda_anios_y_regimen(client, app):
+    response = client.post(
+        "/carreras/nueva",
+        data={
+            "nombre": "Ingeniería en Telecomunicaciones",
+            "codigo": "IT",
+            "anios": "4",
+            "regimen": "semestral",
+        },
+        follow_redirects=True,
+    )
+
+    assert response.status_code == 200
+    carrera = Carrera.query.filter_by(codigo="IT").one()
+    assert carrera.anios == 4
+    assert carrera.regimen == "semestral"
+
+
+def test_nueva_carrera_sin_anios_usa_el_default(client, app):
+    client.post(
+        "/carreras/nueva",
+        data={"nombre": "Carrera por defecto", "regimen": "cuatrimestral"},
+    )
+
+    carrera = Carrera.query.filter_by(nombre="Carrera por defecto").one()
+    assert carrera.anios == 5
+    assert carrera.regimen == "cuatrimestral"
+
+
+def test_nueva_carrera_rechaza_anios_fuera_de_rango(client):
+    response = client.post(
+        "/carreras/nueva",
+        data={"nombre": "Carrera larga", "anios": "9", "regimen": "anual"},
+    )
+
+    assert response.status_code == 200
+    assert "cantidad de años" in response.get_data(as_text=True)
+    assert Carrera.query.count() == 0
+
+
+def test_nueva_carrera_rechaza_anios_no_numericos(client):
+    response = client.post(
+        "/carreras/nueva",
+        data={"nombre": "Carrera rara", "anios": "abc", "regimen": "anual"},
+    )
+
+    assert response.status_code == 200
+    assert "cantidad de años" in response.get_data(as_text=True)
+    assert Carrera.query.count() == 0
+
+
+def test_nueva_carrera_rechaza_regimen_desconocido(client):
+    response = client.post(
+        "/carreras/nueva",
+        data={"nombre": "Carrera sin regimen", "regimen": "bimestral"},
+    )
+
+    assert response.status_code == 200
+    assert "régimen" in response.get_data(as_text=True)
+    assert Carrera.query.count() == 0
+
+
+def test_listado_muestra_anios_y_regimen(client, app):
+    client.post(
+        "/carreras/nueva",
+        data={
+            "nombre": "Artes Audiovisuales",
+            "codigo": "AA",
+            "anios": "6",
+            "regimen": "anual",
+        },
+    )
+
+    html = client.get("/carreras").get_data(as_text=True)
+
+    assert "<th>Años</th>" in html
+    assert "<th>Régimen</th>" in html
+    assert "<td>6</td>" in html
+    assert "<td>Anual</td>" in html
+
+
+def test_reduccion_de_anios_bloqueada_por_materias(client, app):
+    carrera = Carrera(nombre="Carrera completa", codigo="CF")
+    db.session.add(carrera)
+    db.session.flush()
+    for numero in range(1, 7):
+        db.session.add(
+            Materia(
+                codigoSiu=f"CF{numero:03d}",
+                nombre=f"Materia {numero}",
+                idCarrera=carrera.idCarrera,
+                anioPlan=5,
+                modalidad="presencial",
+            )
+        )
+    db.session.commit()
+
+    response = client.post(
+        f"/carreras/{carrera.idCarrera}/editar",
+        data={
+            "nombre": "Carrera completa",
+            "codigo": "CF",
+            "anios": "4",
+            "regimen": "cuatrimestral",
+        },
+    )
+
+    html = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert "No se puede reducir la duración" in html
+    assert "Materia 1" in html
+    assert "1 más" in html
+    db.session.refresh(carrera)
+    assert carrera.anios == 5
+
+
+def test_reduccion_de_anios_bloqueada_con_mas_de_cinco_materias(client, app):
+    """Bloquea la reduccion cuando mas de cinco materias superan el anio."""
+    carrera = Carrera(
+        nombre="Carrera extensa",
+        codigo="CG",
+        anios=5,
+        regimen="cuatrimestral",
+    )
+    db.session.add(carrera)
+    db.session.flush()
+    for numero in range(1, 8):
+        db.session.add(
+            Materia(
+                codigoSiu=f"CG{numero:03d}",
+                nombre=f"Materia {numero}",
+                idCarrera=carrera.idCarrera,
+                anioPlan=6,
+                modalidad="presencial",
+            )
+        )
+    db.session.commit()
+
+    response = client.post(
+        f"/carreras/{carrera.idCarrera}/editar",
+        data={
+            "nombre": "Carrera extensa",
+            "codigo": "CG",
+            "anios": "4",
+            "regimen": "cuatrimestral",
+        },
+    )
+
+    html = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert "No se puede reducir la duración" in html
+    assert "y 2 más" in html
+    db.session.refresh(carrera)
+    assert carrera.anios == 5
+
+
+def test_reduccion_de_anios_bloqueada_sin_excedente(client, app):
+    """Bloquea la reduccion sin sufijo con cinco o menos materias afectadas."""
+    carrera = Carrera(
+        nombre="Carrera acotada",
+        codigo="CH",
+        anios=5,
+        regimen="cuatrimestral",
+    )
+    db.session.add(carrera)
+    db.session.flush()
+    for numero in range(1, 4):
+        db.session.add(
+            Materia(
+                codigoSiu=f"CH{numero:03d}",
+                nombre=f"Materia {numero}",
+                idCarrera=carrera.idCarrera,
+                anioPlan=6,
+                modalidad="presencial",
+            )
+        )
+    db.session.commit()
+
+    response = client.post(
+        f"/carreras/{carrera.idCarrera}/editar",
+        data={
+            "nombre": "Carrera acotada",
+            "codigo": "CH",
+            "anios": "4",
+            "regimen": "cuatrimestral",
+        },
+    )
+
+    html = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert "No se puede reducir la duración" in html
+    assert "superan ese año (Materia 1, Materia 2, Materia 3)." in html
+    db.session.refresh(carrera)
+    assert carrera.anios == 5
+
+
+def test_aumento_de_anios_es_aceptado(client, carrera_materia_periodo):
+    carrera = carrera_materia_periodo["carrera"]
+
+    response = client.post(
+        f"/carreras/{carrera.idCarrera}/editar",
+        data={
+            "nombre": carrera.nombre,
+            "codigo": carrera.codigo or "",
+            "anios": "8",
+            "regimen": "anual",
+        },
+        follow_redirects=True,
+    )
+
+    assert "actualizada" in response.get_data(as_text=True)
+    db.session.refresh(carrera)
+    assert carrera.anios == 8
+    assert carrera.regimen == "anual"

@@ -33,6 +33,8 @@
     <tr>
       <th>Carrera</th>
       <th>Código</th>
+      <th>Años</th>
+      <th>Régimen</th>
       <th>Materias</th>
       <th>Docentes</th>
       <th>Asignaciones</th>
@@ -49,6 +51,8 @@
         {% endif %}
       </td>
       <td>{{ carrera.codigo or '—' }}</td>
+      <td>{{ carrera.anios }}</td>
+      <td>{{ etiquetas_regimen.get(carrera.regimen, carrera.regimen) }}</td>
       <td>{{ materias_por_carrera.get(carrera.idCarrera, 0) }}</td>
       <td>{{ carrera.docentes|length }}</td>
       <td>{{ asignaciones_por_carrera.get(carrera.idCarrera, 0) }}</td>

@@ -11,6 +11,7 @@ from core.colores import (
 )
 from data.modelos import (
     Asignacion,
+    AsignacionEquipamientoRequerido,
     Aula,
     Carrera,
     Docente,
@@ -143,6 +144,20 @@ def test_generar_planilla_con_docente(app, carrera_materia_periodo):
     assert hoja["B2"].value == "1001"
     assert hoja["G2"].value == carrera.nombre
     assert hoja["H2"].value == materia.codigoSiu
+
+
+def test_generar_planilla_activa_wrap_en_celdas_largas(app):
+    carrera = Carrera(nombre="Ingeniería con un nombre de carrera muy largo")
+    docente = Docente(nombre="Ana", legajo="1001", activo=True)
+    docente.carreras = [carrera]
+    db.session.add(docente)
+    db.session.commit()
+
+    libro = generar_planilla_docentes([docente])
+    hoja = libro.active
+
+    assert hoja["G2"].alignment.wrap_text is True
+    assert hoja["A2"].alignment.wrap_text is not True
 
 
 def test_buscar_carrera_por_codigo(app, carrera_materia_periodo):
@@ -568,7 +583,149 @@ def test_conflictos_docente_no_superpuestos(
 
 
 def test_obtener_alternativas_inexistente(app):
-    assert obtener_alternativas_conflicto(9999) == []
+    resultado = obtener_alternativas_conflicto(9999)
+
+    assert resultado["aulas"] == []
+    assert "no existe" in resultado["motivo"]
+
+
+def test_obtener_alternativas_devuelve_motivo_de_capacidad(
+    app, aula_con_equipamiento, carrera_materia_periodo, seed_data
+):
+    locacion = seed_data["locaciones"][0]
+    for nombre in ("S1", "S2"):
+        db.session.add(
+            Aula(
+                nombre=nombre,
+                id_locacion=locacion.id_locacion,
+                capacidad=30,
+            )
+        )
+    db.session.commit()
+    asignacion = _asignacion(
+        carrera_materia_periodo["periodo"],
+        Aula.query.filter_by(nombre="S1").one(),
+        cantidad_asistentes=50,
+        dia_semana=3,
+        hora_inicio="08:00",
+        hora_fin="10:00",
+    )
+
+    resultado = obtener_alternativas_conflicto(asignacion.id_asignacion)
+
+    assert resultado["aulas"] == []
+    assert "capacidad insuficiente" in resultado["motivo"]
+
+
+def test_obtener_alternativas_devuelve_motivo_de_equipamiento(
+    app, aula_con_equipamiento, carrera_materia_periodo, seed_data
+):
+    aula = aula_con_equipamiento["aula"]
+    locacion = seed_data["locaciones"][0]
+    db.session.add(
+        Aula(
+            nombre="SIN-EQ",
+            id_locacion=locacion.id_locacion,
+            capacidad=40,
+        )
+    )
+    db.session.commit()
+    asignacion = _asignacion(
+        carrera_materia_periodo["periodo"],
+        aula,
+        dia_semana=4,
+        hora_inicio="08:00",
+        hora_fin="10:00",
+    )
+    db.session.add(
+        AsignacionEquipamientoRequerido(
+            id_asignacion=asignacion.id_asignacion,
+            id_equipamiento=seed_data["equipamientos"][1].id_equipamiento,
+            cantidad_requerida=5,
+        )
+    )
+    db.session.commit()
+
+    resultado = obtener_alternativas_conflicto(asignacion.id_asignacion)
+
+    assert resultado["aulas"] == []
+    assert "equipamiento requerido" in resultado["motivo"]
+
+
+def test_obtener_alternativas_descarta_aula_de_posgrado(
+    app, aula_posgrado, carrera_materia_periodo
+):
+    asignacion = _asignacion(
+        carrera_materia_periodo["periodo"],
+        None,
+        cantidad_asistentes=10,
+        dia_semana=1,
+        hora_inicio="08:00",
+        hora_fin="10:00",
+    )
+
+    resultado = obtener_alternativas_conflicto(asignacion.id_asignacion)
+
+    assert resultado["aulas"] == []
+    assert "posgrado" in resultado["motivo"]
+
+
+def test_obtener_alternativas_motivo_fuera_del_horario(
+    app, aula_con_equipamiento, carrera_materia_periodo, seed_data
+):
+    locacion = seed_data["locaciones"][1]
+    aula = Aula(
+        nombre="SABADO",
+        id_locacion=locacion.id_locacion,
+        capacidad=40,
+    )
+    db.session.add(aula)
+    db.session.commit()
+    asignacion = _asignacion(
+        carrera_materia_periodo["periodo"],
+        aula,
+        dia_semana=6,
+        hora_inicio="13:00",
+        hora_fin="15:00",
+    )
+
+    resultado = obtener_alternativas_conflicto(asignacion.id_asignacion)
+
+    assert resultado["aulas"] == []
+    assert "horario" in resultado["motivo"]
+
+
+def test_obtener_alternativas_excluye_el_aula_actual(
+    app,
+    aula_con_equipamiento,
+    carrera_materia_periodo,
+    seed_data,
+    aula_posgrado,
+):
+    aula = aula_con_equipamiento["aula"]
+    locacion = seed_data["locaciones"][0]
+    db.session.add(
+        Aula(
+            nombre="LIBRE",
+            id_locacion=locacion.id_locacion,
+            capacidad=40,
+        )
+    )
+    db.session.commit()
+    asignacion = _asignacion(
+        carrera_materia_periodo["periodo"],
+        aula,
+        dia_semana=5,
+        hora_inicio="08:00",
+        hora_fin="10:00",
+    )
+
+    resultado = obtener_alternativas_conflicto(asignacion.id_asignacion)
+
+    nombres = [alternativa["nombre"] for alternativa in resultado["aulas"]]
+    assert aula.nombre not in nombres
+    assert "LIBRE" in nombres
+    assert resultado["motivo"] is None
 
 
 def test_sugerir_horarios_asignacion_inexistente(app):

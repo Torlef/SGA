@@ -184,10 +184,14 @@
                aria-label="Filtrar aulas">
         <select name="id_aula" id="id_aula" data-change="buscarSugerencias"{% if errores_campos.get('id_aula') %} aria-invalid="true" aria-describedby="error-id_aula"{% endif %}>
           <option value="" id="aula-sin-opcion">Sin aula (virtual)</option>
-          {% for a in aulas %}
-          <option value="{{ a.id_aula }}" {{ 'selected' if id_aula_actual|string == a.id_aula|string }}>
-            {{ a.nombre }} – {{ a.locacion.nombre }} (cap. {{ a.capacidad }})
-          </option>
+          {% for grupo in aulas_por_locacion %}
+          <optgroup label="{{ grupo.nombre }}">
+            {% for a in grupo.aulas %}
+            <option value="{{ a.id_aula }}" data-locacion="{{ grupo.nombre }}" {{ 'selected' if id_aula_actual|string == a.id_aula|string }}>
+              {{ a.nombre }} (cap. {{ a.capacidad }})
+            </option>
+            {% endfor %}
+          </optgroup>
           {% endfor %}
         </select>
         <small id="aula-hint" class="texto-suave"></small>

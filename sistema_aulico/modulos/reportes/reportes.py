@@ -48,7 +48,7 @@ COLOR_HEADER = PatternFill(
     fill_type="solid",
 )
 TAMANO_FUENTE_ENCABEZADO = 10
-ANCHO_MAXIMO_COLUMNA = 40
+ANCHO_MAXIMO_COLUMNA = 60
 ESPACIO_EXTRA_COLUMNA = 2
 LONGITUD_MAXIMA_HOJA = 31
 FILA_INICIAL_DATOS = 2
@@ -347,12 +347,21 @@ def _escribir_filas(
 def _ajustar_anchos(hoja: Worksheet) -> None:
     """Ajusta el ancho de cada columna al contenido.
 
+    Las columnas con texto mas largo que ``ANCHO_MAXIMO_COLUMNA`` activan
+    ``wrap_text`` en esas celdas; el alto de fila queda automatico para que
+    Excel despliegue el contenido completo en varias lineas.
+
     Args:
         hoja: Hoja de openpyxl a ajustar.
     """
     for columna in hoja.columns:
+        celdas = [
+            celda
+            for celda in columna
+            if celda.value is not None and str(celda.value) != ""
+        ]
         longitudMaxima = max(
-            (len(str(celda.value)) for celda in columna if celda.value),
+            (len(str(celda.value)) for celda in celdas),
             default=0,
         )
         ancho = min(
@@ -360,6 +369,9 @@ def _ajustar_anchos(hoja: Worksheet) -> None:
             ANCHO_MAXIMO_COLUMNA,
         )
         hoja.column_dimensions[columna[0].column_letter].width = ancho
+        for celda in celdas:
+            if len(str(celda.value)) > ANCHO_MAXIMO_COLUMNA:
+                celda.alignment = Alignment(wrap_text=True, vertical="top")
 
 
 def _escribir_hoja(

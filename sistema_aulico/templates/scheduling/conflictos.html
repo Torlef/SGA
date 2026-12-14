@@ -91,14 +91,19 @@
       <small class="texto-suave">{{ conflicto.asignacionA.fecha_inicio }} a {{ conflicto.asignacionA.fecha_fin }}</small><br>
       <small class="texto-suave">{{ conflicto.asignacionA.docente.nombre if conflicto.asignacionA.docente else (conflicto.asignacionA.docente_responsable or 'Sin docente') }}</small>
       {% if conflicto.tipo != 'docente' %}
+      {% set altA = alternativas[conflicto.asignacionA.id_asignacion] %}
       <form method="POST" action="{{ url_for('main.reasignar', id=conflicto.asignacionA.id_asignacion) }}" class="separacion-superior-chica">
+        {% if altA.aulas %}
         <select name="id_aula_nueva" class="ayuda-compacta">
           <option value="">Elegir aula alternativa...</option>
-          {% for alt in alternativas[conflicto.asignacionA.id_asignacion] %}
+          {% for alt in altA.aulas %}
           <option value="{{ alt.id_aula }}">{{ alt.nombre }} - {{ alt.locacion_nombre }} (cap. {{ alt.capacidad }})</option>
           {% endfor %}
         </select>
         <button type="submit" class="btn btn-sm btn-primary separacion-izquierda">Reasignar</button>
+        {% else %}
+        <small class="texto-ayuda">{{ altA.motivo }}</small>
+        {% endif %}
       </form>
       {% endif %}
       <form method="POST" action="{{ url_for('main.mover_horario', id=conflicto.asignacionA.id_asignacion) }}" class="separacion-superior-minima">
@@ -122,14 +127,19 @@
       <small class="texto-suave">{{ conflicto.asignacionB.fecha_inicio }} a {{ conflicto.asignacionB.fecha_fin }}</small><br>
       <small class="texto-suave">{{ conflicto.asignacionB.docente.nombre if conflicto.asignacionB.docente else (conflicto.asignacionB.docente_responsable or 'Sin docente') }}</small>
       {% if conflicto.tipo != 'docente' %}
+      {% set altB = alternativas[conflicto.asignacionB.id_asignacion] %}
       <form method="POST" action="{{ url_for('main.reasignar', id=conflicto.asignacionB.id_asignacion) }}" class="separacion-superior-chica">
+        {% if altB.aulas %}
         <select name="id_aula_nueva" class="ayuda-compacta">
           <option value="">Elegir aula alternativa...</option>
-          {% for alt in alternativas[conflicto.asignacionB.id_asignacion] %}
+          {% for alt in altB.aulas %}
           <option value="{{ alt.id_aula }}">{{ alt.nombre }} - {{ alt.locacion_nombre }} (cap. {{ alt.capacidad }})</option>
           {% endfor %}
         </select>
         <button type="submit" class="btn btn-sm btn-primary separacion-izquierda">Reasignar</button>
+        {% else %}
+        <small class="texto-ayuda">{{ altB.motivo }}</small>
+        {% endif %}
       </form>
       {% endif %}
       <form method="POST" action="{{ url_for('main.mover_horario', id=conflicto.asignacionB.id_asignacion) }}" class="separacion-superior-minima">

@@ -4,6 +4,7 @@ from data.modelos import Asignacion, Carrera, Docente, Materia, db
 from modulos.academico.academia import (
     _asignar_materias_carrera,
     _error_materia,
+    _error_plan_materia,
 )
 
 
@@ -511,3 +512,55 @@ def test_asignar_materias_carrera_ignora_materias_ajenas(
 
     assert materia.idCarrera == carrera.idCarrera
     assert ajena.idCarrera == otra.idCarrera
+
+
+def test_materia_con_anio_mayor_que_la_carrera_es_rechazada(client, app):
+    carrera = Carrera(nombre="Carrera corta", codigo="CC", anios=4)
+    db.session.add(carrera)
+    db.session.commit()
+
+    response = client.post(
+        "/materias/nueva",
+        data={
+            "codigoSiu": "CC101",
+            "nombre": "Materia del quinto año",
+            "idCarrera": str(carrera.idCarrera),
+            "regimen": "cuatrimestral",
+            "modalidad": "presencial",
+            "anioPlan": "5",
+            "cuatrimestrePlan": "1",
+        },
+    )
+
+    html = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert "año del plan" in html
+    assert "máximo 4" in html
+    assert Materia.query.count() == 0
+
+
+def test_materia_con_anio_dentro_de_la_carrera_se_crea(client, app):
+    carrera = Carrera(nombre="Carrera normal", codigo="CN", anios=4)
+    db.session.add(carrera)
+    db.session.commit()
+
+    response = client.post(
+        "/materias/nueva",
+        data={
+            "codigoSiu": "CN101",
+            "nombre": "Materia del cuarto año",
+            "idCarrera": str(carrera.idCarrera),
+            "regimen": "cuatrimestral",
+            "modalidad": "presencial",
+            "anioPlan": "4",
+            "cuatrimestrePlan": "1",
+        },
+    )
+
+    assert response.status_code == 302
+    assert Materia.query.filter_by(codigoSiu="CN101").one()
+
+
+def test_error_plan_materia_con_carrera_inexistente(app):
+    assert _error_plan_materia(2, None, None, id_carrera=9999) is None
+    assert _error_plan_materia(7, None, None, id_carrera=None) is None

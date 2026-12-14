@@ -132,6 +132,37 @@ class TestConflictosCalendario:
         }
         assert "DIA-MAL" not in codigos
 
+    def test_api_deduplica_el_conflicto_del_mismo_par(
+        self, client, asignacion_ejemplo, carrera_materia_periodo
+    ):
+        _crear_asignacion(
+            carrera_materia_periodo["periodo"],
+            asignacion_ejemplo.aula,
+            materia_codigo="REPET01",
+            fecha_inicio=date(2025, 8, 4),
+            fecha_fin=date(2025, 8, 25),
+        )
+
+        data = client.get("/api/asignaciones/json").get_json()
+
+        conflictos = data["conflictos"]
+        assert len(conflictos) == 1
+        conflicto = conflictos[0]
+        materias = conflicto["materia1"] + " " + conflicto["materia2"]
+        assert conflicto["aula"] == asignacion_ejemplo.aula.nombre
+        assert "Programación I" in materias
+        assert "REPET01" in materias
+        horarios = {conflicto["horario1"], conflicto["horario2"]}
+        assert horarios == {"10:00-12:00", "11:00-13:00"}
+
+    def test_id_asignacion_evento_ignora_identificadores_invalidos(self):
+        from modulos.programacion.calendario import _id_asignacion_evento
+
+        assert _id_asignacion_evento({"id": "7-2025-08-04"}) == 7
+        assert _id_asignacion_evento({"id": "abc-2025-08-04"}) == 0
+        assert _id_asignacion_evento({"id": None}) == 0
+        assert _id_asignacion_evento({}) == 0
+
     def test_api_reporta_fechas_invertidas(
         self, client, asignacion_ejemplo, carrera_materia_periodo
     ):

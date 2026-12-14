@@ -7,7 +7,10 @@ from itertools import combinations
 from typing import Any
 
 from data.modelos import DIAS_SEMANA, Asignacion, Aula, db
-from modulos.programacion.reglas.aulas import sugerir_aulas
+from modulos.programacion.reglas.aulas import (
+    MOTIVO_CONTADOR_AULA,
+    sugerir_aulas_motivos,
+)
 from modulos.programacion.reglas.tiempo import (
     _excepcion_resuelve,
     _recurrencias_se_superponen,
@@ -440,29 +443,73 @@ def detectar_conflictos_periodo(idPeriodo: int) -> list[dict[str, Any]]:
     return conflictos
 
 
+def _motivo_sin_alternativas(motivos: dict[str, int]) -> str:
+    """Arma el mensaje que explica por que no hay aulas alternativas.
+
+    Args:
+        motivos: Contador de aulas descartadas por motivo.
+
+    Returns:
+        str: Resumen legible de los descartes o el caso sin aulas cargadas.
+    """
+    if not motivos:
+        return "Sin alternativas: no hay aulas cargadas para ese día y horario."
+    partes = []
+    for clave, frase in MOTIVO_CONTADOR_AULA.items():
+        cantidad = motivos.get(clave)
+        if not cantidad:
+            continue
+        palabra = "aula" if cantidad == 1 else "aulas"
+        partes.append(f"{cantidad} {palabra} {frase}")
+    return "Sin alternativas: " + ", ".join(partes) + "."
+
+
 def obtener_alternativas_conflicto(
     idAsignacion: int,
-) -> list[dict[str, Any]]:
+) -> dict[str, Any]:
     """Obtiene aulas alternativas para una asignacion conflictiva.
 
-    Usa ``sugerir_aulas()`` con los datos de la asignacion para encontrar
-    aulas que no tengan conflicto de horario.
+    Usa ``sugerir_aulas()`` con los datos reales de la asignacion, incluido
+    el tipo de uso y el equipamiento requerido, y excluye el aula actual.
+    Cuando no hay alternativas, devuelve el motivo del descarte para
+    mostrarlo en la tarjeta del conflicto en lugar de un selector vacio.
 
     Args:
         idAsignacion: ID de la asignacion que necesita reubicacion.
 
     Returns:
-        list: Aulas disponibles en formato ``Aula.to_dict()``.
+        dict: ``aulas`` disponibles en formato ``Aula.to_dict()`` y
+            ``motivo`` con la explicacion cuando la lista queda vacia.
     """
     asignacion = db.session.get(Asignacion, idAsignacion)
     if not asignacion:
-        return []
+        return {
+            "aulas": [],
+            "motivo": "La asignación no existe.",
+        }
 
-    return sugerir_aulas(
+    requerimientos = [
+        {
+            "id_equipamiento": requerimiento.id_equipamiento,
+            "cantidad": requerimiento.cantidad_requerida,
+        }
+        for requerimiento in asignacion.equipamientos_requeridos
+    ]
+
+    sugeridas, motivos = sugerir_aulas_motivos(
         asignacion.dia_semana,
         asignacion.hora_inicio,
         asignacion.hora_fin,
         asignacion.cantidad_asistentes,
+        equipamientos_requeridos=requerimientos,
         fecha_inicio=asignacion.fecha_inicio,
         fecha_fin=asignacion.fecha_fin,
+        tipo_uso=asignacion.tipo_uso,
+        id_aula_excluida=asignacion.id_aula,
     )
+    if sugeridas:
+        return {"aulas": sugeridas, "motivo": None}
+    return {
+        "aulas": [],
+        "motivo": _motivo_sin_alternativas(motivos),
+    }

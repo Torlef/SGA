@@ -124,6 +124,16 @@ class TestFormularios:
 
         assert "autocompletarFechas" in html
 
+    def test_formulario_asignacion_agrupa_aulas_por_locacion(
+        self, client, seed_data, aula_con_equipamiento
+    ):
+        html = client.get("/asignaciones/nueva").get_data(as_text=True)
+
+        assert "<optgroup" in html
+        assert 'label="Anasagasti"' in html
+        assert 'data-locacion="Anasagasti"' in html
+        assert 'placeholder="Filtrar aulas..."' in html
+
     def test_formulario_multiple_tiene_sesiones_dinamicas(
         self, client, seed_data, carrera_materia_periodo
     ):

@@ -558,6 +558,13 @@ class TestVistaConflictos:
     ):
         aula = aula_con_equipamiento["aula"]
         periodo = carrera_materia_periodo["periodo"]
+        aulaLibre = Aula(
+            nombre="B204",
+            id_locacion=aula.id_locacion,
+            capacidad=40,
+        )
+        db.session.add(aulaLibre)
+        db.session.commit()
 
         crear_asignacion_en_aula(
             aula,
@@ -584,6 +591,38 @@ class TestVistaConflictos:
         assert response.status_code == 200
         assert "Elegir aula alternativa" in html
         assert "Mover horario" in html
+
+    def test_muestra_motivo_cuando_no_hay_alternativas(
+        self, client, aula_con_equipamiento, carrera_materia_periodo
+    ):
+        aula = aula_con_equipamiento["aula"]
+        periodo = carrera_materia_periodo["periodo"]
+
+        crear_asignacion_en_aula(
+            aula,
+            periodo,
+            "CHOC03",
+            "10:00",
+            "12:00",
+            date(2025, 8, 1),
+            date(2025, 11, 30),
+        )
+        crear_asignacion_en_aula(
+            aula,
+            periodo,
+            "CHOC04",
+            "11:00",
+            "13:00",
+            date(2025, 8, 1),
+            date(2025, 11, 30),
+        )
+
+        response = client.get(f"/conflictos?periodo={periodo.idPeriodo}")
+        html = response.get_data(as_text=True)
+
+        assert response.status_code == 200
+        assert "Sin alternativas" in html
+        assert "Elegir aula alternativa" not in html
 
 
 class TestUnicidadDatos:

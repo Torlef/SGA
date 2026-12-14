@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from modulos.programacion.reglas.aulas import (
+    MOTIVO_CONTADOR_AULA,
     UMBRAL_AULA_SUBUTILIZADA,
     _aula_cumple,
     _aula_en_horario,
@@ -12,8 +13,10 @@ from modulos.programacion.reglas.aulas import (
     _horarios_por_locacion,
     _ids_incompatibles,
     _incompatibles_por_aula,
+    _motivo_descarte,
     _ocupacion_por_aula,
     sugerir_aulas,
+    sugerir_aulas_motivos,
     verificar_capacidad,
     verificar_disponibilidad,
     verificar_equipamiento,
@@ -106,6 +109,9 @@ __all__ = [
     "_aula_en_horario",
     "_aula_cumple",
     "sugerir_aulas",
+    "sugerir_aulas_motivos",
+    "_motivo_descarte",
+    "MOTIVO_CONTADOR_AULA",
     "verificar_posgrado",
     "UMBRAL_AULA_SUBUTILIZADA",
     "verificar_disponibilidad_docente",

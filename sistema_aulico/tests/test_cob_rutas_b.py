@@ -441,13 +441,19 @@ def test_conflictos_dia_ignora_eventos_sin_superposicion():
 def test_conflictos_dia_omite_pares_ya_reportados():
     eventos = [
         evento_calendario(
-            "b", "C1", "2025-08-04T08:00:00", "2025-08-04T09:00:00"
+            "7-2025-08-04",
+            "C1",
+            "2025-08-04T08:00:00",
+            "2025-08-04T09:00:00",
         ),
         evento_calendario(
-            "a", "C2", "2025-08-04T08:30:00", "2025-08-04T09:30:00"
+            "5-2025-08-04",
+            "C2",
+            "2025-08-04T08:30:00",
+            "2025-08-04T09:30:00",
         ),
     ]
-    pares = {("a", "b")}
+    pares = {(5, 7)}
 
     conflictos = calendario._conflictos_dia(
         "Aula", "2025-08-04", eventos, pares

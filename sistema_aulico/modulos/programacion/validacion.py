@@ -459,6 +459,34 @@ def _materias_busqueda(
     ]
 
 
+def _aulas_por_locacion(
+    aulas: list[Aula],
+) -> list[dict[str, Any]]:
+    """Agrupa las aulas del formulario por su locacion.
+
+    Args:
+        aulas: Aulas ordenadas disponibles para el formulario.
+
+    Returns:
+        list: Grupos con la locacion y sus aulas, ordenados por nombre de
+            locacion.
+    """
+    grupos: dict[int, dict[str, Any]] = {}
+    for aula in aulas:
+        locacion = aula.locacion
+        clave = locacion.id_locacion if locacion else 0
+        grupo = grupos.setdefault(
+            clave,
+            {
+                "locacion": locacion,
+                "nombre": locacion.nombre if locacion else "Sin locación",
+                "aulas": [],
+            },
+        )
+        grupo["aulas"].append(aula)
+    return sorted(grupos.values(), key=lambda grupo: grupo["nombre"].lower())
+
+
 def _contexto_asignacion(
     aulas: list[Aula],
     equipamientos: list[Equipamiento],
@@ -511,9 +539,11 @@ def _contexto_asignacion(
             DictadoMateria.idMateria, DictadoMateria.idPeriodo
         ).all()
     ]
+    aulasPorLocacion = _aulas_por_locacion(aulas)
     return {
         "asignacion": asignacion,
         "aulas": aulas,
+        "aulas_por_locacion": aulasPorLocacion,
         "equipamientos": equipamientos,
         "docentes": docentes,
         "materias": materias,

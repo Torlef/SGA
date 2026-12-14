@@ -12,9 +12,11 @@ from sqlalchemy import text
 from data.modelos import (
     Asignacion,
     Aula,
+    Carrera,
     DisponibilidadDocente,
     Docente,
     DocenteHorarioPreferido,
+    Materia,
     db,
 )
 from modulos.academico.docentes import _error_franjas, _leer_franjas
@@ -593,3 +595,68 @@ def test_error_franjas_permite_rangos_contiguos():
     franjas = [(1, "08:00", "10:00"), (1, "10:00", "12:00")]
 
     assert _error_franjas(franjas, "disponibilidad") is None
+
+
+class TestCoherenciaCarrerasMaterias:
+    """Las materias del docente deben pertenecer a sus carreras."""
+
+    def _carreras_y_materias(self):
+        """Crea tres carreras con una materia cada una."""
+        carreras = [
+            Carrera(nombre=f"Carrera {letra}", codigo=f"C{letra}")
+            for letra in ("A", "B", "C")
+        ]
+        db.session.add_all(carreras)
+        db.session.flush()
+        materias = [
+            Materia(
+                codigoSiu=f"C{letra}101",
+                nombre=f"Materia de {letra}",
+                idCarrera=carrera.idCarrera,
+                modalidad="presencial",
+            )
+            for letra, carrera in zip(("A", "B", "C"), carreras, strict=True)
+        ]
+        db.session.add_all(materias)
+        db.session.commit()
+        return carreras, materias
+
+    def test_agrega_la_carrera_de_una_materia_no_seleccionada(
+        self, client, app
+    ):
+        carreras, materias = self._carreras_y_materias()
+
+        response = client.post(
+            "/docentes/nuevo",
+            data={
+                "nombre": "Juan Pérez",
+                "carreras": [
+                    str(carreras[0].idCarrera),
+                    str(carreras[1].idCarrera),
+                ],
+                "materias": [
+                    str(materias[0].idMateria),
+                    str(materias[1].idMateria),
+                    str(materias[2].idMateria),
+                ],
+            },
+        )
+
+        assert response.status_code == 302
+        docente = Docente.query.one()
+        idsCarreras = {carrera.idCarrera for carrera in docente.carreras}
+        assert idsCarreras == {
+            carreras[0].idCarrera,
+            carreras[1].idCarrera,
+            carreras[2].idCarrera,
+        }
+        assert len(docente.materias) == 3
+
+    def test_formulario_marca_la_carrera_de_cada_materia(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        html = client.get("/docentes/nuevo").get_data(as_text=True)
+
+        assert 'data-id-carrera="' in html
+        assert 'id="aviso-materias-docente"' in html
+        assert "aplicarFiltroCarrerasDocente" in html

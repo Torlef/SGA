@@ -64,13 +64,14 @@
         <div class="check-list" id="lista-materias-docente"
              data-selector-modal data-titulo="Seleccionar materias">
           {% for materia in materias %}
-          <label>
+          <label data-id-carrera="{{ materia.idCarrera }}">
             <input type="checkbox" name="materias" value="{{ materia.idMateria }}"
                    {{ 'checked' if docente and materia in docente.materias }}>
             {{ materia.codigoSiu or 'Sin código' }} - {{ materia.nombre }}{% if materia.carrera %} ({{ materia.carrera.nombre }}){% endif %}
           </label>
           {% endfor %}
         </div>
+        <p class="texto-suave separacion-superior-minima" id="aviso-materias-docente" role="status"></p>
       </div>
       <div class="form-group">
         <label>Aulas preferidas</label>
@@ -170,6 +171,46 @@ const DIAS = [[1,'Lunes'],[2,'Martes'],[3,'Miércoles'],[4,'Jueves'],[5,'Viernes
 
 let contadorFranja = 0;
 
+function carrerasMarcadasDocente() {
+  const checks = document.querySelectorAll(
+    '#lista-carreras-docente input[name="carreras"]:checked'
+  );
+  const ids = new Set();
+  checks.forEach(function (check) { ids.add(check.value); });
+  return ids;
+}
+
+function aplicarFiltroCarrerasDocente() {
+  const ids = carrerasMarcadasDocente();
+  const etiquetas = document.querySelectorAll(
+    '#lista-materias-docente label[data-id-carrera]'
+  );
+  const desmarcadas = [];
+  etiquetas.forEach(function (etiqueta) {
+    const visible = ids.size === 0 ||
+      ids.has(etiqueta.getAttribute('data-id-carrera'));
+    const check = etiqueta.querySelector('input[name="materias"]');
+    if (visible) {
+      etiqueta.classList.remove('oculto-filtro');
+      return;
+    }
+    etiqueta.classList.add('oculto-filtro');
+    if (check && check.checked && check.value) {
+      check.checked = false;
+      desmarcadas.push(etiqueta.textContent.trim());
+    }
+  });
+  const aviso = document.getElementById('aviso-materias-docente');
+  if (aviso) {
+    aviso.textContent = desmarcadas.length
+      ? 'Se ' + (desmarcadas.length === 1 ? 'desmarcó' : 'desmarcaron') +
+        ' ' + desmarcadas.length + ' materia(s) de carreras no seleccionadas: ' +
+        desmarcadas.slice(0, 3).join(', ') +
+        (desmarcadas.length > 3 ? ', entre otras' : '')
+      : '';
+  }
+}
+
 function agregarFranja(contenedorId, prefijo) {
   const container = document.getElementById(contenedorId);
   const div = document.createElement('div');
@@ -183,5 +224,17 @@ function agregarFranja(contenedorId, prefijo) {
     <button type="button" class="btn btn-danger btn-sm" data-quitar=".franja-row" aria-label="Quitar franja">X</button>`;
   container.appendChild(div);
 }
+
+function confFiltroCarrerasDocente() {
+  aplicarFiltroCarrerasDocente();
+  const lista = document.getElementById('lista-carreras-docente');
+  if (!lista) return;
+  lista.addEventListener('change', function (evento) {
+    if (evento.target.matches('input[name="carreras"]')) {
+      aplicarFiltroCarrerasDocente();
+    }
+  });
+}
+document.addEventListener('DOMContentLoaded', confFiltroCarrerasDocente);
 </script>
 {% endblock %}
