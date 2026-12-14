@@ -20,6 +20,26 @@
       <small class="texto-suave">Opcional. Se usa para identificar la carrera en la importación.</small>
     </div>
 
+    <div class="form-row">
+      <div class="form-group">
+        <label for="carrera-anios">Cantidad de años *</label>
+        <select name="anios" id="carrera-anios" required>
+          {% for anio in anios_posibles %}
+          <option value="{{ anio }}" {{ 'selected' if datos.anios == anio }}>{{ anio }}</option>
+          {% endfor %}
+        </select>
+        <small class="texto-suave">Los años del plan de las materias no pueden superar este número.</small>
+      </div>
+      <div class="form-group">
+        <label for="carrera-regimen">Régimen *</label>
+        <select name="regimen" id="carrera-regimen" required>
+          {% for valor, etiqueta in regimenes.items() %}
+          <option value="{{ valor }}" {{ 'selected' if datos.regimen == valor }}>{{ etiqueta }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
     <div class="form-group">
       <label>Materias de la carrera</label>
       <input type="search" data-filtro-lista="lista-materias-carrera"

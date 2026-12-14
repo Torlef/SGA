@@ -250,6 +250,37 @@ def test_ruta_reporte_docentes_sin_periodo(client):
     assert "período" in response.get_data(as_text=True).lower()
 
 
+def test_reporte_docentes_columna_carrera_ancha_y_con_wrap(
+    app, tmp_path, carrera_materia_periodo, aula_con_equipamiento
+):
+    materia = carrera_materia_periodo["materia"]
+    periodo = carrera_materia_periodo["periodo"]
+    aula = aula_con_equipamiento["aula"]
+    carrera = carrera_materia_periodo["carrera"]
+    carrera.nombre = (
+        "Ingeniería en Computación con Orientación en Tecnologías "
+        "Distribuidas de Software"
+    )
+    docente = Docente(nombre="Docente Largo", legajo="3")
+    db.session.add(docente)
+    db.session.flush()
+    db.session.add(
+        _asignacion(
+            periodo, materia, docente=docente, aula=aula, codigo="LAR01"
+        )
+    )
+    db.session.commit()
+
+    resultado = generar_reporte_docentes(periodo.idPeriodo, str(tmp_path))
+
+    libro = load_workbook(resultado["rutaArchivo"])
+    hoja = libro["Docente Largo"]
+    assert hoja.column_dimensions["C"].width == 60
+    assert hoja.column_dimensions["C"].width > 40
+    assert hoja["C2"].value == carrera.nombre
+    assert hoja["C2"].alignment.wrap_text is True
+
+
 def test_ruta_reporte_docentes_sin_datos(client, app, monkeypatch):
     monkeypatch.setattr(
         "modulos.reportes.rutas.generar_reporte_docentes", lambda *args: None

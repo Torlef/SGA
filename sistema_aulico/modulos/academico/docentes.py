@@ -16,6 +16,7 @@ from core.constantes import (
     PAGINACION_MAXIMA,
     PAGINACION_POR_DEFECTO,
 )
+from core.registro import obtener_logger
 from core.utilidades import _ids_formulario, hora_a_minutos
 from data.modelos import (
     DIAS_SEMANA,
@@ -41,6 +42,8 @@ from modulos.academico.validaciones import (
     normalizar_nombre_docente,
     normalizar_telefono,
 )
+
+LOGGER = obtener_logger()
 
 
 def _datos_formulario_docente() -> dict[str, Any]:
@@ -210,6 +213,10 @@ def _error_franjas(
 def _asignar_relaciones_docente(docente: Docente) -> None:
     """Asigna carreras, materias y aulas preferidas al docente.
 
+    Toda materia guardada debe pertenecer a alguna de las carreras del
+    docente. Si una materia pertenece a una carrera no seleccionada, la
+    carrera se agrega de forma automatica y se registra en el log.
+
     Args:
         docente: Instancia de Docente a completar.
     """
@@ -231,6 +238,13 @@ def _asignar_relaciones_docente(docente: Docente) -> None:
         if materia.idCarrera and materia.idCarrera not in idsCarrerasActuales:
             carreras.append(materia.carrera)
             idsCarrerasActuales.add(materia.idCarrera)
+            LOGGER.info(
+                "[DOCENTE] Carrera '%s' agregada de forma automatica por la "
+                "materia '%s' del docente %s.",
+                materia.carrera.nombre,
+                materia.nombre,
+                docente.id_docente or docente.nombre,
+            )
     docente.carreras = carreras
     docente.materias = materias
     docente.aulas_preferidas = (

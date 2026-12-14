@@ -22,12 +22,18 @@ from core.colores import color_para_codigo, es_color_valido
 from core.constantes import (
     ANIO_PLAN_MAX,
     ANIO_PLAN_MIN,
+    ANIOS_CARRERA_DEFECTO,
+    ANIOS_CARRERA_MAX,
+    ANIOS_CARRERA_MIN,
     CUATRIMESTRES_PLAN,
     CUPO_MAXIMO,
     ETIQUETAS_CUATRIMESTRE_PLAN,
+    ETIQUETAS_REGIMEN_CARRERA,
     MODALIDADES_VALIDAS,
     PAGINACION_MAXIMA,
     PAGINACION_POR_DEFECTO,
+    REGIMEN_CARRERA_DEFECTO,
+    REGIMENES_CARRERA,
 )
 from core.utilidades import (
     _entero_opcional,
@@ -122,17 +128,47 @@ def _color_materia(
     return color_para_codigo(datos["codigoSiu"] or datos["nombre"])
 
 
+def _error_anio_carrera(
+    anio_plan: int,
+    id_carrera: int | None,
+) -> str | None:
+    """Valida el año del plan contra la duración de la carrera.
+
+    Args:
+        anio_plan: Año del plan de estudios propuesto.
+        id_carrera: Carrera elegida para acotar el año del plan.
+
+    Returns:
+        str | None: Mensaje de error, o ``None`` si el año es válido.
+    """
+    if not id_carrera:
+        return None
+    carrera = db.session.get(Carrera, id_carrera)
+    if not carrera or anio_plan <= carrera.anios:
+        return None
+    return (
+        f"El año del plan {anio_plan} supera la cantidad de años de "
+        f"la carrera seleccionada (máximo {carrera.anios})."
+    )
+
+
 def _error_plan_materia(
     anio_plan: int | None,
     cuatrimestre_plan: int | None,
     id_periodo_dictado: int | None,
+    id_carrera: int | None = None,
 ) -> str | None:
     """Valida año, cuatrimestre y período de dictado de una materia.
+
+    El año del plan no puede superar la cantidad de años de la carrera
+    elegida; la plantilla sólo ofrece las opciones válidas y esta regla
+    cubre los envíos fuera de ese rango.
 
     Args:
         anio_plan: Año del plan de estudios.
         cuatrimestre_plan: Cuatrimestre del plan.
         id_periodo_dictado: Período habitual de dictado.
+        id_carrera: Carrera elegida para acotar el año del plan.
 
     Returns:
         str | None: Mensaje de error, o ``None`` si es válido.
@@ -144,6 +180,10 @@ def _error_plan_materia(
             "El año del plan debe estar entre "
             f"{ANIO_PLAN_MIN} y {ANIO_PLAN_MAX}."
         )
+    if anio_plan is not None:
+        errorCarrera = _error_anio_carrera(anio_plan, id_carrera)
+        if errorCarrera:
+            return errorCarrera
     if (
         cuatrimestre_plan is not None
         and cuatrimestre_plan not in CUATRIMESTRES_PLAN
@@ -199,6 +239,7 @@ def _error_materia(
     anio_plan: int | None = None,
     cuatrimestre_plan: int | None = None,
     id_periodo_dictado: int | None = None,
+    id_carrera: int | None = None,
 ) -> str | None:
     """Valida codigo, nombre, plan, cupo, modalidad y unicidad.
 
@@ -211,6 +252,7 @@ def _error_materia(
         anio_plan: Año del plan de estudios (puede ser None).
         cuatrimestre_plan: Cuatrimestre del plan (puede ser None).
         id_periodo_dictado: Periodo habitual de dictado.
+        id_carrera: Carrera elegida para validar el año del plan.
 
     Returns:
         str | None: Mensaje de error, o None si es valida.
@@ -223,7 +265,10 @@ def _error_materia(
     if modalidad not in MODALIDADES_VALIDAS:
         return "Debés seleccionar la modalidad de la materia."
     errorPlan = _error_plan_materia(
-        anio_plan, cuatrimestre_plan, id_periodo_dictado
+        anio_plan,
+        cuatrimestre_plan,
+        id_periodo_dictado,
+        id_carrera=id_carrera,
     )
     if errorPlan:
         return errorPlan
@@ -448,28 +493,45 @@ def _anios_plan_disponibles() -> list[int]:
     ]
 
 
-def _datos_formulario_carrera() -> dict[str, str | None]:
+def _datos_formulario_carrera() -> dict[str, Any]:
     """Lee y normaliza los campos del formulario de carrera.
 
     Returns:
-        dict: Nombre y codigo de la carrera.
+        dict: Nombre, codigo, cantidad de años y régimen de la carrera.
     """
+    valorAnios = request.form.get("anios", "").strip()
+    if not valorAnios:
+        anios = ANIOS_CARRERA_DEFECTO
+    else:
+        try:
+            anios = int(valorAnios)
+        except ValueError:
+            anios = 0
+    regimen = request.form.get("regimen", "").strip() or (
+        REGIMEN_CARRERA_DEFECTO
+    )
     return {
         "nombre": request.form.get("nombre", "").strip(),
         "codigo": request.form.get("codigo", "").strip() or None,
+        "anios": anios,
+        "regimen": regimen,
     }
 
 
 def _error_carrera(
     nombre: str,
     codigo: str | None,
+    anios: int,
+    regimen: str,
     id_carrera: int | None = None,
 ) -> str | None:
-    """Valida el nombre y el codigo unico de una carrera.
+    """Valida nombre, codigo, años y régimen de una carrera.
 
     Args:
         nombre: Nombre propuesto.
         codigo: Codigo propuesto, opcional.
+        anios: Cantidad de años del plan (1 a 8).
+        regimen: Regimen de cursado.
         id_carrera: ID a excluir cuando se edita una carrera existente.
 
     Returns:
@@ -477,6 +539,13 @@ def _error_carrera(
     """
     if not nombre:
         return "El nombre de la carrera es obligatorio."
+    if not ANIOS_CARRERA_MIN <= anios <= ANIOS_CARRERA_MAX:
+        return (
+            "La cantidad de años de la carrera debe estar entre "
+            f"{ANIOS_CARRERA_MIN} y {ANIOS_CARRERA_MAX}."
+        )
+    if regimen not in REGIMENES_CARRERA:
+        return "El régimen debe ser cuatrimestral, semestral o anual."
     consultaNombre = Carrera.query.filter(
         func.lower(Carrera.nombre) == nombre.lower()
     )
@@ -495,6 +564,42 @@ def _error_carrera(
         if consultaCodigo.first():
             return "Ya existe una carrera con ese código."
     return None
+
+
+def _materias_fuera_rango(
+    carrera: Carrera,
+    anios_nuevos: int,
+) -> list[Materia]:
+    """Lista las materias cuyo año supera la duración propuesta.
+
+    Args:
+        carrera: Carrera cuya duración se quiere cambiar.
+        anios_nuevos: Cantidad de años propuesta.
+
+    Returns:
+        list: Materias con ``anioPlan`` mayor que ``anios_nuevos``.
+    """
+    return [
+        materia
+        for materia in carrera.materias
+        if materia.anioPlan is not None and materia.anioPlan > anios_nuevos
+    ]
+
+
+def _detalle_materias_afectadas(materias: list[Materia]) -> str:
+    """Arma el detalle legible de las materias fuera de rango.
+
+    Args:
+        materias: Materias afectadas por la reducción.
+
+    Returns:
+        str: Nombres de las primeras materias y el resto, si supera cinco.
+    """
+    nombres = ", ".join(materia.nombre for materia in materias[:5])
+    restantes = max(len(materias) - 5, 0)
+    if restantes:
+        nombres += f" y {restantes} más"
+    return nombres
 
 
 def _carrera_sin_asignar() -> Carrera:
@@ -564,6 +669,8 @@ def _contexto_formulario_carrera(
         "datos": datos,
         "materias": Materia.query.order_by(Materia.nombre).all(),
         "docentes": Docente.query.order_by(Docente.nombre).all(),
+        "anios_posibles": range(ANIOS_CARRERA_MIN, ANIOS_CARRERA_MAX + 1),
+        "regimenes": ETIQUETAS_REGIMEN_CARRERA,
     }
 
 
@@ -598,27 +705,43 @@ def carreras() -> ResponseReturnValue:
         asignaciones_por_carrera=asignaciones,
         filtro_q=filtroQ,
         filtro_docente=filtroDocente,
+        etiquetas_regimen=ETIQUETAS_REGIMEN_CARRERA,
     )
 
 
 @bp.route("/carreras/nueva", methods=["GET", "POST"])
 def nueva_carrera() -> ResponseReturnValue:
-    """Crea una carrera con nombre y codigo unicos.
+    """Crea una carrera con nombre, codigo, años y régimen.
 
     Returns:
         ResponseReturnValue: Formulario o redireccion al listado.
     """
-    datos: dict[str, str | None] = {"nombre": "", "codigo": ""}
+    datos: dict[str, Any] = {
+        "nombre": "",
+        "codigo": "",
+        "anios": ANIOS_CARRERA_DEFECTO,
+        "regimen": REGIMEN_CARRERA_DEFECTO,
+    }
     if request.method == "POST":
         datos = _datos_formulario_carrera()
-        error = _error_carrera(datos["nombre"], datos["codigo"])
+        error = _error_carrera(
+            datos["nombre"],
+            datos["codigo"],
+            datos["anios"],
+            datos["regimen"],
+        )
         if error:
             flash(error, "error")
             return render_template(
                 "academic/carrera_form.html",
                 **_contexto_formulario_carrera(None, datos),
             )
-        carrera = Carrera(nombre=datos["nombre"], codigo=datos["codigo"])
+        carrera = Carrera(
+            nombre=datos["nombre"],
+            codigo=datos["codigo"],
+            anios=datos["anios"],
+            regimen=datos["regimen"],
+        )
         db.session.add(carrera)
         db.session.flush()
         _asignar_materias_carrera(carrera)
@@ -642,7 +765,7 @@ def nueva_carrera() -> ResponseReturnValue:
 
 @bp.route("/carreras/<int:id>/editar", methods=["GET", "POST"])
 def editar_carrera(id: int) -> ResponseReturnValue:
-    """Renombra o cambia el codigo de una carrera.
+    """Renombra o cambia codigo, años y régimen de una carrera.
 
     Args:
         id: ID de la carrera.
@@ -651,21 +774,44 @@ def editar_carrera(id: int) -> ResponseReturnValue:
         ResponseReturnValue: Formulario o redireccion al listado.
     """
     carrera = db.get_or_404(Carrera, id)
-    datos: dict[str, str | None] = {
+    datos: dict[str, Any] = {
         "nombre": carrera.nombre,
         "codigo": carrera.codigo or "",
+        "anios": carrera.anios,
+        "regimen": carrera.regimen,
     }
     if request.method == "POST":
         datos = _datos_formulario_carrera()
-        error = _error_carrera(datos["nombre"], datos["codigo"], id_carrera=id)
+        error = _error_carrera(
+            datos["nombre"],
+            datos["codigo"],
+            datos["anios"],
+            datos["regimen"],
+            id_carrera=id,
+        )
         if error:
             flash(error, "error")
             return render_template(
                 "academic/carrera_form.html",
                 **_contexto_formulario_carrera(carrera, datos),
             )
+        materiasAfectadas = _materias_fuera_rango(carrera, datos["anios"])
+        if materiasAfectadas:
+            detalle = _detalle_materias_afectadas(materiasAfectadas)
+            flash(
+                f"No se puede reducir la duración a {datos['anios']} años: "
+                f"{len(materiasAfectadas)} materia(s) superan ese año "
+                f"({detalle}).",
+                "error",
+            )
+            return render_template(
+                "academic/carrera_form.html",
+                **_contexto_formulario_carrera(carrera, datos),
+            )
         carrera.nombre = datos["nombre"]
         carrera.codigo = datos["codigo"]
+        carrera.anios = datos["anios"]
+        carrera.regimen = datos["regimen"]
         _asignar_materias_carrera(carrera)
         _asignar_docentes_carrera(carrera)
         try:
@@ -806,6 +952,7 @@ def nueva_materia() -> ResponseReturnValue:
             anio_plan=datos["anioPlan"],
             cuatrimestre_plan=datos["cuatrimestrePlan"],
             id_periodo_dictado=datos["idPeriodoDictado"],
+            id_carrera=datos["idCarrera"],
         )
         if not es_color_valido(datos["color"]):
             error = "El color debe ser hexadecimal (#RRGGBB)."
@@ -853,6 +1000,7 @@ def editar_materia(id: int) -> ResponseReturnValue:
             anio_plan=datos["anioPlan"],
             cuatrimestre_plan=datos["cuatrimestrePlan"],
             id_periodo_dictado=datos["idPeriodoDictado"],
+            id_carrera=datos["idCarrera"],
         )
         if not es_color_valido(datos["color"]):
             error = "El color debe ser hexadecimal (#RRGGBB)."

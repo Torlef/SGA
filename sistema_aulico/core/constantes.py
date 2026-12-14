@@ -9,6 +9,16 @@ MODALIDADES_VALIDAS = {"presencial", "virtual", "hibrida"}
 CUPO_MAXIMO = 200
 ANIO_PLAN_MIN = 1
 ANIO_PLAN_MAX = 10
+ANIOS_CARRERA_MIN = 1
+ANIOS_CARRERA_MAX = 8
+ANIOS_CARRERA_DEFECTO = 5
+REGIMEN_CARRERA_DEFECTO = "cuatrimestral"
+REGIMENES_CARRERA = {"cuatrimestral", "semestral", "anual"}
+ETIQUETAS_REGIMEN_CARRERA = {
+    "cuatrimestral": "Cuatrimestral",
+    "semestral": "Semestral",
+    "anual": "Anual",
+}
 CUATRIMESTRES_PLAN = {0, 1, 2}
 ETIQUETAS_CUATRIMESTRE_PLAN = {
     0: "Anual",

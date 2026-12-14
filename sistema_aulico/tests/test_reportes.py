@@ -7,11 +7,37 @@ Cubre la funcion:
 import os
 import tempfile
 
+from openpyxl import Workbook
+
 from data.modelos import Docente, Reporte, db
 from modulos.reportes.reportes import (
+    _ajustar_anchos,
     _crear_reporte_virtual,
     generar_reporte_completo,
 )
+
+
+def test_ajustar_anchos_limita_a_60_y_activa_wrap():
+    libro = Workbook()
+    hoja = libro.active
+    hoja["A1"] = "Encabezado"
+    hoja["A2"] = "X" * 75
+
+    _ajustar_anchos(hoja)
+
+    assert hoja.column_dimensions["A"].width == 60
+    assert hoja["A2"].alignment.wrap_text is True
+
+
+def test_ajustar_anchos_no_toca_columnas_cortas():
+    libro = Workbook()
+    hoja = libro.active
+    hoja["A1"] = "Corto"
+
+    _ajustar_anchos(hoja)
+
+    assert hoja.column_dimensions["A"].width == len("Corto") + 2
+    assert hoja["A1"].alignment.wrap_text is not True
 
 
 class TestGenerarReporteCompleto:

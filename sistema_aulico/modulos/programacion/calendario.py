@@ -661,19 +661,40 @@ def _evento_conflicto(
     }
 
 
+def _id_asignacion_evento(evento: dict[str, Any]) -> int:
+    """Extrae el ID de asignacion desde el identificador de un evento.
+
+    El identificador del evento es ``id_asignacion-fecha``; se conserva la
+    parte anterior al primer guion.
+
+    Args:
+        evento: Evento con identificador ``id-fecha``.
+
+    Returns:
+        int: ID de la asignacion, o ``0`` si el identificador no es valido.
+    """
+    try:
+        return int(evento["id"].split("-", 1)[0])
+    except (AttributeError, ValueError, TypeError, KeyError):
+        return 0
+
+
 def _conflictos_dia(
     aula: str,
     fecha: str,
     eventos_dia: list[dict[str, Any]],
-    pares: set[tuple[str, str]],
+    pares: set[tuple[int, int]],
 ) -> list[dict[str, Any]]:
     """Detecta conflictos entre los eventos de un aula y fecha.
+
+    Deduplica por par de asignaciones: si el mismo par se superpone en
+    varias semanas, se reporta una sola vez con la primera fecha vista.
 
     Args:
         aula: Nombre del aula.
         fecha: Fecha del grupo.
         eventos_dia: Eventos del aula en esa fecha.
-        pares: Pares de eventos ya reportados.
+        pares: Pares de asignaciones ya reportados.
 
     Returns:
         list: Conflictos del grupo.
@@ -686,14 +707,21 @@ def _conflictos_dia(
             if not _se_superponen_eventos(eventoA, eventoB):
                 continue
             par = (
-                min(eventoA["id"], eventoB["id"]),
-                max(eventoA["id"], eventoB["id"]),
+                min(
+                    _id_asignacion_evento(eventoA),
+                    _id_asignacion_evento(eventoB),
+                ),
+                max(
+                    _id_asignacion_evento(eventoA),
+                    _id_asignacion_evento(eventoB),
+                ),
             )
             if par in pares:
                 continue
-            pares.add(par)
             if _mismo_horario_materia(eventoA, eventoB):
+                pares.add(par)
                 continue
+            pares.add(par)
             conflictos.append(_evento_conflicto(aula, fecha, eventoA, eventoB))
     return conflictos
 
@@ -703,14 +731,17 @@ def _conflictos_calendario(
 ) -> list[dict[str, Any]]:
     """Detecta conflictos de horario en los eventos del calendario.
 
+    Los conflictos se deduplican por par de asignaciones, sin importar en
+    cuantas semanas se repita la superposicion.
+
     Args:
         eventos: Eventos generados.
 
     Returns:
-        list: Conflictos entre eventos del mismo aula y fecha.
+        list: Conflictos entre eventos del mismo aula y fecha, uno por par.
     """
     grupos = _eventos_aula_dia(eventos)
-    pares: set[tuple[str, str]] = set()
+    pares: set[tuple[int, int]] = set()
     conflictos = []
     for (aula, fecha), eventosDia in grupos.items():
         conflictos.extend(_conflictos_dia(aula, fecha, eventosDia, pares))

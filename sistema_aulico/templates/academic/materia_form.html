@@ -34,7 +34,7 @@
         <select name="idCarrera" id="materia-carrera" required>
           <option value="">Seleccionar carrera...</option>
           {% for carrera in carreras %}
-          <option value="{{ carrera.idCarrera }}" {{ 'selected' if materia and materia.idCarrera == carrera.idCarrera }}>{{ carrera.nombre }}</option>
+          <option value="{{ carrera.idCarrera }}" data-anios="{{ carrera.anios }}" {{ 'selected' if materia and materia.idCarrera == carrera.idCarrera }}>{{ carrera.nombre }}</option>
           {% endfor %}
         </select>
       </div>
@@ -161,5 +161,32 @@
     salida.textContent = selector.value;
   });
 })();
+
+function aplicarLimiteAniosCarrera() {
+  var carrera = document.getElementById('materia-carrera');
+  var anios = document.getElementById('materia-anio-plan');
+  if (!carrera || !anios) return;
+  var opcion = carrera.options[carrera.selectedIndex];
+  var maximo = opcion && opcion.dataset.anios
+    ? parseInt(opcion.dataset.anios, 10) : null;
+  var opciones = anios.options;
+  var seleccionada = anios.selectedIndex >= 0
+    ? opciones[anios.selectedIndex] : null;
+  for (var i = 0; i < opciones.length; i++) {
+    var valor = parseInt(opciones[i].value, 10);
+    opciones[i].hidden = !!maximo && !isNaN(valor) && valor > maximo;
+  }
+  if (seleccionada && seleccionada.hidden) {
+    anios.selectedIndex = 0;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  aplicarLimiteAniosCarrera();
+  var carrera = document.getElementById('materia-carrera');
+  if (carrera) {
+    carrera.addEventListener('change', aplicarLimiteAniosCarrera);
+  }
+});
 </script>
 {% endblock %}

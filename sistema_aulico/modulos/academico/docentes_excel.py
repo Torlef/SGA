@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Alignment
 from sqlalchemy import func
 
 from core.utilidades import normalizar_texto
@@ -91,7 +92,9 @@ def generar_planilla_docentes(
     _escribir_encabezados(hoja)
     for fila, docente in enumerate(docentes or [], 2):
         for columna, valor in enumerate(_valores_docente(docente), 1):
-            hoja.cell(row=fila, column=columna, value=valor)
+            celda = hoja.cell(row=fila, column=columna, value=valor)
+            if len(str(valor or "")) > ANCHO_COLUMNA_DOCENTES:
+                celda.alignment = Alignment(wrap_text=True, vertical="top")
     return libro
 
 

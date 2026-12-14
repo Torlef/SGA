@@ -14,6 +14,8 @@ class Carrera(db.Model):
         idCarrera: Identificador unico de la carrera.
         nombre: Nombre completo de la carrera (unico).
         codigo: Codigo corto opcional para identificacion rapida.
+        anios: Cantidad de años del plan de estudios (1 a 8).
+        regimen: Regimen de cursado (cuatrimestral, semestral o anual).
         materias: Relacion uno a muchos con las materias de la carrera.
     """
 
@@ -22,6 +24,13 @@ class Carrera(db.Model):
     idCarrera = db.Column(db.Integer, primary_key=True, autoincrement=True)
     nombre = db.Column(db.String(150), nullable=False, unique=True)
     codigo = db.Column(db.String(50), nullable=True)
+    anios = db.Column(db.Integer, nullable=False, default=5, server_default="5")
+    regimen = db.Column(
+        db.String(20),
+        nullable=False,
+        default="cuatrimestral",
+        server_default="cuatrimestral",
+    )
 
     materias = db.relationship(
         "Materia", backref="carrera", cascade="all, delete-orphan"
@@ -37,6 +46,8 @@ class Carrera(db.Model):
             "idCarrera": self.idCarrera,
             "nombre": self.nombre,
             "codigo": self.codigo,
+            "anios": self.anios,
+            "regimen": self.regimen,
         }
 
     def __repr__(self) -> str:
