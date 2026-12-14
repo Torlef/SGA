@@ -9,7 +9,7 @@ Sistema web de gestión de aulas académicas para UNRN (Universidad Nacional de 
 
 ---
 
-## Alcanes y límites
+## Alcanes y límites del sistema
 SGA está pensado para uso **local y de un solo usuario**, en la computadora
 de quien administra las aulas. Antes de usarlo conviene tener en cuenta:
 
