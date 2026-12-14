@@ -7,7 +7,7 @@ from flask.typing import ResponseReturnValue
 from sqlalchemy.exc import IntegrityError
 
 from core.blueprint import bp
-from core.utilidades import hora_a_minutos
+from core.utilidades import hora_a_minutos, normalizar_texto
 from data.modelos import (
     DIAS_SEMANA,
     Asignacion,
@@ -96,6 +96,33 @@ def _guardar_horarios_locacion(id_locacion: int) -> None:
             )
 
 
+def _locacion_duplicada(
+    nombre: str,
+    id_excluido: int | None = None,
+) -> Locacion | None:
+    """Busca una locacion con un nombre equivalente al propuesto.
+
+    Compara ignorando tildes y mayusculas, de modo que ``Tacuarí`` impide
+    crear ``tacuari`` o ``TACUARI``. Un sufijo distinto (por ejemplo
+    ``Anasagasti 2``) se considera un nombre diferente.
+
+    Args:
+        nombre: Nombre propuesto.
+        id_excluido: ID de la locacion en edicion, para no compararse a
+            si misma.
+
+    Returns:
+        Locacion | None: Locacion en conflicto, o ``None`` si no existe.
+    """
+    objetivo = normalizar_texto(nombre)
+    for candidata in Locacion.query.all():
+        if id_excluido is not None and candidata.id_locacion == id_excluido:
+            continue
+        if normalizar_texto(candidata.nombre) == objetivo:
+            return candidata
+    return None
+
+
 @bp.route("/locaciones")
 def locaciones() -> ResponseReturnValue:
     """Lista todas las locaciones registradas.
@@ -118,10 +145,16 @@ def nueva_locacion() -> ResponseReturnValue:
         nombre = request.form["nombre"].strip()
         direccion = request.form["direccion"].strip()
         preferenciaUso = request.form.get("preferencia_uso", "").strip()
-        if Locacion.query.filter_by(nombre=nombre).first():
+        if _locacion_duplicada(nombre):
             return _render_formulario_locacion(
                 None,
-                {"nombre": "Ya existe una locación con ese nombre."},
+                {
+                    "nombre": (
+                        "Ya existe una locación con un nombre igual o "
+                        "similar (sin distinguir tildes ni mayúsculas). "
+                        "Cambiá el nombre."
+                    )
+                },
             )
         errorHorarios = _error_horarios_formulario()
         if errorHorarios:
@@ -167,13 +200,17 @@ def editar_locacion(id: int) -> ResponseReturnValue:
     loc = db.get_or_404(Locacion, id)
     if request.method == "POST":
         nombre = request.form["nombre"].strip()
-        duplicada = Locacion.query.filter(
-            Locacion.nombre == nombre, Locacion.id_locacion != id
-        ).first()
+        duplicada = _locacion_duplicada(nombre, id_excluido=id)
         if duplicada:
             return _render_formulario_locacion(
                 loc,
-                {"nombre": "Ya existe otra locación con ese nombre."},
+                {
+                    "nombre": (
+                        "Ya existe otra locación con un nombre igual o "
+                        "similar (sin distinguir tildes ni mayúsculas). "
+                        "Cambiá el nombre."
+                    )
+                },
             )
         errorHorarios = _error_horarios_formulario()
         if errorHorarios:

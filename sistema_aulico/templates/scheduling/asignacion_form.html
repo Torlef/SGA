@@ -54,10 +54,6 @@
       </div>
       <div class="form-group">
         <label for="id_docente">Docente responsable</label>
-        <input type="search" id="filtro-docente-texto"
-               data-filtro-select="id_docente id_auxiliar"
-               placeholder="Filtrar docentes por nombre..."
-               aria-label="Filtrar docentes">
         <select name="id_docente" id="id_docente" data-change="toggleDocenteLibre"{% if errores_campos.get('id_docente') %} aria-invalid="true" aria-describedby="error-id_docente"{% endif %}>
           <option value="">Otro / no registrado</option>
           {% for d in docentes %}
@@ -178,10 +174,6 @@
       </div>
       <div class="form-group">
         <label for="id_aula">Aula</label>
-        <input type="search" id="filtro-aula-texto"
-               data-filtro-select="id_aula"
-               placeholder="Filtrar aulas..."
-               aria-label="Filtrar aulas">
         <select name="id_aula" id="id_aula" data-change="buscarSugerencias"{% if errores_campos.get('id_aula') %} aria-invalid="true" aria-describedby="error-id_aula"{% endif %}>
           <option value="" id="aula-sin-opcion">Sin aula (virtual)</option>
           {% for grupo in aulas_por_locacion %}
@@ -492,8 +484,12 @@
         <label for="excepcion-aula">Aula alternativa</label>
         <select name="id_aula" id="excepcion-aula">
           <option value="">Mantener aula</option>
-          {% for aula in aulas %}
-          <option value="{{ aula.id_aula }}">{{ aula.nombre }} - {{ aula.locacion.nombre }}</option>
+          {% for grupo in aulas_por_locacion %}
+          <optgroup label="{{ grupo.nombre }}">
+            {% for aula in grupo.aulas %}
+            <option value="{{ aula.id_aula }}" data-locacion="{{ grupo.nombre }}">{{ aula.nombre }}</option>
+            {% endfor %}
+          </optgroup>
           {% endfor %}
         </select>
       </div>
@@ -752,6 +748,7 @@ function aplicarModalidad() {
     hint.textContent = 'El aula es de referencia; indicá abajo los días virtuales.';
   }
   bloqueVirtuales.classList.toggle('oculto', modalidad !== 'hibrida');
+  if (window.refrescarCombobox) window.refrescarCombobox(aula);
   actualizarResumenDias();
 }
 
@@ -787,6 +784,7 @@ function actualizarOpcionesAuxiliar() {
     auxiliar.value = '';
     toggleAuxiliarLibre();
   }
+  if (window.refrescarCombobox) window.refrescarCombobox(auxiliar);
 }
 
 function toggleNotaPromocion() {
@@ -899,6 +897,7 @@ function seleccionarAula(id, elemento) {
     aula.required = true;
   }
   aula.value = id;
+  if (window.refrescarCombobox) window.refrescarCombobox(aula);
   document.querySelectorAll('#lista-sugerencias > div').forEach(d => d.classList.remove('seleccionada'));
   if (elemento) elemento.classList.add('seleccionada');
 }

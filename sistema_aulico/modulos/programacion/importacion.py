@@ -25,7 +25,7 @@ from data.modelos import (
     Carrera,
     db,
 )
-from data.respaldos import respaldar_antes_de_importar
+from data.respaldos import respaldar_importacion
 from modulos.programacion.importacion_comisiones import (
     _aplicar_comision,
     _aplicar_overrides_importacion,
@@ -357,7 +357,7 @@ def confirmar_importacion() -> ResponseReturnValue:
     detalle = "Importación de " + session.get(
         "nombreArchivoImportacion", "planilla"
     )
-    okRespaldo, rutaRespaldo = respaldar_antes_de_importar(detalle)
+    okRespaldo, rutaRespaldo = respaldar_importacion(detalle)
     if not okRespaldo:
         flash(
             "No se pudo crear el respaldo previo. La importación se canceló. "
@@ -392,7 +392,7 @@ def confirmar_importacion() -> ResponseReturnValue:
 
 
 __all__ = [
-    "respaldar_antes_de_importar",
+    "respaldar_importacion",
     "_docente_por_nombre",
     "_modalidad_comision",
     "_comisiones_importacion",

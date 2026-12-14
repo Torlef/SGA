@@ -5,9 +5,9 @@
 {{ encabezado_pagina(('Editar' if materia else 'Nueva') ~ ' Materia') }}
 
 <div class="card card-amplia">
-  <form method="POST">
+  <form method="POST" data-url-nuevo-docente="{{ url_for('main.nuevo_docente') }}">
     {{ resumen_errores(errores_resumen) }}
-    <div class="form-row">
+    <div class="form-row-3">
       <div class="form-group">
         <label for="materia-codigo">Código de materia</label>
         <input type="text" name="codigoSiu" id="materia-codigo"
@@ -16,7 +16,7 @@
                value="{{ materia.codigoSiu if materia else '' }}"
                placeholder="Ej: INF301"
                {% if errores_campos.get('codigoSiu') %}aria-invalid="true" aria-describedby="error-codigoSiu"{% endif %}>
-        <small class="texto-suave">Opcional. 1 a 3 letras y 3 o 4 números. Si queda vacío se muestra como "Sin código" y el diagnóstico lo informa.</small>
+        <small class="texto-suave">Opcional. 1 a 3 letras y 3 o 4 números.</small>
         {{ error_campo(errores_campos, 'codigoSiu') }}
       </div>
       <div class="form-group">
@@ -26,18 +26,23 @@
                {% if errores_campos.get('nombre') %}aria-invalid="true" aria-describedby="error-nombre"{% endif %}>
         {{ error_campo(errores_campos, 'nombre') }}
       </div>
-    </div>
-
-    <div class="form-row">
       <div class="form-group">
         <label for="materia-carrera">Carrera *</label>
         <select name="idCarrera" id="materia-carrera" required>
           <option value="">Seleccionar carrera...</option>
           {% for carrera in carreras %}
-          <option value="{{ carrera.idCarrera }}" data-anios="{{ carrera.anios }}" {{ 'selected' if materia and materia.idCarrera == carrera.idCarrera }}>{{ carrera.nombre }}</option>
+          <option value="{{ carrera.idCarrera }}"
+                  data-anios="{{ carrera.anios }}"
+                  data-codigo="{{ carrera.codigo or '' }}"
+                  data-nombre="{{ carrera.nombre }}"
+                  data-url-editar="{{ url_for('main.editar_carrera', id=carrera.idCarrera) }}"
+                  {{ 'selected' if materia and materia.idCarrera == carrera.idCarrera }}>{{ carrera.nombre }}</option>
           {% endfor %}
         </select>
       </div>
+    </div>
+
+    <div class="form-row-3">
       <div class="form-group">
         <label for="materia-regimen">Régimen</label>
         <select name="regimen" id="materia-regimen">
@@ -45,9 +50,6 @@
           <option value="anual" {{ 'selected' if materia and materia.regimen == 'anual' }}>Anual</option>
         </select>
       </div>
-    </div>
-
-    <div class="form-row-3">
       <div class="form-group">
         <label for="materia-anio-plan">Año del plan *</label>
         <select name="anioPlan" id="materia-anio-plan" required
@@ -72,6 +74,9 @@
         <small class="texto-suave">Anual, primer o segundo cuatrimestre.</small>
         {{ error_campo(errores_campos, 'cuatrimestrePlan') }}
       </div>
+    </div>
+
+    <div class="form-row-3">
       <div class="form-group">
         <label for="materia-periodo-dictado">Período de dictado</label>
         <select name="idPeriodoDictado" id="materia-periodo-dictado"
@@ -81,12 +86,9 @@
           <option value="{{ periodo.idPeriodo }}" {{ 'selected' if materia and materia.idPeriodoDictado == periodo.idPeriodo }}>{{ periodo.nombre }}</option>
           {% endfor %}
         </select>
-        <small class="texto-suave">Período habitual. Una recursada puede usar otro período en la asignación.</small>
+        <small class="texto-suave">Período habitual. Una recursada puede usar otro período.</small>
         {{ error_campo(errores_campos, 'idPeriodoDictado') }}
       </div>
-    </div>
-
-    <div class="form-row">
       <div class="form-group">
         <label for="materia-cupo">Cupo de alumnos</label>
         <input type="number" name="cupo" id="materia-cupo" min="1" max="{{ cupo_maximo }}" value="{{ materia.cupo if materia and materia.cupo else '' }}" placeholder="Opcional, entre 1 y {{ cupo_maximo }}">
@@ -120,13 +122,15 @@
         <div class="check-list" id="lista-docentes-materia"
              data-selector-modal data-titulo="Seleccionar docentes">
           {% for docente in docentes %}
-          <label>
+          <label data-carreras="{{ docente.carreras|map(attribute='idCarrera')|join(',') }}">
             <input type="checkbox" name="docentes" value="{{ docente.id_docente }}"
                    {{ 'checked' if materia and docente in materia.docentes }}>
             {{ docente.nombre }}{% if docente.legajo %} (legajo {{ docente.legajo }}){% endif %}
           </label>
           {% endfor %}
         </div>
+        <p class="texto-suave separacion-superior-minima"
+           id="aviso-docentes-materia" role="status" aria-live="polite"></p>
       </div>
       <div class="form-group">
         <label>Auxiliares asignados (máx. 5)</label>
@@ -135,13 +139,15 @@
         <div class="check-list" id="lista-auxiliares-materia"
              data-selector-modal data-titulo="Seleccionar auxiliares">
           {% for docente in docentes %}
-          <label>
+          <label data-carreras="{{ docente.carreras|map(attribute='idCarrera')|join(',') }}">
             <input type="checkbox" name="auxiliares" value="{{ docente.id_docente }}"
                    {{ 'checked' if materia and docente in materia.auxiliares }}>
             {{ docente.nombre }}{% if docente.legajo %} (legajo {{ docente.legajo }}){% endif %}
           </label>
           {% endfor %}
         </div>
+        <p class="texto-suave separacion-superior-minima"
+           id="aviso-auxiliares-materia" role="status" aria-live="polite"></p>
       </div>
     </div>
 
@@ -181,11 +187,82 @@ function aplicarLimiteAniosCarrera() {
   }
 }
 
+function filtrarDocentesMateria() {
+  var selector = document.getElementById('materia-carrera');
+  if (!selector) return;
+  var formulario = selector.closest('form');
+  var opcion = selector.options[selector.selectedIndex];
+  var idCarrera = selector.value;
+  var nombreCarrera = opcion ? opcion.textContent.trim() : '';
+  var codigoCarrera = opcion ? opcion.dataset.codigo || '' : '';
+  var urlEditar = opcion ? opcion.dataset.urlEditar || '' : '';
+  var urlNuevo = formulario
+    ? formulario.dataset.urlNuevoDocente || '' : '';
+  if (urlNuevo && idCarrera) {
+    urlNuevo += '?carrera=' + encodeURIComponent(idCarrera);
+  }
+  var grupos = [
+    ['lista-docentes-materia', 'aviso-docentes-materia'],
+    ['lista-auxiliares-materia', 'aviso-auxiliares-materia']
+  ];
+  grupos.forEach(function(par) {
+    var lista = document.getElementById(par[0]);
+    var aviso = document.getElementById(par[1]);
+    if (!lista || !aviso) return;
+    var visibles = 0;
+    var fueraDeCarrera = 0;
+    var etiquetas = lista.querySelectorAll('label[data-carreras]');
+    etiquetas.forEach(function(etiqueta) {
+      var carreras = (etiqueta.dataset.carreras || '')
+        .split(',')
+        .filter(Boolean);
+      var check = etiqueta.querySelector('input[name]');
+      var marcado = !!(check && check.checked);
+      var pertenece = !!idCarrera && carreras.indexOf(idCarrera) !== -1;
+      var visible = pertenece || marcado;
+      etiqueta.classList.toggle('oculto-filtro', !visible);
+      if (!visible) return;
+      visibles += 1;
+      if (marcado && !pertenece) fueraDeCarrera += 1;
+    });
+    if (!idCarrera) {
+      aviso.textContent =
+        'Elegí una carrera para ver los docentes sincronizados.';
+    } else if (codigoCarrera === 'SIN') {
+      aviso.textContent =
+        'La materia no está asignada a una carrera. ' +
+        'Elegí una carrera para ver docentes.';
+    } else if (!visibles) {
+      aviso.innerHTML =
+        'No hay docentes asignados a <strong>' +
+        window.esc(nombreCarrera) + '</strong>. ' +
+        (urlEditar
+          ? '<a href="' + window.esc(urlEditar) + '" target="_blank" ' +
+            'rel="noopener">Asignar docentes a la carrera</a> o '
+          : '') +
+        (urlNuevo
+          ? '<a href="' + window.esc(urlNuevo) + '" target="_blank" ' +
+            'rel="noopener">crear un docente</a>.'
+          : '');
+    } else if (fueraDeCarrera) {
+      aviso.textContent =
+        fueraDeCarrera + ' docente(s) asignado(s) no figuran en la ' +
+        'carrera; al guardar se sincronizarán con ella.';
+    } else {
+      aviso.textContent = '';
+    }
+  });
+}
+
 document.addEventListener('DOMContentLoaded', function() {
   aplicarLimiteAniosCarrera();
+  filtrarDocentesMateria();
   var carrera = document.getElementById('materia-carrera');
   if (carrera) {
-    carrera.addEventListener('change', aplicarLimiteAniosCarrera);
+    carrera.addEventListener('change', function() {
+      aplicarLimiteAniosCarrera();
+      filtrarDocentesMateria();
+    });
   }
 });
 </script>

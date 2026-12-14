@@ -19,7 +19,7 @@
         <select name="anio" id="anio-nuevo" required
                 data-change="actualizarFechasPeriodo" data-args='["nuevo", true]'>
           {% for anio in anios %}
-          <option value="{{ anio }}" {{ 'selected' if anio == anios[0] }}>{{ anio }}</option>
+          <option value="{{ anio }}" {{ 'selected' if anio == anio_sugerido }}>{{ anio }}</option>
           {% endfor %}
         </select>
       </div>

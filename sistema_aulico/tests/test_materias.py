@@ -3,6 +3,7 @@
 from data.modelos import Asignacion, Carrera, Docente, Materia, db
 from modulos.academico.academia import (
     _asignar_materias_carrera,
+    _carrera_sin_asignar,
     _error_materia,
     _error_plan_materia,
 )
@@ -302,6 +303,84 @@ class TestEditorMaterias:
         assert 'name="color"' in html
         assert 'class="campo-color-materia"' in html
         assert "materia-color-valor" in html
+
+    def test_formulario_materia_filtra_docentes_por_carrera(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        crear_docente_modelo()
+        html = client.get("/materias/nueva").get_data(as_text=True)
+
+        assert "data-carreras=" in html
+        assert 'id="aviso-docentes-materia"' in html
+        assert 'id="aviso-auxiliares-materia"' in html
+        assert "filtrarDocentesMateria" in html
+
+    def test_crear_materia_sincroniza_la_carrera_de_docentes(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        carrera = carrera_materia_periodo["carrera"]
+        docente = crear_docente_modelo()
+        assert docente.carreras == []
+
+        response = client.post(
+            "/materias/nueva",
+            data={
+                "codigoSiu": "SIN101",
+                "nombre": "Materia sincronizada",
+                "idCarrera": str(carrera.idCarrera),
+                "regimen": "cuatrimestral",
+                "modalidad": "presencial",
+                "docentes": [str(docente.id_docente)],
+            },
+        )
+
+        assert response.status_code == 302
+        assert carrera in docente.carreras
+
+    def test_materia_sin_carrera_no_sincroniza_docentes(
+        self, client, seed_data
+    ):
+        sin_carrera = _carrera_sin_asignar()
+        docente = crear_docente_modelo()
+        db.session.commit()
+
+        response = client.post(
+            "/materias/nueva",
+            data={
+                "codigoSiu": "SIN103",
+                "nombre": "Materia sin carrera",
+                "idCarrera": str(sin_carrera.idCarrera),
+                "regimen": "cuatrimestral",
+                "modalidad": "presencial",
+                "docentes": [str(docente.id_docente)],
+            },
+        )
+
+        assert response.status_code == 302
+        assert docente.carreras == []
+
+    def test_materia_no_duplica_carrera_existente(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        carrera = carrera_materia_periodo["carrera"]
+        docente = crear_docente_modelo("Docente Con Carrera")
+        docente.carreras.append(carrera)
+        db.session.commit()
+
+        response = client.post(
+            "/materias/nueva",
+            data={
+                "codigoSiu": "SIN104",
+                "nombre": "Materia con carrera repetida",
+                "idCarrera": str(carrera.idCarrera),
+                "regimen": "cuatrimestral",
+                "modalidad": "presencial",
+                "docentes": [str(docente.id_docente)],
+            },
+        )
+
+        assert response.status_code == 302
+        assert len(docente.carreras) == 1
 
     def test_formulario_materia_muestra_color_actual(
         self, client, seed_data, carrera_materia_periodo

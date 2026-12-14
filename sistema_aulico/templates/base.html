@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="url-periodo-nuevo" content="{{ url_for('main.periodos') }}">
   <title>{% block title %}Sistema de Gestión Áulica{% endblock %} - UNRN</title>
   <link rel="icon" type="image/svg+xml"
         href="{{ url_for('static', filename='unrn-logo.svg') }}">
@@ -432,6 +433,467 @@
     });
     contenedor.classList.remove("oculto");
   };
+  var contadorCombo = 0;
+  var comboPendiente = null;
+  var patronCombo = new RegExp(
+    "^(idPeriodo|idPeriodoDictado|periodo|idCarrera|carrera|" +
+      "idCarreraDestino|id_docente|id_auxiliar|docente|idMateria|" +
+      "materia|id_aula(\\[\\])?|id_aula_adyacente\\d*|id_aula_nueva|" +
+      "locacion|id_locacion|locacion_\\d+|equipamiento)$"
+  );
+  var patronPeriodo = new RegExp(
+    "^(idPeriodo|idPeriodoDictado|periodo)$"
+  );
+  var MAX_OPCIONES_COMBO = 60;
+
+  function textoOpcionCombo(opcion) {
+    return (opcion.textContent || "").replace(/\s+/g, " ").trim();
+  }
+
+  function datosOpcion(opcion) {
+    var partes = [];
+    for (var clave in opcion.dataset) {
+      if (opcion.dataset[clave]) partes.push(opcion.dataset[clave]);
+    }
+    return partes.join(" ");
+  }
+
+  function grupoOpcion(opcion) {
+    var grupo = opcion.parentElement;
+    return grupo && grupo.tagName === "OPTGROUP" ? grupo.label || "" : "";
+  }
+
+  function esSelectPeriodo(select) {
+    return patronPeriodo.test(select.getAttribute("name") || "");
+  }
+
+  function debeMejorarCombo(select) {
+    if (!select || select.tagName !== "SELECT") return false;
+    if (select.dataset.combobox === "no") return false;
+    if (select.dataset.combobox === "si") return true;
+    if (select.multiple || select.size > 1) return false;
+    if (select.options.length > 20) return true;
+    return patronCombo.test(select.getAttribute("name") || "");
+  }
+
+  function opcionesCombo(select, consulta) {
+    var buscado = window.normalizarBusqueda(consulta);
+    var resultado = [];
+    for (var i = 0; i < select.options.length; i++) {
+      var opcion = select.options[i];
+      if (opcion.disabled || opcion.hidden) continue;
+      var texto = [
+        textoOpcionCombo(opcion),
+        grupoOpcion(opcion),
+        datosOpcion(opcion),
+      ].join(" ");
+      if (
+        buscado &&
+        window.normalizarBusqueda(texto).indexOf(buscado) === -1
+      ) {
+        continue;
+      }
+      resultado.push({
+        indice: i,
+        opcion: opcion,
+        grupo: grupoOpcion(opcion),
+      });
+    }
+    return resultado;
+  }
+
+  function buscarOpcionExacta(select, texto) {
+    var buscado = window.normalizarBusqueda(texto);
+    for (var i = 0; i < select.options.length; i++) {
+      var opcion = select.options[i];
+      if (opcion.disabled || opcion.hidden) continue;
+      if (window.normalizarBusqueda(textoOpcionCombo(opcion)) === buscado) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  function marcarComboInvalido(input, mensaje) {
+    input.setCustomValidity(mensaje);
+    input.setAttribute("aria-invalid", "true");
+    input.focus();
+    if (input.reportValidity) input.reportValidity();
+  }
+
+  function cerrarCombos(excepto) {
+    var abiertos = document.querySelectorAll(".combo.abierto");
+    for (var i = 0; i < abiertos.length; i++) {
+      if (abiertos[i] === excepto) continue;
+      if (abiertos[i]._cerrar) abiertos[i]._cerrar();
+    }
+  }
+
+  document.addEventListener("click", function (evento) {
+    var objetivo = evento.target;
+    var dentro = objetivo && objetivo.closest
+      ? objetivo.closest(".combo")
+      : null;
+    cerrarCombos(dentro);
+  });
+
+  window.crearCombobox = function (select) {
+    if (!select || select.dataset.comboListo === "1") return;
+    if (select.tagName !== "SELECT" || select.multiple) return;
+    if (select.options.length < 2) return;
+    contadorCombo += 1;
+    if (!select.id) select.id = "combo-select-" + contadorCombo;
+    var etiquetaTexto = "";
+    var etiquetas = document.querySelectorAll("label[for]");
+    for (var i = 0; i < etiquetas.length; i++) {
+      if (etiquetas[i].htmlFor !== select.id) continue;
+      etiquetaTexto = etiquetas[i].textContent.trim();
+      break;
+    }
+    var contenedor = document.createElement("div");
+    contenedor.className = "combo";
+    select.parentNode.insertBefore(contenedor, select);
+    contenedor.appendChild(select);
+    var input = document.createElement("input");
+    input.type = "search";
+    input.className = "combo-buscar";
+    input.id = "combo-" + select.id;
+    input.autocomplete = "off";
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-autocomplete", "list");
+    input.setAttribute("aria-expanded", "false");
+    var lista = document.createElement("div");
+    lista.className = "combo-lista";
+    lista.id = input.id + "-lista";
+    lista.setAttribute("role", "listbox");
+    input.setAttribute("aria-controls", lista.id);
+    if (etiquetaTexto) input.setAttribute("aria-label", etiquetaTexto);
+    var etiquetaLimpia = (
+      etiquetaTexto || select.getAttribute("aria-label") || ""
+    )
+      .replace(/\s*\*$/, "")
+      .trim();
+    var marcador = select.dataset.placeholder || (etiquetaLimpia
+      ? "Buscar " + etiquetaLimpia.toLowerCase() + "..."
+      : "Buscar...");
+    select.dataset.placeholder = marcador;
+    if (select.getAttribute("aria-describedby")) {
+      input.setAttribute(
+        "aria-describedby",
+        select.getAttribute("aria-describedby")
+      );
+    }
+    if (select.getAttribute("aria-invalid") === "true") {
+      input.setAttribute("aria-invalid", "true");
+      select.removeAttribute("aria-invalid");
+    }
+    contenedor.appendChild(input);
+    var flecha = document.createElement("span");
+    flecha.className = "combo-flecha";
+    flecha.setAttribute("aria-hidden", "true");
+    flecha.textContent = "▾";
+    contenedor.appendChild(flecha);
+    contenedor.appendChild(lista);
+    select.classList.add("combo-nativo");
+    select.setAttribute("tabindex", "-1");
+    select.setAttribute("aria-hidden", "true");
+    select.dataset.comboListo = "1";
+    for (var j = 0; j < etiquetas.length; j++) {
+      if (etiquetas[j].htmlFor === select.id) etiquetas[j].htmlFor = input.id;
+    }
+    if (select.required) {
+      select.required = false;
+      select.dataset.comboRequerido = "1";
+      input.required = true;
+    }
+
+    function sincronizar() {
+      var opcion = select.options[select.selectedIndex];
+      input.value = opcion && opcion.value ? textoOpcionCombo(opcion) : "";
+      input.placeholder = select.dataset.placeholder || "Buscar...";
+      input.disabled = select.disabled;
+      input.required =
+        select.required || select.dataset.comboRequerido === "1";
+      input.setCustomValidity("");
+      input.removeAttribute("aria-invalid");
+    }
+
+    function opcionesLista(contenedorLista, consulta) {
+      contenedorLista.innerHTML = "";
+      var opciones = opcionesCombo(select, consulta);
+      if (!opciones.length) {
+        var vacio = document.createElement("div");
+        vacio.className = "combo-vacio";
+        vacio.textContent = "Sin coincidencias.";
+        contenedorLista.appendChild(vacio);
+        if (esSelectPeriodo(select)) {
+          var meta = document.querySelector(
+            'meta[name="url-periodo-nuevo"]'
+          );
+          if (meta) {
+            var anio = (consulta || "").match(/\d{4}/);
+            var enlace = document.createElement("a");
+            enlace.href = meta.content;
+            enlace.target = "_blank";
+            enlace.rel = "noopener";
+            if (anio) {
+              enlace.href += "?anio=" + encodeURIComponent(anio[0]);
+            }
+            enlace.textContent = anio
+              ? "Crear período " + anio[0]
+              : "Crear período";
+            var caja = document.createElement("div");
+            caja.className = "combo-vacio";
+            caja.textContent = "Crear uno nuevo: ";
+            caja.appendChild(enlace);
+            contenedorLista.appendChild(caja);
+          }
+        }
+        return;
+      }
+      var limite = Math.min(opciones.length, MAX_OPCIONES_COMBO);
+      var grupoActual = "";
+      for (var k = 0; k < limite; k++) {
+        var item = opciones[k];
+        if (item.grupo && item.grupo !== grupoActual) {
+          var grupo = document.createElement("div");
+          grupo.className = "combo-grupo";
+          grupo.textContent = item.grupo;
+          contenedorLista.appendChild(grupo);
+          grupoActual = item.grupo;
+        }
+        var boton = document.createElement("button");
+        boton.type = "button";
+        boton.className = "combo-opcion";
+        boton.id = lista.id + "-opcion-" + item.indice;
+        boton.setAttribute("role", "option");
+        boton.dataset.indice = String(item.indice);
+        if (item.indice === select.selectedIndex) {
+          boton.setAttribute("aria-selected", "true");
+        }
+        boton.textContent = textoOpcionCombo(item.opcion);
+        contenedorLista.appendChild(boton);
+      }
+      if (opciones.length > limite) {
+        var nota = document.createElement("div");
+        nota.className = "combo-nota";
+        nota.textContent =
+          "Mostrando " + limite + " de " + opciones.length +
+          ". Escribí para acotar la búsqueda.";
+        contenedorLista.appendChild(nota);
+      }
+    }
+
+    function cerrar() {
+      contenedor.classList.remove("abierto");
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+    }
+    contenedor._cerrar = cerrar;
+
+    function abrir(consulta) {
+      cerrarCombos(contenedor);
+      opcionesLista(lista, consulta || "");
+      contenedor.classList.add("abierto");
+      input.setAttribute("aria-expanded", "true");
+      var marcada = lista.querySelector(
+        '.combo-opcion[aria-selected="true"]'
+      );
+      if (marcada) {
+        marcada.classList.add("activa");
+        marcada.scrollIntoView({ block: "nearest" });
+      }
+    }
+
+    function moverActivo(paso) {
+      var botones = lista.querySelectorAll(".combo-opcion");
+      if (!botones.length) return;
+      var actual = -1;
+      for (var m = 0; m < botones.length; m++) {
+        if (botones[m].classList.contains("activa")) {
+          actual = m;
+          break;
+        }
+      }
+      var siguiente = actual + paso;
+      if (siguiente < 0) siguiente = botones.length - 1;
+      if (siguiente >= botones.length) siguiente = 0;
+      for (var n = 0; n < botones.length; n++) {
+        botones[n].classList.toggle("activa", n === siguiente);
+      }
+      botones[siguiente].scrollIntoView({ block: "nearest" });
+      input.setAttribute("aria-activedescendant", botones[siguiente].id);
+    }
+
+    function seleccionar(indice) {
+      if (indice < 0 || indice >= select.options.length) return;
+      select.selectedIndex = indice;
+      sincronizar();
+      cerrar();
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    input.addEventListener("focus", function () {
+      abrir("");
+      input.select();
+    });
+    input.addEventListener("click", function () {
+      if (!contenedor.classList.contains("abierto")) abrir("");
+    });
+    input.addEventListener("input", function () {
+      abrir(input.value);
+    });
+    input.addEventListener("keydown", function (evento) {
+      if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
+        evento.preventDefault();
+        if (!contenedor.classList.contains("abierto")) abrir(input.value);
+        moverActivo(evento.key === "ArrowDown" ? 1 : -1);
+        return;
+      }
+      if (evento.key === "Enter") {
+        evento.preventDefault();
+        var activo = lista.querySelector(".combo-opcion.activa");
+        if (!activo) {
+          var actual = select.options[select.selectedIndex];
+          if (
+            actual &&
+            actual.value &&
+            window.normalizarBusqueda(textoOpcionCombo(actual)) ===
+              window.normalizarBusqueda(input.value.trim())
+          ) {
+            cerrar();
+            return;
+          }
+          activo = lista.querySelector(".combo-opcion");
+        }
+        if (activo) seleccionar(parseInt(activo.dataset.indice, 10));
+        return;
+      }
+      if (evento.key === "Escape") {
+        evento.preventDefault();
+        cerrar();
+        sincronizar();
+        return;
+      }
+      if (evento.key === "Tab") cerrar();
+    });
+    input.addEventListener("blur", function () {
+      window.setTimeout(function () {
+        if (contenedor.classList.contains("abierto")) return;
+        var texto = input.value.trim();
+        if (!texto) {
+          if (select.value) {
+            select.value = "";
+            select.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+          sincronizar();
+          return;
+        }
+        var indice = buscarOpcionExacta(select, texto);
+        if (indice >= 0 && indice !== select.selectedIndex) {
+          select.selectedIndex = indice;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        sincronizar();
+      }, 160);
+    });
+    lista.addEventListener("mousedown", function (evento) {
+      evento.preventDefault();
+    });
+    lista.addEventListener("click", function (evento) {
+      var boton = evento.target.closest(".combo-opcion");
+      if (!boton) return;
+      seleccionar(parseInt(boton.dataset.indice, 10));
+    });
+    select.addEventListener("change", sincronizar);
+    if (select.form) {
+      select.form.addEventListener("reset", function () {
+        window.setTimeout(sincronizar, 0);
+      });
+    }
+    window.refrescarCombobox(select);
+  };
+
+  window.refrescarCombobox = window.refrescarCombobox || function (select) {
+    if (!select) return;
+    var combo = select.closest(".combo");
+    if (!combo) return;
+    var input = combo.querySelector(".combo-buscar");
+    var opcion = select.options[select.selectedIndex];
+    if (!input) return;
+    input.value = opcion && opcion.value ? textoOpcionCombo(opcion) : "";
+    input.placeholder = select.dataset.placeholder || "Buscar...";
+    input.disabled = select.disabled;
+    input.required =
+      select.required || select.dataset.comboRequerido === "1";
+  };
+
+  window.mejorarComboboxes = function (contenedor) {
+    var raiz = contenedor || document;
+    var selects = raiz.querySelectorAll
+      ? raiz.querySelectorAll("select")
+      : [];
+    for (var i = 0; i < selects.length; i++) {
+      var select = selects[i];
+      if (select.dataset.comboListo === "1") continue;
+      if (!debeMejorarCombo(select)) continue;
+      window.crearCombobox(select);
+    }
+  };
+
+  document.addEventListener("submit", function (evento) {
+    var formulario = evento.target;
+    if (!formulario || !formulario.querySelectorAll) return;
+    var combos = formulario.querySelectorAll(".combo");
+    for (var i = 0; i < combos.length; i++) {
+      var combo = combos[i];
+      var input = combo.querySelector(".combo-buscar");
+      var select = combo.querySelector("select");
+      if (!input || !select || select.dataset.comboListo !== "1") continue;
+      var texto = input.value.trim();
+      if (!texto) {
+        if (select.dataset.comboRequerido === "1") {
+          evento.preventDefault();
+          marcarComboInvalido(input, "Seleccioná una opción.");
+          return;
+        }
+        continue;
+      }
+      var seleccionada = select.options[select.selectedIndex];
+      if (
+        seleccionada &&
+        window.normalizarBusqueda(textoOpcionCombo(seleccionada)) ===
+          window.normalizarBusqueda(texto)
+      ) {
+        input.setCustomValidity("");
+        continue;
+      }
+      var indice = buscarOpcionExacta(select, texto);
+      if (indice >= 0) {
+        select.selectedIndex = indice;
+        input.setCustomValidity("");
+      } else if (select.dataset.comboRequerido === "1") {
+        evento.preventDefault();
+        marcarComboInvalido(input, "Elegí una opción de la lista.");
+        return;
+      } else {
+        window.refrescarCombobox(select);
+      }
+    }
+  }, true);
+
+  document.addEventListener("DOMContentLoaded", function () {
+    window.mejorarComboboxes(document);
+    if (!window.MutationObserver) return;
+    var observador = new MutationObserver(function () {
+      if (comboPendiente) return;
+      comboPendiente = window.setTimeout(function () {
+        comboPendiente = null;
+        window.mejorarComboboxes(document);
+      }, 40);
+    });
+    observador.observe(document.body, { childList: true, subtree: true });
+  });
   </script>
   <style>
     :root {
@@ -1157,6 +1619,76 @@
     .resumen-errores ul { margin: 0 0 0 18px; }
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+    .combo { position: relative; }
+    .combo-nativo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .combo-buscar { width: 100%; padding-right: 30px; }
+    .combo-flecha {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--texto-suave);
+      font-size: 0.75rem;
+      pointer-events: none;
+    }
+    .combo-lista {
+      display: none;
+      position: absolute;
+      z-index: 80;
+      left: 0;
+      right: 0;
+      top: calc(100% + 4px);
+      max-height: 280px;
+      overflow-y: auto;
+      background: var(--superficie);
+      border: 1px solid var(--borde);
+      border-radius: var(--radio-sm);
+      box-shadow: var(--sombra-media);
+      padding: 4px;
+    }
+    .combo.abierto .combo-lista { display: block; }
+    .combo-grupo {
+      padding: 6px 8px 2px;
+      color: var(--texto-suave);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .combo-opcion {
+      display: block;
+      width: 100%;
+      padding: 7px 8px;
+      border: 0;
+      border-radius: var(--radio-sm);
+      background: transparent;
+      color: var(--texto);
+      text-align: left;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+    .combo-opcion:hover,
+    .combo-opcion.activa { background: var(--superficie-alt); }
+    .combo-opcion[aria-selected="true"] {
+      color: var(--rojo-claro);
+      font-weight: 600;
+    }
+    .combo-vacio {
+      padding: 10px 8px;
+      color: var(--texto-suave);
+      font-size: 0.84rem;
+    }
+    .combo-vacio a { color: var(--rojo-claro); font-weight: 600; }
+    .combo-nota {
+      padding: 6px 8px;
+      color: var(--texto-suave);
+      font-size: 0.75rem;
+    }
     .buscador-campo { position: relative; }
     .buscador-resultados {
       display: none;
@@ -1283,6 +1815,7 @@
       font-size: 0.84rem;
       color: var(--texto);
     }
+    .check-list label.oculto-filtro { display: none; }
     .check-list input[type="checkbox"] { width: auto; margin-top: 2px; }
     [hidden] { display: none !important; }
     .toggle {
@@ -1820,11 +2353,10 @@
       align-items: center;
       gap: 8px;
       margin: 0;
-      padding: 4px;
-      min-height: 36px;
-      border: 1px solid var(--borde);
-      border-radius: var(--radio-sm);
-      background: var(--superficie-alt);
+      padding: 0;
+      min-height: 0;
+      border: 0;
+      background: transparent;
     }
     .importar-planilla .btn { margin: 0; }
     .importar-planilla .btn:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -1964,7 +2496,7 @@
     }
     .card-angosta { max-width: 520px; }
     .card-formulario { max-width: 640px; }
-    .card-amplia { max-width: 720px; }
+    .card-amplia { max-width: 1080px; }
     .card-error {
       max-width: 620px;
       margin: 40px auto;
@@ -3396,6 +3928,9 @@
         if (destino) destino.checked = checks[j].checked;
       }
       window.ordenarListaSeleccionados(original);
+      original.dispatchEvent(
+        new CustomEvent("selector-aplicado", { bubbles: true })
+      );
       cerrar();
     }
 
@@ -3409,7 +3944,12 @@
           window
             .normalizarBusqueda(etiquetas[i].textContent)
             .indexOf(consulta) === -1;
-        if (!etiquetas[i].hidden) visibles++;
+        if (
+          !etiquetas[i].hidden &&
+          !etiquetas[i].classList.contains("oculto-filtro")
+        ) {
+          visibles++;
+        }
       }
       vacio.classList.toggle("oculto", visibles > 0);
     });
@@ -3421,7 +3961,12 @@
       .addEventListener("click", function () {
         var etiquetas = copia.querySelectorAll("label");
         for (var i = 0; i < etiquetas.length; i++) {
-          if (etiquetas[i].hidden) continue;
+          if (
+            etiquetas[i].hidden ||
+            etiquetas[i].classList.contains("oculto-filtro")
+          ) {
+            continue;
+          }
           var check = etiquetas[i].querySelector('input[type="checkbox"]');
           if (check) check.checked = true;
         }

@@ -148,6 +148,7 @@ sistema_aulico/
 | Validación equipamiento | Previene equipamiento duplicado en aulas | (hecho) |
 | Docentes | Carreras, materias, aulas preferidas, disponibilidad y horarios preferidos; valida choques y franjas | (hecho) |
 | Materias | Editor de código, nombre, carrera y docentes con avisos de datos incompletos | (hecho) |
+| Carreras | CRUD con código, régimen y duración en años (1 a 8); referencia: tecnicaturas 3, licenciaturas 4, ingenierías 5, medicina 8 | (hecho) |
 | Clases virtuales | Se marcan por asignación; no ocupan disponibilidad física y van a hoja "Virtuales" | (hecho) |
 | Aulas combinadas | Hasta dos aulas adyacentes se desactivan mientras se usa la combinada | (hecho) |
 | Eliminación segura | Vista de alcance y doble confirmación para locaciones y aulas | (hecho) |

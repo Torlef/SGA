@@ -5,7 +5,7 @@
 {{ encabezado_pagina(('Editar' if dictado else 'Nuevo') ~ ' Dictado') }}
 
 <div class="card card-amplia">
-  <form method="POST">
+  <form method="POST" data-url-nuevo-docente="{{ url_for('main.nuevo_docente') }}">
     {{ resumen_errores(errores_resumen) }}
     <div class="form-row">
       <div class="form-group">
@@ -13,7 +13,12 @@
         <select name="idMateria" id="dictado-materia" required>
           <option value="">Seleccionar materia...</option>
           {% for materia in materias %}
-          <option value="{{ materia.idMateria }}" {{ 'selected' if dictado and dictado.idMateria == materia.idMateria }}>{{ materia.codigoSiu or 'Sin código' }} - {{ materia.nombre }}</option>
+          <option value="{{ materia.idMateria }}"
+                  data-id-carrera="{{ materia.idCarrera }}"
+                  data-carrera="{{ materia.carrera.nombre if materia.carrera else '' }}"
+                  data-codigo="{{ materia.carrera.codigo if materia.carrera else '' }}"
+                  data-url-editar-materia="{{ url_for('main.editar_materia', id=materia.idMateria) }}"
+                  {{ 'selected' if dictado and dictado.idMateria == materia.idMateria }}>{{ materia.codigoSiu or 'Sin código' }} - {{ materia.nombre }}</option>
           {% endfor %}
         </select>
       </div>
@@ -32,8 +37,14 @@
       <div class="form-group">
         <label for="dictado-comision">Comisión *</label>
         <input type="text" name="comision" id="dictado-comision" maxlength="50"
+               list="dictado-comisiones"
                value="{{ dictado.comision if dictado else 'Única' }}"
-               placeholder="Ej: A, B, Única">
+               placeholder="Ej: 1, 2, A, B, Única">
+        <datalist id="dictado-comisiones">
+          {% for comision in comisiones_sugeridas %}
+          <option value="{{ comision }}"></option>
+          {% endfor %}
+        </datalist>
         <small class="texto-suave">Identifica la oferta dentro del período.</small>
       </div>
       <div class="form-group">
@@ -59,18 +70,26 @@
         <select name="id_docente" id="dictado-docente">
           <option value="">Sin asignar</option>
           {% for docente in docentes %}
-          <option value="{{ docente.id_docente }}" {{ 'selected' if dictado and dictado.id_docente == docente.id_docente }}>{{ docente.nombre }}</option>
+          <option value="{{ docente.id_docente }}"
+                  data-carreras="{{ docente.carreras|map(attribute='idCarrera')|join(',') }}"
+                  {{ 'selected' if dictado and dictado.id_docente == docente.id_docente }}>{{ docente.nombre }}{% if docente.legajo %} (legajo {{ docente.legajo }}){% endif %}</option>
           {% endfor %}
         </select>
+        <p class="texto-suave separacion-superior-minima"
+           id="aviso-docente-dictado" role="status" aria-live="polite"></p>
       </div>
       <div class="form-group">
         <label for="dictado-auxiliar">Auxiliar</label>
         <select name="id_auxiliar" id="dictado-auxiliar">
           <option value="">Sin asignar</option>
           {% for docente in docentes %}
-          <option value="{{ docente.id_docente }}" {{ 'selected' if dictado and dictado.id_auxiliar == docente.id_docente }}>{{ docente.nombre }}</option>
+          <option value="{{ docente.id_docente }}"
+                  data-carreras="{{ docente.carreras|map(attribute='idCarrera')|join(',') }}"
+                  {{ 'selected' if dictado and dictado.id_auxiliar == docente.id_docente }}>{{ docente.nombre }}{% if docente.legajo %} (legajo {{ docente.legajo }}){% endif %}</option>
           {% endfor %}
         </select>
+        <p class="texto-suave separacion-superior-minima"
+           id="aviso-auxiliar-dictado" role="status" aria-live="polite"></p>
       </div>
     </div>
 
@@ -116,4 +135,78 @@
     </div>
   </form>
 </div>
+
+<script>
+function filtrarDocentesDictado() {
+  var selector = document.getElementById('dictado-materia');
+  if (!selector) return;
+  var formulario = selector.closest('form');
+  var opcion = selector.options[selector.selectedIndex];
+  var idCarrera = opcion ? opcion.dataset.idCarrera || '' : '';
+  var nombreCarrera = opcion ? opcion.dataset.carrera || '' : '';
+  var codigoCarrera = opcion ? opcion.dataset.codigo || '' : '';
+  var urlMateria = opcion ? opcion.dataset.urlEditarMateria || '' : '';
+  var urlNuevo = formulario
+    ? formulario.dataset.urlNuevoDocente || '' : '';
+  if (urlNuevo && idCarrera) {
+    urlNuevo += '?carrera=' + encodeURIComponent(idCarrera);
+  }
+  var grupos = [
+    ['dictado-docente', 'aviso-docente-dictado'],
+    ['dictado-auxiliar', 'aviso-auxiliar-dictado']
+  ];
+  grupos.forEach(function(par) {
+    var select = document.getElementById(par[0]);
+    var aviso = document.getElementById(par[1]);
+    if (!select || !aviso) return;
+    var visibles = 0;
+    for (var i = 0; i < select.options.length; i++) {
+      var item = select.options[i];
+      if (!item.value) {
+        item.hidden = false;
+        continue;
+      }
+      var carreras = (item.dataset.carreras || '')
+        .split(',')
+        .filter(Boolean);
+      var pertenece = !!idCarrera && carreras.indexOf(idCarrera) !== -1;
+      item.hidden = false;
+      if (idCarrera && !pertenece && !item.selected) item.hidden = true;
+      if (!item.hidden) visibles += 1;
+    }
+    if (window.refrescarCombobox) window.refrescarCombobox(select);
+    if (!selector.value) {
+      aviso.textContent =
+        'Elegí una materia para ver los docentes de su carrera.';
+    } else if (!idCarrera || codigoCarrera === 'SIN') {
+      aviso.innerHTML =
+        'La materia no está asignada a una carrera. ' +
+        (urlMateria
+          ? '<a href="' + window.esc(urlMateria) + '" target="_blank" ' +
+            'rel="noopener">Asignala en Editar materia</a> para filtrar docentes.'
+          : 'Asignala a una carrera para filtrar docentes.');
+    } else if (!visibles) {
+      aviso.innerHTML =
+        'No hay docentes asignados a <strong>' +
+        window.esc(nombreCarrera) + '</strong>. ' +
+        (urlMateria
+          ? '<a href="' + window.esc(urlMateria) + '" target="_blank" ' +
+            'rel="noopener">Revisar la materia</a> o '
+          : '') +
+        (urlNuevo
+          ? '<a href="' + window.esc(urlNuevo) + '" target="_blank" ' +
+            'rel="noopener">crear un docente</a>.'
+          : '');
+    } else {
+      aviso.textContent = '';
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  filtrarDocentesDictado();
+  var materia = document.getElementById('dictado-materia');
+  if (materia) materia.addEventListener('change', filtrarDocentesDictado);
+});
+</script>
 {% endblock %}

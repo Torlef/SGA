@@ -333,6 +333,57 @@ def test_nueva_locacion_duplicada(client, seed_data):
     assert Locacion.query.filter_by(nombre=locacion.nombre).count() == 1
 
 
+def test_nueva_locacion_rechaza_nombre_similar_con_tilde(client, seed_data):
+    response = client.post(
+        "/locaciones/nueva",
+        data={
+            "nombre": "tacuari",
+            "direccion": "Otra direccion",
+            "dia_semana[]": ["1"],
+            "hora_apertura[]": ["08:00"],
+            "hora_cierre[]": ["22:00"],
+        },
+        follow_redirects=True,
+    )
+
+    assert "Ya existe una locación" in response.get_data(as_text=True)
+    assert Locacion.query.filter_by(nombre="tacuari").count() == 0
+
+
+def test_nueva_locacion_rechaza_nombre_en_mayusculas(client, seed_data):
+    response = client.post(
+        "/locaciones/nueva",
+        data={
+            "nombre": "TACUARI",
+            "direccion": "Otra direccion",
+            "dia_semana[]": ["1"],
+            "hora_apertura[]": ["08:00"],
+            "hora_cierre[]": ["22:00"],
+        },
+        follow_redirects=True,
+    )
+
+    assert "Ya existe una locación" in response.get_data(as_text=True)
+    assert Locacion.query.filter_by(nombre="TACUARI").count() == 0
+
+
+def test_nueva_locacion_permite_nombre_con_sufijo(client, seed_data):
+    response = client.post(
+        "/locaciones/nueva",
+        data={
+            "nombre": "Anasagasti 2",
+            "direccion": "Otra direccion",
+            "dia_semana[]": ["1"],
+            "hora_apertura[]": ["08:00"],
+            "hora_cierre[]": ["22:00"],
+        },
+        follow_redirects=True,
+    )
+
+    assert response.status_code == 200
+    assert Locacion.query.filter_by(nombre="Anasagasti 2").count() == 1
+
+
 def test_nueva_locacion_con_integrity_error(client, seed_data, monkeypatch):
     from modulos.espacios import locaciones
 

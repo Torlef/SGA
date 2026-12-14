@@ -26,6 +26,8 @@ from data.modelos import (
     db,
 )
 
+COMISIONES_SUGERIDAS = ("1", "2", "3", "A", "B", "C", "Única")
+
 
 def _datos_formulario_dictado() -> dict[str, Any]:
     """Lee y normaliza el formulario de un dictado.
@@ -171,11 +173,16 @@ def _contexto_dictado(
     """
     return {
         "dictado": dictado,
-        "materias": Materia.query.order_by(Materia.nombre).all(),
+        "materias": Materia.query.options(selectinload(Materia.carrera))
+        .order_by(Materia.nombre)
+        .all(),
         "periodos": Periodo.query.order_by(
             Periodo.anio.desc(), Periodo.cuatrimestre
         ).all(),
-        "docentes": Docente.query.order_by(Docente.nombre).all(),
+        "docentes": Docente.query.options(selectinload(Docente.carreras))
+        .order_by(Docente.nombre)
+        .all(),
+        "comisiones_sugeridas": COMISIONES_SUGERIDAS,
         "errores_campos": errores or {},
         "errores_resumen": list(dict.fromkeys((errores or {}).values())),
     }

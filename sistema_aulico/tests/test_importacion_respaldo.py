@@ -4,16 +4,16 @@ from data.modelos import Materia
 from tests.test_importacion_modalidad import FILAS, _crear_planilla, _subir
 
 
-def test_respaldar_antes_de_importar_en_memoria(app):
+def test_respaldar_importacion_en_memoria(app):
     from data import respaldos
 
-    ok, ruta = respaldos.respaldar_antes_de_importar("planilla.xlsx")
+    ok, ruta = respaldos.respaldar_importacion("planilla.xlsx")
 
     assert ok is True
     assert ruta is None
 
 
-def test_respaldar_antes_de_importar_crea_archivo(monkeypatch):
+def test_respaldar_importacion_crea_archivo(monkeypatch):
     from data import respaldos
 
     llamadas = []
@@ -25,7 +25,7 @@ def test_respaldar_antes_de_importar_crea_archivo(monkeypatch):
     monkeypatch.setattr(respaldos, "_ruta_db_archivo", lambda: "base.db")
     monkeypatch.setattr(respaldos, "_crear_respaldo", crear)
 
-    ok, ruta = respaldos.respaldar_antes_de_importar("planilla.xlsx")
+    ok, ruta = respaldos.respaldar_importacion("planilla.xlsx")
 
     assert ok is True
     assert ruta == "backup_antes_de_importar.db"
@@ -34,7 +34,7 @@ def test_respaldar_antes_de_importar_crea_archivo(monkeypatch):
     assert "planilla.xlsx" in llamadas[0][1]["detalle"]
 
 
-def test_respaldar_antes_de_importar_fallido(monkeypatch):
+def test_respaldar_importacion_fallido(monkeypatch):
     from data import respaldos
 
     monkeypatch.setattr(respaldos, "_ruta_db_archivo", lambda: "base.db")
@@ -42,7 +42,7 @@ def test_respaldar_antes_de_importar_fallido(monkeypatch):
         respaldos, "_crear_respaldo", lambda *args, **kwargs: None
     )
 
-    ok, ruta = respaldos.respaldar_antes_de_importar("planilla.xlsx")
+    ok, ruta = respaldos.respaldar_importacion("planilla.xlsx")
 
     assert ok is False
     assert ruta is None
@@ -71,7 +71,7 @@ def test_confirmar_crea_respaldo_antes_de_importar(
         }
 
     monkeypatch.setattr(rutas, "get_data_path", lambda: str(tmp_path))
-    monkeypatch.setattr(rutas, "respaldar_antes_de_importar", respaldar)
+    monkeypatch.setattr(rutas, "respaldar_importacion", respaldar)
     monkeypatch.setattr(rutas, "_importar_materias", importar)
     _subir(client, _crear_planilla(tmp_path, FILAS[:1]))
 
@@ -102,7 +102,7 @@ def test_confirmar_aborta_si_falla_el_respaldo(client, monkeypatch, tmp_path):
         return {}
 
     monkeypatch.setattr(rutas, "get_data_path", lambda: str(tmp_path))
-    monkeypatch.setattr(rutas, "respaldar_antes_de_importar", respaldar)
+    monkeypatch.setattr(rutas, "respaldar_importacion", respaldar)
     monkeypatch.setattr(rutas, "_importar_materias", importar)
     _subir(client, _crear_planilla(tmp_path, FILAS[:1]))
 
