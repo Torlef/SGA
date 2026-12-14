@@ -13,14 +13,15 @@ VSVersionInfo(
     StringFileInfo([
       StringTable(
         u'040904B0',
-        [StringStruct(u'CompanyName', u'UNRN - Universidad Nacional de Rio Negro'),
-         StringStruct(u'FileDescription', u'Sistema de Gestion Aulica'),
+        [StringStruct(u'CompanyName', u'UNRN - Universidad Nacional de Río Negro'),
+         StringStruct(u'FileDescription', u'Sistema de Gestión Áulica'),
          StringStruct(u'FileVersion', u'1.0.0.0'),
          StringStruct(u'InternalName', u'SGA'),
-         StringStruct(u'LegalCopyright', u'UNRN 2026'),
+         StringStruct(u'LegalCopyright', u'© 2026 UNRN - Ezequiel Sebastián Navone, Francisco Torletti y Gastón Catalán'),
          StringStruct(u'OriginalFilename', u'SGA.exe'),
-         StringStruct(u'ProductName', u'Sistema de Gestion Aulica'),
-         StringStruct(u'ProductVersion', u'1.0.0.0')])
+         StringStruct(u'ProductName', u'Sistema de Gestión Áulica'),
+         StringStruct(u'ProductVersion', u'1.0.0.0'),
+         StringStruct(u'Comments', u'Desarrollado por Ezequiel Sebastián Navone, Francisco Torletti y Gastón Catalán para la UNRN, Sede Andina.')])
     ]),
     VarFileInfo([VarStruct(u'Translation', [1033, 1200])])
   ]

@@ -1,5 +1,7 @@
 @echo off
 echo [SGA] Generando ejecutable...
+echo [SGA] UNRN - Sede Andina
+echo [SGA] Autores: Ezequiel Sebastian Navone, Francisco Torletti y Gaston Catalan
 echo.
 
 if not exist venv\Scripts\python.exe (
