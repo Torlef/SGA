@@ -133,6 +133,19 @@ class TestAltaDocente:
         assert "disponibilidad_dia[]" in html
         assert "preferido_dia[]" in html
 
+    def test_formulario_nuevo_preselecciona_carrera(
+        self, client, seed_data, carrera_materia_periodo
+    ):
+        carrera = carrera_materia_periodo["carrera"]
+        html = client.get(
+            f"/docentes/nuevo?carrera={carrera.idCarrera}"
+        ).get_data(as_text=True)
+
+        fragmento = html.split(
+            f'name="carreras" value="{carrera.idCarrera}"', 1
+        )[1][:80]
+        assert "checked" in fragmento
+
 
 class TestEdicionDocente:
     def test_reemplaza_las_franjas_anteriores(
@@ -660,3 +673,5 @@ class TestCoherenciaCarrerasMaterias:
         assert 'data-id-carrera="' in html
         assert 'id="aviso-materias-docente"' in html
         assert "aplicarFiltroCarrerasDocente" in html
+        assert ".check-list label.oculto-filtro" in html
+        assert "selector-aplicado" in html

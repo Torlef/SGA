@@ -146,7 +146,7 @@ def test_docente_form_usa_checkboxes(
     assert 'name="materias"' in html
     assert 'name="aulas_preferidas"' in html
     assert 'type="checkbox"' in html
-    assert "multiple" not in html
+    assert "<select multiple" not in html
 
 
 def test_materia_form_usa_checkboxes_para_docentes(

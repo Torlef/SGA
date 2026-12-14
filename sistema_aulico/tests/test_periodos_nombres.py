@@ -117,6 +117,12 @@ def test_periodos_ui_usa_tipo_y_nombre_generado(client):
     assert 'name="nombre"' not in html
 
 
+def test_periodos_ui_preselecciona_anio_sugerido(client):
+    html = client.get("/periodos?anio=2028").get_data(as_text=True)
+
+    assert '<option value="2028" selected>' in html
+
+
 def test_nuevo_periodo_tipo_invalido(client, app):
     response = client.post(
         "/periodos",

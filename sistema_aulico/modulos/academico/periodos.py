@@ -246,11 +246,15 @@ def periodos() -> ResponseReturnValue:
         ANIO_MINIMO_PERIODO + ANIOS_FUTUROS_PERIODO,
     )
     anios = list(range(ANIO_MINIMO_PERIODO, anioTope + 1))
+    anioSugerido = request.args.get("anio", type=int)
+    if anioSugerido not in anios:
+        anioSugerido = anios[0]
     return render_template(
         "academic/periodos.html",
         periodos=lista,
         tipos_periodo=TIPOS_PERIODO,
         anios=anios,
+        anio_sugerido=anioSugerido,
         anio_minimo=ANIO_MINIMO_PERIODO,
     )
 

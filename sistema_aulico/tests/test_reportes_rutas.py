@@ -117,6 +117,8 @@ class TestGenerarReporte:
             'name="docente"',
         ):
             assert texto in html
+        assert 'data-filtro-lista="lista-locaciones-reporte"' in html
+        assert 'id="lista-locaciones-reporte"' in html
 
     def test_reporte_docente_filtra_por_carrera(
         self,

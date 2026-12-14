@@ -98,10 +98,6 @@
     <div class="form-row">
       <div class="form-group">
         <label for="id_docente">Docente responsable</label>
-        <input type="search" id="filtro-docente-texto"
-               data-filtro-select="id_docente id_auxiliar"
-               placeholder="Filtrar docentes por nombre..."
-               aria-label="Filtrar docentes">
         <select name="id_docente" id="id_docente" data-change="toggleDocenteLibre">
           <option value="">Otro / no registrado</option>
           {% for d in docentes %}
@@ -217,10 +213,15 @@
             </select>
           </td>
           <td>
-            <select name="id_aula[]" aria-label="Aula">
+            <select name="id_aula[]" aria-label="Aula"
+                    data-combobox="no">
               <option value="">Sin aula</option>
-              {% for a in aulas %}
-              <option value="{{ a.id_aula }}" {{ 'selected' if sesion.get('id_aula') == a.id_aula }}>{{ a.nombre }} – {{ a.locacion.nombre }}</option>
+              {% for grupo in aulas|groupby("locacion.nombre") %}
+              <optgroup label="{{ grupo.grouper }}">
+                {% for a in grupo.list %}
+                <option value="{{ a.id_aula }}" data-locacion="{{ grupo.grouper }}" {{ 'selected' if sesion.get('id_aula') == a.id_aula }}>{{ a.nombre }}</option>
+                {% endfor %}
+              </optgroup>
               {% endfor %}
             </select>
           </td>
@@ -268,10 +269,15 @@
       </select>
     </td>
     <td>
-      <select name="id_aula[]" aria-label="Aula">
+      <select name="id_aula[]" aria-label="Aula"
+              data-combobox="no">
         <option value="">Sin aula</option>
-        {% for a in aulas %}
-        <option value="{{ a.id_aula }}">{{ a.nombre }} – {{ a.locacion.nombre }}</option>
+        {% for grupo in aulas|groupby("locacion.nombre") %}
+        <optgroup label="{{ grupo.grouper }}">
+          {% for a in grupo.list %}
+          <option value="{{ a.id_aula }}" data-locacion="{{ grupo.grouper }}">{{ a.nombre }}</option>
+          {% endfor %}
+        </optgroup>
         {% endfor %}
       </select>
     </td>
@@ -422,6 +428,7 @@ function toggleDocenteLibre() {
     auxiliar.value = '';
     toggleAuxiliarLibre();
   }
+  if (window.refrescarCombobox) window.refrescarCombobox(auxiliar);
 }
 
 function toggleAuxiliarLibre() {

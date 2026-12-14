@@ -280,6 +280,9 @@ def _error_materia(
 def _asignar_docentes_materia(materia: Materia) -> None:
     """Asigna los docentes y auxiliares seleccionados a una materia.
 
+    Los docentes y auxiliares asignados se agregan a la carrera de la
+    materia para mantener sincronizadas ambas relaciones.
+
     Args:
         materia: Instancia de Materia.
     """
@@ -293,6 +296,15 @@ def _asignar_docentes_materia(materia: Materia) -> None:
         if idsAuxiliares
         else []
     )
+    carrera = (
+        db.session.get(Carrera, materia.idCarrera)
+        if materia.idCarrera
+        else None
+    )
+    if carrera and carrera.codigo != CODIGO_SIN_CARRERA:
+        for docente in materia.docentes + materia.auxiliares:
+            if carrera not in docente.carreras:
+                docente.carreras.append(carrera)
 
 
 def _error_docentes_materia() -> str | None:
@@ -367,7 +379,9 @@ def _contexto_formulario_materia(
     return {
         "materia": materia,
         "carreras": Carrera.query.order_by(Carrera.nombre).all(),
-        "docentes": Docente.query.order_by(Docente.nombre).all(),
+        "docentes": Docente.query.options(selectinload(Docente.carreras))
+        .order_by(Docente.nombre)
+        .all(),
         "periodos": Periodo.query.order_by(
             Periodo.anio.desc(), Periodo.cuatrimestre
         ).all(),

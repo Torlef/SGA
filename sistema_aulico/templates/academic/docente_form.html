@@ -51,7 +51,7 @@
           {% for carrera in carreras %}
           <label>
             <input type="checkbox" name="carreras" value="{{ carrera.idCarrera }}"
-                   {{ 'checked' if docente and carrera in docente.carreras }}>
+                   {{ 'checked' if (docente and carrera in docente.carreras) or (not docente and carrera.idCarrera == carrera_sugerida) }}>
             {{ carrera.nombre }}
           </label>
           {% endfor %}
@@ -234,6 +234,7 @@ function confFiltroCarrerasDocente() {
       aplicarFiltroCarrerasDocente();
     }
   });
+  lista.addEventListener('selector-aplicado', aplicarFiltroCarrerasDocente);
 }
 document.addEventListener('DOMContentLoaded', confFiltroCarrerasDocente);
 </script>
