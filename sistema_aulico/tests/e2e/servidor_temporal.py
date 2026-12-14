@@ -28,7 +28,15 @@ def main() -> None:
     flask_app = app_module.create_app()
 
     with flask_app.app_context():
-        from data.modelos import Aula, Locacion, Periodo, db
+        from data.modelos import (
+            Aula,
+            Carrera,
+            Docente,
+            Locacion,
+            Materia,
+            Periodo,
+            db,
+        )
 
         anio = date.today().year
         if not Periodo.query.filter_by(nombre="Período E2E").first():
@@ -50,6 +58,45 @@ def main() -> None:
                     capacidad=30,
                 )
             )
+        if not Carrera.query.filter_by(nombre="Carrera E2E A").first():
+            carreraA = Carrera(nombre="Carrera E2E A")
+            carreraB = Carrera(nombre="Carrera E2E B")
+            carreraC = Carrera(nombre="Carrera E2E C")
+            db.session.add_all([carreraA, carreraB, carreraC])
+            db.session.flush()
+            materiaA = Materia(
+                codigoSiu="EA101",
+                nombre="Materia E2E A",
+                idCarrera=carreraA.idCarrera,
+                modalidad="presencial",
+            )
+            materiaB = Materia(
+                codigoSiu="EB102",
+                nombre="Materia E2E B",
+                idCarrera=carreraB.idCarrera,
+                modalidad="presencial",
+            )
+            materiaC = Materia(
+                codigoSiu="EC103",
+                nombre="Materia E2E C",
+                idCarrera=carreraC.idCarrera,
+                modalidad="presencial",
+            )
+            db.session.add_all([materiaA, materiaB, materiaC])
+            docenteA = Docente(
+                nombre="Docente Filtro E2E",
+                legajo="99999",
+                activo=True,
+            )
+            docenteA.carreras.append(carreraA)
+            docenteA.materias.append(materiaA)
+            docenteB = Docente(
+                nombre="Docente E2E B",
+                legajo="99998",
+                activo=True,
+            )
+            docenteB.carreras.append(carreraB)
+            db.session.add_all([docenteA, docenteB])
         db.session.commit()
 
     puerto = int(os.environ.get("SGA_E2E_PORT", "5057"))

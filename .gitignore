@@ -6,6 +6,12 @@ __pycache__/
 .Python
 *.egg-info/
 
+# Cobertura
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
 # Entorno virtual
 venv/
 env/
@@ -22,12 +28,22 @@ dist/
 *.db
 *.sqlite
 *.sqlite3
+*.db-shm
+*.db-wal
+*.db-journal
 
 # Reportes generados
-reportes/
+/sistema_aulico/reportes/
+
+# Importaciones temporales
+importaciones/
+backups/
 
 # Temporales
 temp_*.xlsx
+
+# Variables de entorno
+.env
 
 # IDE
 .vscode/
@@ -42,3 +58,36 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Pruebas E2E con Playwright
+tests/e2e/artifacts/
+sistema_aulico/tests/e2e/artifacts/
+test-results/
+playwright-report/
+
+# Archivos locales de contexto, analisis y entrega
+.opencode/
+AGENTS.md
+**/AGENTS.md
+ANALISIS_CODIGO.md
+**/ANALISIS_CODIGO.md
+ARQUITECTURA_MODULAR.md
+**/ARQUITECTURA_MODULAR.md
+CALIDAD_CODIGO.md
+**/CALIDAD_CODIGO.md
+CHECKLIST_CIERRE.md
+**/CHECKLIST_CIERRE.md
+COMPLEJIDAD.md
+**/COMPLEJIDAD.md
+DECISIONES.md
+**/DECISIONES.md
+changelog.md
+**/changelog.md
+**/*.local.md
+implementacion_mejoras_visuales.md
+# Mocks generados para pruebas manuales
+sistema_aulico/tests/fixtures/xlsx/generated/
+PTS - Formato.docx
+PTS SGA - Sistema de Gestión Áulica.docx
+PTS SGA - Sistema de Gestión Áulica.pdf
+Práctica Profesional Supervisada INVAP - Ezequiel Sebastián Navone.docx

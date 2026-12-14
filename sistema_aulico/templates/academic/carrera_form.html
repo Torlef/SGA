@@ -28,7 +28,11 @@
           <option value="{{ anio }}" {{ 'selected' if datos.anios == anio }}>{{ anio }}</option>
           {% endfor %}
         </select>
-        <small class="texto-suave">Los años del plan de las materias no pueden superar este número.</small>
+        <small class="texto-suave">
+          Referencia: tecnicaturas 3 años, licenciaturas 4, ingenierías 5 y
+          medicina 8. Los años del plan de las materias no pueden superar este
+          número.
+        </small>
       </div>
       <div class="form-group">
         <label for="carrera-regimen">Régimen *</label>

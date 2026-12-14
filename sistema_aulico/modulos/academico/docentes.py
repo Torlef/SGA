@@ -279,12 +279,14 @@ def _reemplazar_franjas(
 def _contexto_formulario_docente(
     docente: Docente | None = None,
     errores: dict[str, str] | None = None,
+    carrera_sugerida: int | None = None,
 ) -> dict[str, Any]:
     """Arma el contexto comun para alta y edicion de docentes.
 
     Args:
         docente: Docente en edicion, o None para alta.
         errores: Errores por campo del formulario.
+        carrera_sugerida: Carrera preseleccionada al crear el docente.
 
     Returns:
         dict: Contexto para renderizar docente_form.html.
@@ -295,6 +297,7 @@ def _contexto_formulario_docente(
         "carreras": Carrera.query.order_by(Carrera.nombre).all(),
         "materias": Materia.query.order_by(Materia.nombre).all(),
         "aulas": Aula.query.order_by(Aula.nombre).all(),
+        "carrera_sugerida": carrera_sugerida,
         "errores_campos": erroresCampos,
         "errores_resumen": list(dict.fromkeys(erroresCampos.values())),
     }
@@ -433,13 +436,17 @@ def nuevo_docente() -> ResponseReturnValue:
     Returns:
         ResponseReturnValue: Respuesta HTTP de la vista.
     """
+    carreraSugerida = request.args.get("carrera", type=int)
     if request.method == "POST":
         datos = _datos_formulario_docente()
         erroresDatos = _errores_formulario_docente(datos)
         if erroresDatos:
             return render_template(
                 "academic/docente_form.html",
-                **_contexto_formulario_docente(errores=erroresDatos),
+                **_contexto_formulario_docente(
+                    errores=erroresDatos,
+                    carrera_sugerida=carreraSugerida,
+                ),
             )
         disponibilidades = _leer_franjas("disponibilidad")
         preferidos = _leer_franjas("preferido")
@@ -456,7 +463,10 @@ def nuevo_docente() -> ResponseReturnValue:
         if erroresFranjas:
             return render_template(
                 "academic/docente_form.html",
-                **_contexto_formulario_docente(errores=erroresFranjas),
+                **_contexto_formulario_docente(
+                    errores=erroresFranjas,
+                    carrera_sugerida=carreraSugerida,
+                ),
             )
         docente = Docente(**datos)
         db.session.add(docente)
@@ -473,7 +483,8 @@ def nuevo_docente() -> ResponseReturnValue:
         flash(f"Docente '{docente.nombre}' creado.", "success")
         return redirect(url_for("main.docentes"))
     return render_template(
-        "academic/docente_form.html", **_contexto_formulario_docente()
+        "academic/docente_form.html",
+        **_contexto_formulario_docente(carrera_sugerida=carreraSugerida),
     )
 
 

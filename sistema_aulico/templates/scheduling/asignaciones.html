@@ -47,8 +47,6 @@
   </div>
   <div class="form-group">
     <label for="filtro-asignacion-materia">Materia</label>
-    <input type="search" data-filtro-select="materia"
-           placeholder="Buscar materia..." aria-label="Filtrar materias">
     <select name="materia" id="filtro-asignacion-materia" data-auto-submit>
       <option value="">Todas</option>
       {% for materia in materias %}
@@ -153,8 +151,12 @@
     <label for="filtro-masivo-aula">Aula destino</label>
     <select name="id_aula" id="filtro-masivo-aula">
       <option value="">Elegir aula...</option>
-      {% for aula in aulas %}
-      <option value="{{ aula.id_aula }}">{{ aula.nombre }} - {{ aula.locacion.nombre }}</option>
+      {% for grupo in aulas|groupby("locacion.nombre") %}
+      <optgroup label="{{ grupo.grouper }}">
+        {% for aula in grupo.list %}
+        <option value="{{ aula.id_aula }}" data-locacion="{{ grupo.grouper }}">{{ aula.nombre }}</option>
+        {% endfor %}
+      </optgroup>
       {% endfor %}
     </select>
   </div>

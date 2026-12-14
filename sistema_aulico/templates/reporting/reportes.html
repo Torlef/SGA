@@ -67,10 +67,14 @@
     </div>
     <div class="form-group">
       <label>Locaciones (seleccionar una o varias)</label>
-      <div class="rejilla-tres-columnas">
+      <input type="search" data-filtro-lista="lista-locaciones-reporte"
+             placeholder="Buscar locación..."
+             aria-label="Filtrar locaciones">
+      <div class="check-list" id="lista-locaciones-reporte"
+           data-selector-modal data-titulo="Seleccionar locaciones">
         {% for loc in locaciones %}
-        <label class="fila-etiqueta">
-          <input type="checkbox" name="locaciones" value="{{ loc.id_locacion }}" class="ancho-auto">
+        <label>
+          <input type="checkbox" name="locaciones" value="{{ loc.id_locacion }}">
           {{ loc.nombre }}
         </label>
         {% endfor %}

@@ -45,10 +45,14 @@
           <label for="aula-adyacente-1">Aula adyacente 1</label>
           <select name="id_aula_adyacente" id="aula-adyacente-1"{% if errores_campos.get('id_aula_adyacente') %} aria-invalid="true" aria-describedby="error-id-aula-adyacente"{% endif %}>
             <option value="">Ninguna</option>
-            {% for a in todas_aulas %}
-            <option value="{{ a.id_aula }}" {{ 'selected' if aula and aula.id_aula_adyacente == a.id_aula }}>
-              {{ a.nombre }} ({{ a.locacion.nombre }})
-            </option>
+            {% for grupo in todas_aulas|groupby("locacion.nombre") %}
+            <optgroup label="{{ grupo.grouper }}">
+              {% for a in grupo.list %}
+              <option value="{{ a.id_aula }}" data-locacion="{{ grupo.grouper }}" {{ 'selected' if aula and aula.id_aula_adyacente == a.id_aula }}>
+                {{ a.nombre }}
+              </option>
+              {% endfor %}
+            </optgroup>
             {% endfor %}
           </select>
         </div>
@@ -56,10 +60,14 @@
           <label for="aula-adyacente-2">Aula adyacente 2</label>
           <select name="id_aula_adyacente2" id="aula-adyacente-2"{% if errores_campos.get('id_aula_adyacente2') %} aria-invalid="true" aria-describedby="error-id-aula-adyacente2"{% endif %}>
             <option value="">Ninguna</option>
-            {% for a in todas_aulas %}
-            <option value="{{ a.id_aula }}" {{ 'selected' if aula and aula.id_aula_adyacente2 == a.id_aula }}>
-              {{ a.nombre }} ({{ a.locacion.nombre }})
-            </option>
+            {% for grupo in todas_aulas|groupby("locacion.nombre") %}
+            <optgroup label="{{ grupo.grouper }}">
+              {% for a in grupo.list %}
+              <option value="{{ a.id_aula }}" data-locacion="{{ grupo.grouper }}" {{ 'selected' if aula and aula.id_aula_adyacente2 == a.id_aula }}>
+                {{ a.nombre }}
+              </option>
+              {% endfor %}
+            </optgroup>
             {% endfor %}
           </select>
         </div>

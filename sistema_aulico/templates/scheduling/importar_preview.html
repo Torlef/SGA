@@ -162,7 +162,7 @@
               </select>
             </td>
             <td class="col-locacion">
-              <select name="locacion_{{ comision.indice }}" class="locacion-select" data-indice="{{ comision.indice }}">
+              <select name="locacion_{{ comision.indice }}" class="locacion-select" data-indice="{{ comision.indice }}" data-combobox="no">
                 <option value="">—</option>
                 {% for locacion in locaciones %}
                 <option value="{{ locacion }}" {{ 'selected' if comision.locacion == locacion }}>{{ locacion }}</option>
@@ -275,6 +275,7 @@
     locacion.disabled = esVirtual;
     if (esVirtual) {
       locacion.value = '';
+      if (window.refrescarCombobox) window.refrescarCombobox(locacion);
     }
     link.placeholder = esVirtual ? 'https://... (recomendado)' : 'https://... (opcional)';
   }

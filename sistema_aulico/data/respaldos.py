@@ -271,7 +271,7 @@ def _ultimo_respaldo_reciente(
     return edad < horas * SEGUNDOS_POR_HORA
 
 
-def respaldar_antes_de_importar(
+def respaldar_importacion(
     detalle: str | None = None,
 ) -> tuple[bool, str | None]:
     """Crea un respaldo antes de confirmar una importacion.

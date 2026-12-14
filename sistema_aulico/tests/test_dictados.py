@@ -255,17 +255,33 @@ def test_dictado_to_dict_y_errores_de_formulario(
     assert "seleccionar una materia" in response.get_data(as_text=True)
 
 
-def test_formularios_y_filtros_de_dictados(
+def test_formulario_dictado_muestra_filtros_por_carrera(
+    client, app, carrera_materia_periodo
+):
+    materia = carrera_materia_periodo["materia"]
+    periodo = carrera_materia_periodo["periodo"]
+    dictado = _dictado(materia, periodo)
+    _docente()
+
+    formulario = client.get("/dictados/nuevo").get_data(as_text=True)
+    assert 'data-id-carrera="' in formulario
+    assert 'data-carreras="' in formulario
+    assert 'id="aviso-docente-dictado"' in formulario
+    assert 'id="aviso-auxiliar-dictado"' in formulario
+    assert 'list="dictado-comisiones"' in formulario
+    assert "filtrarDocentesDictado" in formulario
+    assert (
+        client.get(f"/dictados/{dictado.idDictado}/editar").status_code == 200
+    )
+
+
+def test_listado_dictados_filtra_por_materia_y_periodo(
     client, app, carrera_materia_periodo
 ):
     materia = carrera_materia_periodo["materia"]
     periodo = carrera_materia_periodo["periodo"]
     dictado = _dictado(materia, periodo)
 
-    assert client.get("/dictados/nuevo").status_code == 200
-    assert (
-        client.get(f"/dictados/{dictado.idDictado}/editar").status_code == 200
-    )
     html = client.get(
         f"/dictados?materia={materia.idMateria}"
         f"&periodo={periodo.idPeriodo}&activo=1"

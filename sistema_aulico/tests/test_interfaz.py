@@ -132,7 +132,8 @@ class TestFormularios:
         assert "<optgroup" in html
         assert 'label="Anasagasti"' in html
         assert 'data-locacion="Anasagasti"' in html
-        assert 'placeholder="Filtrar aulas..."' in html
+        assert 'name="id_aula" id="id_aula"' in html
+        assert 'data-filtro-select="id_aula"' not in html
 
     def test_formulario_multiple_tiene_sesiones_dinamicas(
         self, client, seed_data, carrera_materia_periodo
